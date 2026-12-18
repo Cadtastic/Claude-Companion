@@ -1,7 +1,5 @@
 package dev.companion.data.android
 
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -13,10 +11,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.security.GeneralSecurityException
-import java.security.KeyStore
 import java.util.Base64
 import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
@@ -80,27 +76,12 @@ class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : Secre
         return String(cipher.doFinal(decoder.decode(sealedPart)), Charsets.UTF_8)
     }
 
-    private fun secretKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
-        generator.init(
-            KeyGenParameterSpec
-                .Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(KEY_SIZE_BITS)
-                .build(),
-        )
-        return generator.generateKey()
-    }
+    private fun secretKey(): SecretKey = KeystoreKeys.aesGcmKey(KEY_ALIAS)
 
     private companion object {
-        const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val KEY_ALIAS = "companion_api_key"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val GCM_TAG_BITS = 128
-        const val KEY_SIZE_BITS = 256
         const val SEPARATOR = ":"
         val API_KEY = stringPreferencesKey("anthropic_api_key_encrypted")
     }

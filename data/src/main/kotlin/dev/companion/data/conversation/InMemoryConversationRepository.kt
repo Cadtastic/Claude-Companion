@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /**
- * Process-lifetime history. Room-backed persistence replaces this in M3 (F1);
- * until then history is lost when the launcher process dies.
+ * Process-lifetime history, lost when the launcher process dies. Used when
+ * `history.persist` is off (see [SwitchableConversationRepository]) and in tests.
  */
 public class InMemoryConversationRepository : ConversationRepository {
     private val store = MutableStateFlow<Map<String, Conversation>>(emptyMap())
@@ -28,4 +28,8 @@ public class InMemoryConversationRepository : ConversationRepository {
     }
 
     override fun observe(id: String): Flow<Conversation?> = store.map { it[id] }.distinctUntilChanged()
+
+    override suspend fun clearAll() {
+        store.value = emptyMap()
+    }
 }

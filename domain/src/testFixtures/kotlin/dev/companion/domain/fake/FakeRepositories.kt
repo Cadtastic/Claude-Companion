@@ -29,6 +29,10 @@ class InMemoryConversationRepositoryFake : ConversationRepository {
     }
 
     override fun observe(id: String): Flow<Conversation?> = store.map { it[id] }
+
+    override suspend fun clearAll() {
+        store.value = emptyMap()
+    }
 }
 
 class FakeSettingsRepository(initial: CompanionSettings = testSettings()) : SettingsRepository {

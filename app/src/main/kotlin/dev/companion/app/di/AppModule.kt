@@ -11,12 +11,14 @@ import dagger.hilt.components.SingletonComponent
 import dev.companion.data.android.AssetConfigSource
 import dev.companion.data.android.DataStoreSettingsOverrideStore
 import dev.companion.data.android.KeystoreSecretStore
+import dev.companion.data.android.history.HistoryStorage
 import dev.companion.data.android.secretsDataStore
 import dev.companion.data.android.settingsDataStore
 import dev.companion.data.anthropic.AnthropicLlmGateway
 import dev.companion.data.config.LayeredSettingsRepository
 import dev.companion.data.config.SettingsOverrideStore
 import dev.companion.data.conversation.InMemoryConversationRepository
+import dev.companion.data.history.SwitchableConversationRepository
 import dev.companion.domain.hardware.GestureHardwareInput
 import dev.companion.domain.hardware.SimulatedButtonSource
 import dev.companion.domain.model.CompanionSettings
@@ -106,10 +108,32 @@ object AppModule {
         baseUrl = { settings.settings.first().integrations.proxyBaseUrl },
     )
 
-    // Process-lifetime history until Room-backed persistence lands with F1 (M3).
+    /**
+     * Encrypted on-device history (ADR-0009), or memory only while `history.persist` is off.
+     * Retention runs for the life of the process, since a launcher rarely restarts.
+     */
     @Provides
     @Singleton
-    fun conversationRepository(): ConversationRepository = InMemoryConversationRepository()
+    fun conversationRepository(
+        @ApplicationContext context: Context,
+        settings: SettingsRepository,
+        @ApplicationScope scope: CoroutineScope,
+    ): ConversationRepository {
+        val history = settings.settings.map { it.history }
+        val saved =
+            HistoryStorage.create(
+                context = context,
+                settings = history,
+                // Never log message content; the exception type is enough to diagnose key problems.
+                onError = { Log.w(TAG, "History record skipped: ${it.javaClass.simpleName}") },
+            )
+        scope.launch { saved.enforceRetention() }
+        return SwitchableConversationRepository(
+            saved = saved,
+            volatile = InMemoryConversationRepository(),
+            persist = history.map { it.persist },
+        )
+    }
 
     @Provides
     fun askClaude(llm: LlmGateway, conversations: ConversationRepository, settings: SettingsRepository): AskClaude =

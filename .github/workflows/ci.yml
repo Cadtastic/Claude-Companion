@@ -43,6 +43,15 @@ jobs:
           path: '**/build/reports/'
           retention-days: 7
 
+      # TEMP: fetch the generated Room schema so it can be committed. Remove before merge.
+      - name: Upload Room schemas
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: room-schemas
+          path: data-android/schemas/
+          retention-days: 1
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v6
         with:

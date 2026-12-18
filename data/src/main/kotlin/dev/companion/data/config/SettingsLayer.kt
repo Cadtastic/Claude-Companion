@@ -14,6 +14,7 @@ public data class SettingsLayer(
     val keyMap: KeyMapLayer? = null,
     val modes: ModesLayer? = null,
     val integrations: IntegrationsLayer? = null,
+    val history: HistoryLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -59,4 +60,13 @@ public data class IntegrationsLayer(
     val duetUrl: String? = null,
     val duetNotificationOrigin: String? = null,
     val proxyBaseUrl: String? = null,
+)
+
+/** `config/history.json`. Omitted fields keep the built-in defaults in [dev.companion.domain.model.HistorySettings]. */
+@Serializable
+public data class HistoryLayer(
+    val persist: Boolean? = null,
+    val retentionDays: Int? = null,
+    val maxMessagesPerConversation: Int? = null,
+    val storeImages: Boolean? = null,
 )

@@ -3,6 +3,7 @@ package dev.companion.data.config
 import dev.companion.domain.model.Button
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.Effort
+import dev.companion.domain.model.HistorySettings
 import dev.companion.domain.model.Integrations
 import dev.companion.domain.model.KeyMap
 import dev.companion.domain.model.Mode
@@ -50,6 +51,7 @@ public object SettingsMerger {
         keyMap = overlayKeyMap(base.keyMap, top.keyMap),
         modes = overlayModes(base.modes, top.modes),
         integrations = overlayIntegrations(base.integrations, top.integrations),
+        history = overlayHistory(base.history, top.history),
     )
 
     private fun overlayKeyMap(base: KeyMapLayer?, top: KeyMapLayer?): KeyMapLayer? {
@@ -82,6 +84,16 @@ public object SettingsMerger {
         )
     }
 
+    private fun overlayHistory(base: HistoryLayer?, top: HistoryLayer?): HistoryLayer? {
+        if (base == null || top == null) return top ?: base
+        return HistoryLayer(
+            persist = top.persist ?: base.persist,
+            retentionDays = top.retentionDays ?: base.retentionDays,
+            maxMessagesPerConversation = top.maxMessagesPerConversation ?: base.maxMessagesPerConversation,
+            storeImages = top.storeImages ?: base.storeImages,
+        )
+    }
+
     private fun SettingsLayer.toSettings(): CompanionSettings {
         val keyMapLayer = keyMap ?: KeyMapLayer()
         val modeConfigs = modes?.modes.orEmpty()
@@ -109,6 +121,17 @@ public object SettingsMerger {
                 duetNotificationOrigin = integrationsLayer.duetNotificationOrigin.orEmpty(),
                 proxyBaseUrl = integrationsLayer.proxyBaseUrl?.takeIf { it.isNotBlank() },
             ),
+            history = (history ?: HistoryLayer()).toHistorySettings(),
+        )
+    }
+
+    private fun HistoryLayer.toHistorySettings(): HistorySettings {
+        val defaults = HistorySettings()
+        return HistorySettings(
+            persist = persist ?: defaults.persist,
+            retentionDays = retentionDays ?: defaults.retentionDays,
+            maxMessagesPerConversation = maxMessagesPerConversation ?: defaults.maxMessagesPerConversation,
+            storeImages = storeImages ?: defaults.storeImages,
         )
     }
 

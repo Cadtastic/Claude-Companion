@@ -6,6 +6,7 @@ public data class CompanionSettings(
     val modes: List<Mode>,
     val defaultModeId: String,
     val integrations: Integrations,
+    val history: HistorySettings = HistorySettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }
