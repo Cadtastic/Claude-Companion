@@ -52,6 +52,12 @@
         android:name="android.hardware.wifi"
         android:required="false" />
 
+    <!--
+        Panic button (F17, ADR-0023): the alert runs in a foreground service of type location (when allowed)
+        and dataSync, so it keeps sending with the screen off. VIBRATE comes from :hardware.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
     <!-- Look (F2). Requested at runtime the first time the Look card opens. -->
     <uses-permission android:name="android.permission.CAMERA" />
 
@@ -94,5 +100,10 @@
             android:name=".guard.GuardService"
             android:exported="false"
             android:foregroundServiceType="location|connectedDevice" />
+
+        <service
+            android:name=".panic.PanicService"
+            android:exported="false"
+            android:foregroundServiceType="location|dataSync" />
     </application>
 </manifest>

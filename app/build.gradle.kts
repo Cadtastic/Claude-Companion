@@ -75,6 +75,7 @@ dependencies {
     implementation(project(":feature-camerareport"))
     implementation(project(":feature-roomcheck"))
     implementation(project(":feature-trackers"))
+    implementation(project(":feature-panic"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

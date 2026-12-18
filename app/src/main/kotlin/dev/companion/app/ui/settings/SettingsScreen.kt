@@ -47,6 +47,7 @@ fun SettingsScreen(
     onOpenTools: () -> Unit,
     onOpenCameraReport: () -> Unit,
     onOpenRoomCheck: () -> Unit,
+    onOpenPanic: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val dial by viewModel.dial.collectAsStateWithLifecycle()
@@ -100,6 +101,14 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
             TextButton(onClick = onOpenRoomCheck) { Text("Check this room") }
+        }
+
+        Section("Panic button") {
+            Text(
+                "Alert your own contacts over data with your location. Does not call 911.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenPanic) { Text("Set up panic button") }
         }
 
         Section("Your tools") {

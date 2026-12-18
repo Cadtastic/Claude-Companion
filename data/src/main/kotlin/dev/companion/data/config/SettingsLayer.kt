@@ -30,6 +30,7 @@ public data class SettingsLayer(
     val cameraReport: CameraReportLayer? = null,
     val roomCheck: RoomCheckLayer? = null,
     val trackers: TrackersLayer? = null,
+    val panic: PanicLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */

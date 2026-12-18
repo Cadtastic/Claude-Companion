@@ -78,10 +78,18 @@ def sequence(prefix: Sequence[str], *results: CommandResult) -> Responder:
     return responder
 
 
+SILENT = "<no answer>"
+
+
 def getvar(name: str, *values: str) -> Responder:
+    """Answers `fastboot getvar name` with each value in turn; SILENT is a timeout."""
     return sequence(
         ["fastboot", "getvar", name],
-        *(CommandResult(0, "", f"{name}: {value}\nFinished.\n") for value in values),
+        *(
+            CommandResult(124, "", "timed out") if value == SILENT
+            else CommandResult(0, "", f"{name}: {value}\nFinished.\n")
+            for value in values
+        ),
     )
 
 

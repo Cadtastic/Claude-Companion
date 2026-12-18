@@ -102,6 +102,7 @@ public object SettingsMerger {
         cameraReport = overlayCameraReport(base.cameraReport, top.cameraReport),
         roomCheck = overlayRoomCheck(base.roomCheck, top.roomCheck),
         trackers = overlayTrackers(base.trackers, top.trackers),
+        panic = overlayPanic(base.panic, top.panic),
     )
 
     private fun overlayTrackers(base: TrackersLayer?, top: TrackersLayer?): TrackersLayer? {
@@ -644,6 +645,7 @@ public object SettingsMerger {
             cameraReport = (cameraReport ?: CameraReportLayer()).toCameraReportSettings(),
             roomCheck = (roomCheck ?: RoomCheckLayer()).toRoomCheckSettings(),
             trackers = (trackers ?: TrackersLayer()).toTrackerSettings(),
+            panic = panic.toPanicSettings(),
         )
     }
 
