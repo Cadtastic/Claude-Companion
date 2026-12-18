@@ -91,6 +91,7 @@ interface MotionSensor      { val posture: Flow<Posture> }       // FaceDown, Pi
 interface ConversationRepository { /* history and memory */ }
 interface SettingsRepository     { val settings: Flow<CompanionSettings> }
 interface SecretStore       { suspend fun apiKey(): String? }
+interface ModeSelectionStore { val selectedModeId: Flow<String?>; suspend fun select(modeId: String) }  // mode dial (F3)
 interface DuetBridge        { suspend fun open(): DuetResult }
 interface DuetNotificationCenter { val inbox: Flow<DuetInbox>; suspend fun perform(key: String, target: DuetTarget): DuetResult; /* dismiss, requestAccess, refresh */ }
 ```
@@ -204,6 +205,39 @@ sequenceDiagram
 3. PTT on a card fires the notification's own action or content intent, after
    re-checking the live notification. The launcher never automates the browser
    or Duet's UI. Details and fallbacks: [duet-pager.md](duet-pager.md).
+
+**Mode dial (F3)**
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant In as HardwareInput
+    participant VM as TalkViewModel
+    participant Dial as ModeDial
+    participant Store as ModeSelectionStore
+    participant Cfg as SettingsRepository
+    participant WT as WalkieTalkie
+    User->>In: turn wheel
+    In->>VM: WheelDown / WheelUp
+    VM->>Dial: turn(+1 / -1)
+    Dial->>Cfg: current modes (config order)
+    Dial->>Store: select(next mode ID)
+    Store-->>Dial: selectedModeId
+    Dial-->>VM: DialPosition (mode name, 2/4)
+    VM-->>User: mode chip + brief large flash
+    User->>In: press PTT
+    In->>VM: PttDown
+    VM->>WT: pttDown(selected mode ID)
+```
+
+1. Modes come from configuration in the order listed; the dial wraps at both
+   ends. Only the selected mode ID is persisted (DataStore, on the device),
+   so editing `modes.json` never leaves stale copies of a mode behind. An ID
+   that is no longer configured falls back to `defaultMode`.
+2. The talk screen reads the selection synchronously at PTT down, so the
+   answer always uses the mode that was on screen at the press.
+3. Look answers with `look.modeId` when set, otherwise with the dial's mode,
+   and shows that mode's name in its header.
 
 ## 6. Quality attribute scenarios
 

@@ -10,6 +10,8 @@ data class LookUiState(
     val selectedIndex: Int = 0,
     val phase: LookPhase = LookPhase.Aiming,
     val answer: String = "",
+    /** Name of the mode that answers, shown so the mode is visible on every screen (F3). */
+    val modeName: String = "",
 ) {
     val selectedPrompt: LookPrompt? get() = prompts.getOrNull(selectedIndex)
 }

@@ -1,9 +1,12 @@
 package dev.companion.app.ui.talk
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.companion.domain.hardware.SimulatedButtonSource
+import dev.companion.domain.mode.DialPosition
+import dev.companion.domain.mode.ModeDial
 import dev.companion.domain.model.Button
 import dev.companion.domain.model.ButtonInput
 import dev.companion.domain.model.HardwareEvent
@@ -19,16 +22,24 @@ import dev.companion.domain.usecase.WalkieTalkie
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
+
+private const val TAG = "Companion"
 
 /**
  * Backs the walkie-talkie screen (F1): the physical PTT button, or the
  * on-screen pad, drives [WalkieTalkie]. PTT is only handled while the screen is
  * visible, so pressing it on the debug screen does not start a conversation.
  * A double PTT press opens the Duet pager.
+ *
+ * The scroll wheel turns the mode dial (F3): wheel down picks the next mode,
+ * wheel up the previous one, and the next PTT press uses the mode shown.
  */
 @HiltViewModel
 class TalkViewModel
@@ -41,11 +52,15 @@ constructor(
     private val speechToText: SpeechToText,
     private val textToSpeech: TextToSpeech,
     private val simulator: SimulatedButtonSource,
+    private val modeDial: ModeDial,
 ) : ViewModel() {
     private val talk = WalkieTalkie(speechToText, textToSpeech, askClaude, settings, viewModelScope)
 
     val state: StateFlow<TalkState> = talk.state
     val model: StateFlow<SpeechModelState> = models.state
+
+    /** The mode the next PTT press uses; `null` until settings have loaded. */
+    val dial: StateFlow<DialPosition?> = modeDial.position.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val mutableOpenDuetPager = Channel<Unit>(Channel.CONFLATED)
 
@@ -60,14 +75,17 @@ constructor(
             hardware.events.collect { event ->
                 if (!visible) return@collect
                 when (event) {
-                    HardwareEvent.PttDown -> talk.pttDown()
+                    // Read synchronously so the mode is the one on screen at the moment of the press.
+                    HardwareEvent.PttDown -> talk.pttDown(dial.value?.mode?.id)
                     HardwareEvent.PttUp -> talk.pttUp()
                     // The first press of a double press already began an exchange; drop it and open the pager.
                     HardwareEvent.DoublePtt -> {
                         talk.cancel()
                         mutableOpenDuetPager.trySend(Unit)
                     }
-                    else -> Unit
+                    HardwareEvent.WheelUp -> turnDial(-1)
+                    HardwareEvent.WheelDown -> turnDial(+1)
+                    HardwareEvent.PttLongPress, HardwareEvent.WheelPress -> Unit
                 }
             }
         }
@@ -84,6 +102,20 @@ constructor(
     fun prepareSpeech() {
         if (prepareJob?.isActive == true) return
         prepareJob = viewModelScope.launch { speechToText.prepare() }
+    }
+
+    /** Turns the mode dial; also the touch equivalent of the wheel (tap the mode name). */
+    fun turnDial(steps: Int) {
+        // Until settings load there is nothing to turn; skipping keeps ticks from queueing behind a missing config.
+        if (dial.value == null) return
+        viewModelScope.launch {
+            try {
+                modeDial.turn(steps)
+            } catch (e: IOException) {
+                // A failed write leaves the dial where it was; a HOME app must not crash over it.
+                Log.w(TAG, "Could not save the selected mode", e)
+            }
+        }
     }
 
     fun pressPtt() = simulator.press(Button.PTT, ButtonInput.Action.DOWN)

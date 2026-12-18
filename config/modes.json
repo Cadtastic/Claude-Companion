@@ -16,6 +16,22 @@
       "systemPrompt": "Think carefully, then answer concisely.",
       "speak": true,
       "effort": "high"
+    },
+    {
+      "id": "coder",
+      "name": "Coder",
+      "model": "claude-opus-5-5",
+      "systemPrompt": "You are a senior software engineer. Answer programming questions precisely. Keep code short; the screen is tiny.",
+      "speak": false,
+      "effort": "medium"
+    },
+    {
+      "id": "coach",
+      "name": "Coach",
+      "model": "claude-sonnet-5-5",
+      "systemPrompt": "You are a warm, practical coach. Ask one question at a time and keep replies to a few spoken sentences.",
+      "speak": true,
+      "effort": "low"
     }
   ]
 }

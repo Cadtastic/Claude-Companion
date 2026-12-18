@@ -10,7 +10,8 @@ Hold PTT, speak, release. The answer streams on screen and is spoken aloud.
 
 - **Acceptance:** transcript shown while speaking; first token on screen within
   2 s on Wi-Fi; a new PTT press stops speech; conversation persists across
-  reboots; history can be cleared.
+  reboots; history can be cleared (**⚙ Settings › Clear history**, with a
+  confirmation).
 - **Speech:** recognised on the device with Vosk and spoken through Android's
   text-to-speech API with an F-Droid engine (ADR-0009). Configured in
   `config/speech.json`.
@@ -51,6 +52,18 @@ capable model), **Coder**, **Coach**. Modes are defined in configuration.
 
 - **Acceptance:** mode visible on every screen; switching takes one wheel move;
   user can add, edit and remove modes.
+- **Status:** implemented. On the walkie-talkie screen the wheel steps through
+  the modes (down = next, up = previous, wrapping at the ends); the mode's
+  name and position (for example "Deep · 2/4") sit in the header, and its
+  name flashes large for a moment after each step. The next PTT press uses
+  the mode shown, and the choice survives restarts. Tap the mode name, or use
+  **⚙ Settings**, to pick by touch. Look shows and uses the dial's mode
+  unless `look.modeId` pins one. Modes are added, edited and removed in
+  `config/modes.json` ([configuration](configuration.md#modes-and-models));
+  there is no on-device mode editor yet. The Duet pager and the debug screen
+  send nothing to a mode, so they show none. Clearing history while an
+  answer is still streaming keeps that last exchange; clear again after it
+  ends.
 
 ## F4. Gestures (P1)
 
