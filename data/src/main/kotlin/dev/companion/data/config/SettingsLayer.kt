@@ -26,6 +26,7 @@ public data class SettingsLayer(
     val reminders: ReminderLayer? = null,
     val tools: ToolsLayer? = null,
     val power: PowerLayer? = null,
+    val cameraReport: CameraReportLayer? = null,
     val roomCheck: RoomCheckLayer? = null,
 )
 
@@ -321,6 +322,27 @@ public data class PowerLayer(
     val criticalBelowPercent: Int? = null,
     val followSystemSaver: Boolean? = null,
     val pauseRemindersWhenCritical: Boolean? = null,
+)
+
+/**
+ * `config/camerareport.json` (docs/configuration.md#report-a-camera, ADR-0021).
+ * An empty [modeId] means the default mode. A `null` [disclosure] or
+ * [hashtags] keeps the built-in text; an empty one leaves it out.
+ */
+@Serializable
+public data class CameraReportLayer(
+    val enabled: Boolean? = null,
+    val modeId: String? = null,
+    val apiBaseUrl: String? = null,
+    val noteWebUrl: String? = null,
+    val maxFixAccuracyMeters: Int? = null,
+    val fixTimeoutMs: Long? = null,
+    val nearbyRadiusMeters: Int? = null,
+    val maxTokens: Long? = null,
+    val maxListenMs: Long? = null,
+    val confirmTimeoutMs: Long? = null,
+    val disclosure: String? = null,
+    val hashtags: String? = null,
 )
 
 /**

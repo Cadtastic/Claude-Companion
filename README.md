@@ -58,6 +58,7 @@ flowchart TB
 | 9 | Voice capture | Ramble into PTT and get tasks or notes filed where you keep them |
 | 10 | Your own tools | Claude uses your own MCP servers, asking before actions |
 | 11 | Location reminders | GPS-triggered reminders |
+| 15 | Report a camera | Photograph an ALPR or CCTV camera; Claude helps identify it; you post an OpenStreetMap note |
 | 18 | Hotel room check | Scan a hotel room's Wi-Fi and network for likely cameras and fake Wi-Fi |
 
 Details and open questions for each are in [docs/features.md](docs/features.md).

@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Report a camera (F15, ADR-0021): `:feature-camerareport` screen
+  (**⚙ Settings › Report a camera**). Photograph a surveillance camera or
+  ALPR; Claude classifies the photo into closed sets; the draft OpenStreetMap
+  note is shown exactly as it would be posted, with suggested tags, open
+  camera notes nearby and a disclosure line. Unsure answers need the
+  person's own words; a rough fix blocks posting; posting needs a wheel press
+  and a PTT confirmation. Anonymous notes, no photo upload, Claude never gets
+  the location. `config/camerareport.json`
+  ([camera-report.md](camera-report.md)).
 - Hotel room check (F18, ADR-0024): **⚙ Settings › Room check** scans
   nearby Wi-Fi and listens for mDNS and SSDP on the joined network, flags
   camera makers' access points, camera set-up hotspots, devices offering

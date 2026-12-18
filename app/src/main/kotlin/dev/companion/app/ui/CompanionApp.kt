@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.companion.app.ui.camerareport.CameraReportRoute
 import dev.companion.app.ui.capture.CaptureRoute
 import dev.companion.app.ui.debug.DebugScreen
 import dev.companion.app.ui.dock.DockActivationViewModel
@@ -67,6 +68,7 @@ private enum class Screen {
     ToolsSetup,
     DevPager,
     DevPagerSetup,
+    CameraReport,
     RoomCheck,
 }
 
@@ -86,6 +88,7 @@ private val STAY_ON_PICK_UP =
         Screen.ToolsSetup,
         Screen.DevPager,
         Screen.DevPagerSetup,
+        Screen.CameraReport,
         Screen.RoomCheck,
     )
 
@@ -137,6 +140,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 onOpenDebug = { screen = Screen.Debug },
                 onOpenReminders = { screen = Screen.Reminders },
                 onOpenTools = { screen = Screen.ToolsSetup },
+                onOpenCameraReport = { screen = Screen.CameraReport },
                 onOpenRoomCheck = { screen = Screen.RoomCheck },
             )
         }
@@ -204,6 +208,10 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         Screen.Reminders -> {
             BackHandler { screen = Screen.Settings }
             RemindersRoute(onBack = { screen = Screen.Settings })
+        }
+        Screen.CameraReport -> {
+            BackHandler { screen = Screen.Settings }
+            CameraReportRoute(onBack = { screen = Screen.Settings })
         }
         Screen.RoomCheck -> {
             BackHandler { screen = Screen.Settings }

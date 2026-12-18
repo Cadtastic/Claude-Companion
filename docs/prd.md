@@ -53,7 +53,8 @@ push-to-talk (PTT) button, scroll wheel, rotating camera and sensors.
 
 ## 6. Features and scope
 
-Priority: **P0** = v1, **P1** = v2 first wave, **P2** = v2 second wave.
+Priority: **P0** = v1, **P1** = v2 first wave, **P2** = v2 second wave,
+**P3** = v3 privacy and safety features (chosen by the owner on 2026-12-18).
 The owner set this split on 2026-12-17: v1 is F1, F2, F5 and F6, and
 everything else moves to v2.
 
@@ -70,6 +71,7 @@ everything else moves to v2.
 | F8 | Dev pager | P2 | PR, CI and coding-session status; ask about a failing check. |
 | F10 | Your own tools | P2 | Claude uses the user's own MCP servers, asking before actions (ADR-0016). |
 | F11 | Location reminders | P2 | GPS-triggered reminders. |
+| F15 | Report a camera | P3 | Photograph a surveillance camera; Claude helps identify it; post a confirmed OpenStreetMap note (ADR-0021). |
 | F18 | Hotel room check | P3 | Passive scan for likely cameras and look-alike Wi-Fi, explained by Claude. |
 
 \* F5 depends on what Duet puts into its Android notifications. If they lack
