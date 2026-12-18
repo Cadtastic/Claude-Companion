@@ -104,7 +104,7 @@ Set in `config/integrations.json` (`duetBrowserPackage`, `duetUrl`,
 |---------|---------|-------|
 | Duet browser package | IronFox's package name | Browser that opens Duet and whose notifications the pager reads (F5, ADR-0007). |
 | Duet URL | `https://claude.ai/duet` | Opened by the Duet handoff. |
-| Duet notification origin | `claude.ai` | Only browser notifications whose reported site is this host (or a subdomain) become pager cards. `*` accepts every alert from the browser; see [duet-pager.md](duet-pager.md#configuration). |
+| Duet notification origin | `claude.ai` | Only browser notifications whose reported site is exactly this host become pager cards; `*.claude.ai` also accepts subdomains. `*` accepts every alert from the browser; see [duet-pager.md](duet-pager.md#configuration). |
 | Proxy base URL | empty (direct API) | F10, see ADR-0004. |
 | Voice capture target | none | F9 |
 | Calendar source | device calendar | F6 |

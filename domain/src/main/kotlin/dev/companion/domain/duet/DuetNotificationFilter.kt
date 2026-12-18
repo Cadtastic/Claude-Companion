@@ -16,8 +16,10 @@ public data class BrowserNotification(
     val text: String?,
     /**
      * The notification's sub-text. Firefox-based browsers (IronFox included)
-     * put the host of the page that posted a web notification here, and a page
-     * cannot change it, so it is the trusted origin signal.
+     * put the host of the page that posted a web notification here (Mozilla
+     * android-components `NativeNotificationBridge`), and the page does not
+     * control it, so it is the origin signal. Still to be confirmed on the
+     * device in M1 (docs/duet-pager.md#testing-on-a-device).
      */
     val subText: String?,
     val postedAtMs: Long,
@@ -33,23 +35,32 @@ public data class BrowserNotification(
  *
  * A notification is accepted when it comes from the configured browser package,
  * is a normal alert (not ongoing, not a group summary) and its [BrowserNotification.subText]
- * names the configured origin or one of its subdomains. The title and body are
- * never used for matching, because any website can write "claude.ai" there.
+ * is exactly the configured origin host. The title and body are never used for
+ * matching, because any website can write "claude.ai" there.
  *
- * Setting the origin to [ANY_ORIGIN] accepts every alert from the browser. Use
- * it only for a browser that does not report the origin.
+ * Origin forms:
+ * - `claude.ai` (or a URL such as `https://claude.ai/duet`): that host only.
+ * - `*.claude.ai`: that host and its subdomains.
+ * - [ANY_ORIGIN]: every alert from the browser. Use it only for a browser that
+ *   does not report the origin.
+ *
+ * Anything that normalises to an empty host matches nothing (fails closed).
  */
 public class DuetNotificationFilter(integrations: Integrations) {
     private val browserPackage = integrations.duetBrowserPackage
-    private val origin: String? =
-        integrations.duetNotificationOrigin.trim().takeUnless { it == ANY_ORIGIN }?.let(::normalizeHost)
+    private val rawOrigin = integrations.duetNotificationOrigin.trim()
+    private val anyOrigin = rawOrigin == ANY_ORIGIN
+    private val includeSubdomains = rawOrigin.startsWith(SUBDOMAIN_PREFIX)
+    private val origin: String = normalizeHost(rawOrigin.removePrefix(SUBDOMAIN_PREFIX))
 
     public fun accepts(notification: BrowserNotification): Boolean {
         if (notification.packageName != browserPackage) return false
         if (notification.ongoing || notification.groupSummary) return false
-        val expected = origin ?: return true
-        val host = notification.subText?.let(::normalizeHost) ?: return false
-        return host == expected || host.endsWith(".$expected")
+        if (anyOrigin) return true
+        if (origin.isEmpty()) return false
+        val host = notification.subText?.let(::normalizeHost).orEmpty()
+        if (host.isEmpty()) return false
+        return host == origin || (includeSubdomains && host.endsWith(".$origin"))
     }
 
     /** Maps an accepted notification to a pager card, or returns `null` when it is not a Duet notification. */
@@ -75,6 +86,9 @@ public class DuetNotificationFilter(integrations: Integrations) {
     public companion object {
         /** Origin value that accepts every alert from the configured browser. */
         public const val ANY_ORIGIN: String = "*"
+
+        /** Prefix that extends an origin to its subdomains, as in `*.claude.ai`. */
+        public const val SUBDOMAIN_PREFIX: String = "*."
 
         internal const val DEFAULT_TITLE: String = "Duet"
 

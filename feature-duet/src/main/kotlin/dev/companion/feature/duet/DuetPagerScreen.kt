@@ -91,7 +91,7 @@ fun DuetPagerScreen(onBack: () -> Unit, viewModel: DuetPagerViewModel = viewMode
                         action = stringResource(R.string.duet_open_duet),
                         onAction = viewModel::openDuet,
                     )
-                else -> Cards(state = state, onTap = viewModel::tap)
+                else -> Cards(state = state, onFocus = viewModel::focus, onTap = viewModel::tap)
             }
         }
         state.notice?.let { Notice(it) }
@@ -117,7 +117,7 @@ private fun Header(count: Int, onBack: () -> Unit, onOpenDuet: () -> Unit) {
 }
 
 @Composable
-private fun Cards(state: DuetPagerState, onTap: (key: String, choice: Int) -> Unit) {
+private fun Cards(state: DuetPagerState, onFocus: (key: String) -> Unit, onTap: (key: String, choice: Int) -> Unit) {
     val listState = rememberLazyListState()
     val selectedIndex = state.selectedIndex
     LaunchedEffect(selectedIndex) {
@@ -130,6 +130,7 @@ private fun Cards(state: DuetPagerState, onTap: (key: String, choice: Int) -> Un
                 card = card,
                 selected = selected,
                 selectedChoice = if (selected) state.choice else -1,
+                onFocus = { onFocus(card.key) },
                 onTap = { choice -> onTap(card.key, choice) },
             )
         }
@@ -137,12 +138,19 @@ private fun Cards(state: DuetPagerState, onTap: (key: String, choice: Int) -> Un
 }
 
 @Composable
-private fun DuetCard(card: DuetNotification, selected: Boolean, selectedChoice: Int, onTap: (choice: Int) -> Unit) {
+private fun DuetCard(
+    card: DuetNotification,
+    selected: Boolean,
+    selectedChoice: Int,
+    onFocus: () -> Unit,
+    onTap: (choice: Int) -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.primary else colors.outline),
-        modifier = Modifier.fillMaxWidth().clickable { onTap(0) },
+        // Tapping the body only focuses the card; only the choice chips trigger anything.
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onFocus),
     ) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(

@@ -53,12 +53,15 @@ public class DuetPager(
      * must be hot (like `HardwareInput.events`), because it is collected twice.
      */
     public suspend fun run(events: Flow<HardwareEvent>): Unit = coroutineScope {
-        var doublePressWindowMs = KeyMap.DEFAULT_DOUBLE_PRESS_WINDOW_MS
-        launch { settings.settings.collect { doublePressWindowMs = it.keyMap.doublePressWindowMs } }
+        val doublePressWindowMs = MutableStateFlow(KeyMap.DEFAULT_DOUBLE_PRESS_WINDOW_MS)
+        launch { settings.settings.collect { doublePressWindowMs.value = it.keyMap.doublePressWindowMs } }
         launch { center.inbox.collect { inbox -> mutableState.update { it.withInbox(inbox) } } }
+        // What the user was looking at when they released PTT; a single press fires only if it still holds.
+        val pressedOn = MutableStateFlow<DuetSelection?>(null)
         launch {
             events.collect { event ->
                 when (event) {
+                    HardwareEvent.PttUp -> pressedOn.value = mutableState.value.selection
                     HardwareEvent.WheelUp -> previous()
                     HardwareEvent.WheelDown -> next()
                     HardwareEvent.WheelPress -> cycleChoice()
@@ -67,9 +70,9 @@ public class DuetPager(
             }
         }
         launch {
-            events.toPttClicks { doublePressWindowMs }.collect { click ->
+            events.toPttClicks { doublePressWindowMs.value }.collect { click ->
                 when (click) {
-                    PttClick.SINGLE -> activate()
+                    PttClick.SINGLE -> activate(expected = pressedOn.value)
                     PttClick.DOUBLE -> openDuet()
                     PttClick.LONG -> dismiss()
                 }
@@ -95,13 +98,24 @@ public class DuetPager(
         mutableState.update { it.select(key, choice).withNotice(null) }
     }
 
-    /** Triggers the focused choice, falling back as described on [DuetPager]. */
-    public suspend fun activate(): DuetResult = command {
+    /**
+     * Triggers the focused choice, falling back as described on [DuetPager].
+     *
+     * Nothing fires, and [DuetResult.GONE] is reported, when the focus changed
+     * without user input since the user last navigated ([DuetPagerState.stale])
+     * or when it no longer matches [expected], the selection the user saw when
+     * they pressed.
+     */
+    public suspend fun activate(expected: DuetSelection? = null): DuetResult = command {
         val current = mutableState.value
         val card = current.selected
         val target = current.selectedTarget
         when {
             current.access == NotificationAccess.NOT_GRANTED -> center.requestAccess()
+            current.stale || (expected != null && expected != current.selection) -> {
+                mutableState.update { it.acknowledged() }
+                DuetResult.GONE
+            }
             card == null || target == null -> bridge.open()
             target == DuetTarget.Open && !card.canOpen -> bridge.open()
             else -> center.perform(card.key, target)

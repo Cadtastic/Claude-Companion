@@ -51,8 +51,9 @@ class AndroidDuetNotificationCenter(context: Context, settings: SettingsReposito
         settings.settings
             .map { it.integrations }
             .distinctUntilChanged()
-            .onEach { DuetListenerHub.watch(it.duetBrowserPackage) }
             .map { DuetNotificationFilter(it) }
+            // Keep only Duet notifications in memory; other apps' and sites' are dropped on arrival.
+            .onEach { filter -> DuetListenerHub.watch { filter.accepts(it.toBrowserNotification()) } }
             .stateIn(scope, SharingStarted.Eagerly, null)
 
     override val inbox: Flow<DuetInbox> =

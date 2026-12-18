@@ -43,9 +43,32 @@ class DuetNotificationFilterTest {
     }
 
     @Test
-    fun `accepts subdomains and normalised hosts`() {
-        assertTrue(filter.accepts(notification(subText = "app.duet.example")))
+    fun `accepts normalised hosts but not subdomains by default`() {
         assertTrue(filter.accepts(notification(subText = "WWW.Duet.Example.")))
+        assertFalse(filter.accepts(notification(subText = "app.duet.example")))
+    }
+
+    @Test
+    fun `a star prefix opts into subdomains`() {
+        val sub = DuetNotificationFilter(integrations.copy(duetNotificationOrigin = "*.duet.example"))
+        assertTrue(sub.accepts(notification(subText = "app.duet.example")))
+        assertTrue(sub.accepts(notification(subText = "duet.example")))
+        assertFalse(sub.accepts(notification(subText = "evilduet.example")))
+    }
+
+    @Test
+    fun `an origin that normalises to nothing fails closed`() {
+        for (origin in listOf("https://", "www.", ":443", "*.")) {
+            val empty = DuetNotificationFilter(integrations.copy(duetNotificationOrigin = origin))
+            assertFalse(empty.accepts(notification(subText = "")), origin)
+            assertFalse(empty.accepts(notification(subText = " ")), origin)
+            assertFalse(empty.accepts(notification()), origin)
+        }
+    }
+
+    @Test
+    fun `a blank sub-text never matches`() {
+        assertFalse(filter.accepts(notification(subText = "  ")))
     }
 
     @Test

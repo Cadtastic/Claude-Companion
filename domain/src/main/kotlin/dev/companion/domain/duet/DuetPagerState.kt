@@ -6,13 +6,18 @@ import dev.companion.domain.model.DuetResult
 import dev.companion.domain.model.DuetTarget
 import dev.companion.domain.model.NotificationAccess
 
+/** The card and choice PTT would trigger. Both are `null` when there is no card. */
+public data class DuetSelection(val key: String?, val target: DuetTarget?)
+
 /**
  * What the pager shows: the cards, which one has wheel focus, and which of its
  * choices PTT will trigger. Immutable; every input returns a new state.
  *
  * Focus follows the card's key, so a new notification arriving on top does not
- * move the user's selection. When the focused card disappears, focus moves to
- * the card that took its place.
+ * move the user's selection. When the focused card disappears, or its choices
+ * change under the user, focus moves but [stale] is set: the next PTT only
+ * reports that the request changed, so it never approves something the user
+ * did not look at. Any user navigation clears [stale].
  */
 public data class DuetPagerState(
     val access: NotificationAccess = NotificationAccess.DISCONNECTED,
@@ -22,6 +27,8 @@ public data class DuetPagerState(
     val choice: Int = 0,
     /** Result of the last command, shown briefly. `null` when there is nothing to report. */
     val notice: DuetResult? = null,
+    /** Focus or choices changed without user input since the user last navigated. */
+    val stale: Boolean = false,
 ) {
     public val selectedIndex: Int get() = cards.indexOfFirst { it.key == selectedKey }
 
@@ -30,26 +37,28 @@ public data class DuetPagerState(
     /** The choice PTT triggers on the selected card, or `null` when there is no card. */
     public val selectedTarget: DuetTarget? get() = selected?.let { choicesFor(it).getOrNull(choice) }
 
+    public val selection: DuetSelection get() = DuetSelection(selected?.key, selectedTarget)
+
     public fun withInbox(inbox: DuetInbox): DuetPagerState {
         val newCards = inbox.notifications
+        val previous = selected
         val kept = newCards.firstOrNull { it.key == selectedKey }
         val newSelected =
             when {
-                kept != null -> selectedKey
+                kept != null -> kept.key
                 newCards.isEmpty() -> null
                 // The focused card went away: focus the card now at its position (or the last one).
-                selectedKey != null && selectedIndex >= 0 -> newCards[
-                    selectedIndex.coerceAtMost(
-                        newCards.lastIndex,
-                    ),
-                ].key
+                previous != null -> newCards[selectedIndex.coerceAtMost(newCards.lastIndex)].key
                 else -> newCards.first().key
             }
+        val focusMoved = previous != null && kept == null && newSelected != null
+        val choicesChanged = previous != null && kept != null && choicesFor(kept) != choicesFor(previous)
         return copy(
             access = inbox.access,
             cards = newCards,
             selectedKey = newSelected,
-            choice = if (kept != null) choice.coerceIn(0, choiceCount(kept) - 1) else 0,
+            choice = if (kept != null && !choicesChanged) choice else 0,
+            stale = stale || focusMoved || choicesChanged,
         )
     }
 
@@ -61,36 +70,36 @@ public data class DuetPagerState(
 
     /** Wheel press: cycle through the selected card's choices (open, then each action). */
     public fun cycleChoice(): DuetPagerState {
-        val card = selected ?: return this
-        return copy(choice = (choice + 1) % choiceCount(card))
+        val card = selected ?: return copy(stale = false)
+        return copy(choice = (choice + 1) % choicesFor(card).size, stale = false)
     }
 
     public fun select(key: String, choice: Int = 0): DuetPagerState {
         val card = cards.firstOrNull { it.key == key } ?: return this
-        return copy(selectedKey = key, choice = choice.coerceIn(0, choiceCount(card) - 1))
+        return copy(selectedKey = key, choice = choice.coerceIn(0, choicesFor(card).lastIndex), stale = false)
     }
 
     public fun withNotice(result: DuetResult?): DuetPagerState = copy(notice = result)
 
+    /** Marks the current focus as seen, after the user was told it changed. */
+    public fun acknowledged(): DuetPagerState = copy(stale = false)
+
     private fun moveBy(delta: Int): DuetPagerState {
-        if (cards.isEmpty()) return this
+        if (cards.isEmpty()) return copy(stale = false)
         val from = selectedIndex.takeIf { it >= 0 } ?: 0
         val to = (from + delta).coerceIn(0, cards.lastIndex)
-        return if (to == from && selectedKey != null) this else copy(selectedKey = cards[to].key, choice = 0)
+        val moved = to != from || selectedKey == null
+        return copy(selectedKey = cards[to].key, choice = if (moved) 0 else choice, stale = false)
     }
 
     public companion object {
         /**
-         * The choices PTT can trigger on [card], in wheel-press order. "Open" comes
-         * first when the card has a content intent, then each of its actions.
-         * A card with neither still offers [DuetTarget.Open], which falls back to
-         * opening Duet.
+         * The choices PTT can trigger on [card], in wheel-press order. [DuetTarget.Open]
+         * always comes first, so the default choice never approves or denies
+         * anything; it falls back to opening Duet when the card has no content
+         * intent. Then come the card's actions.
          */
-        public fun choicesFor(card: DuetNotification): List<DuetTarget> {
-            val actions = card.actions.map { DuetTarget.Action(it.index) }
-            return if (card.canOpen || actions.isEmpty()) listOf(DuetTarget.Open) + actions else actions
-        }
-
-        private fun choiceCount(card: DuetNotification): Int = choicesFor(card).size
+        public fun choicesFor(card: DuetNotification): List<DuetTarget> =
+            listOf(DuetTarget.Open) + card.actions.map { DuetTarget.Action(it.index) }
     }
 }

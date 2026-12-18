@@ -7,7 +7,9 @@ import dev.companion.domain.model.DuetTarget
 import dev.companion.domain.model.NotificationAccess
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DuetPagerStateTest {
     private fun card(key: String, actions: Int = 0, canOpen: Boolean = true) = DuetNotification(
@@ -68,9 +70,9 @@ class DuetPagerStateTest {
     }
 
     @Test
-    fun `a card without a content intent offers only its actions`() {
+    fun `open is always the first and default choice`() {
         val choices = DuetPagerState.choicesFor(card("a", actions = 2, canOpen = false))
-        assertEquals(listOf(DuetTarget.Action(0), DuetTarget.Action(1)), choices)
+        assertEquals(listOf(DuetTarget.Open, DuetTarget.Action(0), DuetTarget.Action(1)), choices)
     }
 
     @Test
@@ -79,9 +81,30 @@ class DuetPagerStateTest {
     }
 
     @Test
-    fun `choice is clamped when a card loses actions`() {
+    fun `changed choices reset the choice and mark the focus stale`() {
         val state = DuetPagerState().withInbox(inbox(card("a", actions = 2))).cycleChoice().cycleChoice()
-        assertEquals(DuetTarget.Open, state.withInbox(inbox(card("a", actions = 0))).selectedTarget)
+        val changed = state.withInbox(inbox(card("a", actions = 1)))
+        assertEquals(DuetTarget.Open, changed.selectedTarget)
+        assertTrue(changed.stale)
+    }
+
+    @Test
+    fun `focus moved by the inbox is stale until the user navigates`() {
+        val state = DuetPagerState().withInbox(inbox(card("a"), card("b")))
+        assertFalse(state.stale)
+        val moved = state.withInbox(inbox(card("b")))
+        assertTrue(moved.stale)
+        assertFalse(moved.next().stale)
+        assertFalse(moved.cycleChoice().stale)
+        assertFalse(moved.acknowledged().stale)
+    }
+
+    @Test
+    fun `unchanged or new cards on top do not mark the focus stale`() {
+        val state = DuetPagerState().withInbox(inbox(card("a", actions = 1))).cycleChoice()
+        val again = state.withInbox(inbox(card("new"), card("a", actions = 1)))
+        assertFalse(again.stale)
+        assertEquals(DuetTarget.Action(0), again.selectedTarget)
     }
 
     @Test

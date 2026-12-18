@@ -37,14 +37,19 @@ side-loaded apps, so the switch may be greyed out. Either:
 |-------|--------------|
 | Wheel up / down | Focus the newer / older card |
 | Wheel press | Cycle the card's choices: **Open**, then each button Duet attached (for example **Approve**, **Deny**) |
-| PTT | Trigger the highlighted choice |
+| PTT | Trigger the highlighted choice. **Open** is always the default, so a press never approves anything unless you picked that button. |
 | Double PTT | Open Duet in the browser |
 | Hold PTT | Dismiss the focused card |
-| Touch | Tap a choice to trigger it; **Back** returns to the debug screen |
+| Touch | Tap a card to focus it, tap a choice to trigger it; **Back** returns to the debug screen |
 
 A single PTT press fires after the double-press window
 (`keymap.json` → `doublePressWindowMs`, 350 ms by default), so a double press
 never also triggers the card.
+
+PTT only acts on what you were looking at. If the focused card disappears, is
+replaced, or its buttons change before the press fires, nothing is triggered
+and the pager says "That request is gone"; the next press acts on what is on
+screen then.
 
 ```mermaid
 stateDiagram-v2
@@ -93,16 +98,21 @@ A notification becomes a card only if all of these hold:
 - it was posted by `duetBrowserPackage`;
 - it is a normal alert, not an ongoing notification (downloads, media, open
   private tabs) or a group summary;
-- its **sub-text** is `duetNotificationOrigin` or a subdomain of it.
+- its **sub-text** is exactly the `duetNotificationOrigin` host (subdomains
+  only when configured as `*.claude.ai`). An empty origin or sub-text matches
+  nothing.
 
-Firefox-based browsers, IronFox included, put the host of the page that posted
-a web notification in the sub-text, and a page cannot change it. The title and
+Firefox-based browsers, IronFox included, are expected to put the host of the
+page that posted a web notification in the sub-text (Mozilla
+android-components `NativeNotificationBridge`), where the page cannot change
+it. That is confirmed in code, not yet on the device; see the M1 checks below. The title and
 body are never used for matching, because any site with notification
 permission can write "claude.ai" there. Before an intent fires, the live
 notification is checked again, so a stale card cannot trigger anything else.
 
-The listener drops notifications from every other app as soon as they arrive.
-Nothing is stored or logged.
+The listener keeps only notifications that pass these rules; everything else,
+from other apps or other sites in the browser, is dropped as soon as it
+arrives. Nothing is written to disk or logged.
 
 ### Triggering
 
@@ -134,7 +144,7 @@ Set in `config/integrations.json`, see
 |-----|---------|-------|
 | `duetBrowserPackage` | `org.ironfoxoss.ironfox` | Browser that opens Duet and posts its notifications. |
 | `duetUrl` | `https://claude.ai/duet` | Opened by double PTT and every "open Duet" fallback. |
-| `duetNotificationOrigin` | `claude.ai` | Host, or a URL such as `https://claude.ai`. `*` accepts every alert from the browser; only use it with a browser that does not report the origin, because then any site's notification becomes a card. |
+| `duetNotificationOrigin` | `claude.ai` | Host, or a URL such as `https://claude.ai`. `*.claude.ai` also accepts subdomains. `*` accepts every alert from the browser; only use it with a browser that does not report the origin, because then any site's notification becomes a card. |
 
 ## Testing on a device
 
@@ -142,3 +152,13 @@ Until Duet itself sends something, any site's web notification shows the
 pipeline works: temporarily set `duetNotificationOrigin` in
 `config/integrations.json` to that site's host (or `*`) and reinstall. Record what real Duet notifications
 contain (title, body, buttons) in the M1 findings.
+
+M1 checks for the origin rule, because the pager's safety depends on them:
+
+- [ ] A web notification from IronFox carries the site host in its sub-text
+      (`adb shell dumpsys notification --noredact` shows `android.subText`).
+- [ ] IronFox's own notifications (downloads, media, private tabs) and
+      extension notifications do not put page- or extension-controlled text
+      in the sub-text, or are filtered as ongoing.
+- [ ] Duet's requests arrive with buttons, and PTT on **Open** brings IronFox
+      to the front.

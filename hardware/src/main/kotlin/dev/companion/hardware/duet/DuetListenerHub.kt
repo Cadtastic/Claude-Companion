@@ -5,7 +5,6 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 
 /**
  * Hand-off point between [DuetNotificationListener], which the system creates
@@ -13,8 +12,13 @@ import kotlinx.coroutines.flow.update
  * owns. A process-wide object is the only link the two can share, because the
  * system instantiates the service itself.
  *
- * Only notifications from the [watch]ed browser package are kept, so other
- * apps' notifications are dropped as soon as they arrive.
+ * Only notifications the [watch]ed predicate accepts (Duet notifications) are
+ * kept; everything else, from other apps or other sites, is dropped as soon as
+ * it arrives. Until a predicate is set, nothing is kept.
+ *
+ * Every method is synchronized: listener callbacks arrive on the main thread
+ * while [watch] runs on a background dispatcher, and a snapshot must not
+ * overwrite a post or removal that happened while it was being read.
  */
 internal object DuetListenerHub {
     private const val TAG = "DuetListener"
@@ -22,28 +26,27 @@ internal object DuetListenerHub {
     private val mutableConnected = MutableStateFlow(false)
     private val mutableNotifications = MutableStateFlow<Map<String, StatusBarNotification>>(emptyMap())
 
-    @Volatile
     private var listener: DuetNotificationListener? = null
-
-    @Volatile
-    private var watchedPackage: String? = null
+    private var accepts: (StatusBarNotification) -> Boolean = { false }
 
     val connected: StateFlow<Boolean> = mutableConnected.asStateFlow()
     val notifications: StateFlow<Map<String, StatusBarNotification>> = mutableNotifications.asStateFlow()
 
-    /** Sets the browser package to keep notifications from and reloads the snapshot if it changed. */
-    fun watch(packageName: String) {
-        if (watchedPackage == packageName) return
-        watchedPackage = packageName
-        listener?.let(::snapshot)
+    /** Sets which notifications to keep and rebuilds the snapshot with it. */
+    @Synchronized
+    fun watch(predicate: (StatusBarNotification) -> Boolean) {
+        accepts = predicate
+        listener?.let(::snapshot) ?: run { mutableNotifications.value = emptyMap() }
     }
 
+    @Synchronized
     fun onConnected(service: DuetNotificationListener) {
         listener = service
         snapshot(service)
         mutableConnected.value = true
     }
 
+    @Synchronized
     fun onDisconnected(service: DuetNotificationListener) {
         if (listener !== service) return
         listener = null
@@ -51,18 +54,28 @@ internal object DuetListenerHub {
         mutableNotifications.value = emptyMap()
     }
 
+    @Synchronized
     fun onPosted(notification: StatusBarNotification) {
-        if (notification.packageName != watchedPackage) return
-        mutableNotifications.update { it + (notification.key to notification) }
+        val current = mutableNotifications.value
+        mutableNotifications.value =
+            if (keep(notification)) {
+                current + (notification.key to notification)
+            } else {
+                // An update can turn a kept notification into one we must not keep (for example ongoing).
+                current - notification.key
+            }
     }
 
+    @Synchronized
     fun onRemoved(notification: StatusBarNotification) {
-        mutableNotifications.update { it - notification.key }
+        mutableNotifications.value = mutableNotifications.value - notification.key
     }
 
+    @Synchronized
     fun find(key: String): StatusBarNotification? = mutableNotifications.value[key]
 
     /** Removes a notification from the shade. Returns false when the listener is not connected. */
+    @Synchronized
     fun cancel(key: String): Boolean {
         val service = listener ?: return false
         return try {
@@ -75,7 +88,6 @@ internal object DuetListenerHub {
     }
 
     private fun snapshot(service: DuetNotificationListener) {
-        val pkg = watchedPackage
         val active =
             try {
                 service.activeNotifications.orEmpty()
@@ -84,6 +96,14 @@ internal object DuetListenerHub {
                 Log.w(TAG, "Could not read active notifications", e)
                 emptyArray()
             }
-        mutableNotifications.value = active.filter { it.packageName == pkg }.associateBy { it.key }
+        mutableNotifications.value = active.filter(::keep).associateBy { it.key }
+    }
+
+    private fun keep(notification: StatusBarNotification): Boolean = try {
+        accepts(notification)
+    } catch (e: RuntimeException) {
+        // A malformed notification (for example bad extras) must not crash the listener.
+        Log.w(TAG, "Skipping a notification that could not be read", e)
+        false
     }
 }

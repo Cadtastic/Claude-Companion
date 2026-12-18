@@ -34,7 +34,10 @@ constructor(private val pager: DuetPager, private val hardware: HardwareInput) :
 
     fun clearNotice() = pager.clearNotice()
 
-    /** Touch: tapping a choice focuses it and triggers it, like PTT would. */
+    /** Touch on a card body: focus it without triggering anything. */
+    fun focus(key: String) = pager.select(key)
+
+    /** Touch on a choice: focus it and trigger it, like PTT would. */
     fun tap(key: String, choice: Int) {
         pager.select(key, choice)
         viewModelScope.launch { pager.activate() }

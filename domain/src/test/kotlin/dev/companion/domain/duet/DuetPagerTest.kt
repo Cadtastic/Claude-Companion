@@ -125,6 +125,35 @@ class DuetPagerTest {
     }
 
     @Test
+    fun `ptt after the focused card vanished reports it and fires nothing`() = runTest {
+        start(card("a", actions = 1), card("b", actions = 1))
+        center.inbox.value = DuetInbox(NotificationAccess.GRANTED, listOf(card("b", actions = 1)))
+        runCurrent()
+        click()
+        assertTrue(center.performed.isEmpty())
+        assertEquals(DuetResult.GONE, pager.state.value.notice)
+        // The user has now seen the change: the next press acts.
+        click()
+        assertEquals(listOf<Pair<String, DuetTarget>>("b" to DuetTarget.Open), center.performed)
+    }
+
+    @Test
+    fun `a card replaced between release and firing is not triggered`() = runTest {
+        start(card("a", actions = 1), card("b"))
+        events.emit(HardwareEvent.WheelPress)
+        runCurrent()
+        events.emit(HardwareEvent.PttDown)
+        events.emit(HardwareEvent.PttUp)
+        runCurrent()
+        // Duet re-posts the request under a new key inside the double-press window.
+        center.inbox.value = DuetInbox(NotificationAccess.GRANTED, listOf(card("a2", actions = 1), card("b")))
+        advanceTimeBy(window + 1)
+        runCurrent()
+        assertTrue(center.performed.isEmpty())
+        assertEquals(DuetResult.GONE, pager.state.value.notice)
+    }
+
+    @Test
     fun `failures become a notice that the next input clears`() = runTest {
         start(card("a"), card("b"))
         center.performResult = DuetResult.GONE
