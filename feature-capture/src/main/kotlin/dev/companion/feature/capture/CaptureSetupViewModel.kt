@@ -6,6 +6,7 @@ import dev.companion.domain.model.CaptureDestinations
 import dev.companion.domain.model.SinkType
 import dev.companion.domain.port.CaptureDestinationStore
 import dev.companion.domain.port.SettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +26,7 @@ data class CaptureSetupState(
     val saved: Boolean = false,
 )
 
-enum class SetupProblem { WEBHOOK_URL, TOKEN, EMAIL }
+enum class SetupProblem { WEBHOOK_URL, TOKEN, EMAIL, STORAGE }
 
 /**
  * Edits the personal capture destinations (webhook URL and token, email
@@ -41,7 +42,15 @@ class CaptureSetupViewModel(private val store: CaptureDestinationStore, private 
 
     init {
         viewModelScope.launch {
-            val current = store.destinations.first()
+            val current =
+                try {
+                    store.destinations.first()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Keystore unusable right now: start from an empty form rather than crash the launcher.
+                    CaptureDestinations()
+                }
             savedToken = current.webhookToken
             mutableState.value =
                 CaptureSetupState(
@@ -84,7 +93,14 @@ class CaptureSetupViewModel(private val store: CaptureDestinationStore, private 
         // A token without a webhook is meaningless; drop it with the URL.
         val destinations = CaptureDestinations(url, token.takeIf { url != null }, email)
         viewModelScope.launch {
-            store.save(destinations)
+            try {
+                store.save(destinations)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                mutableState.update { it.copy(problem = SetupProblem.STORAGE, saved = false) }
+                return@launch
+            }
             savedToken = destinations.webhookToken
             mutableState.update {
                 it.copy(token = "", tokenSaved = savedToken != null, problem = null, saved = true)

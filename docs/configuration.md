@@ -238,7 +238,8 @@ destinations: those are personal and are entered on the device.
   "sinks": ["local"],
   "localMaxCaptures": 200,
   "includeTranscript": false,
-  "maxTokens": 4096
+  "maxTokens": 4096,
+  "maxListenMs": 180000
 }
 ```
 
@@ -250,6 +251,7 @@ destinations: those are personal and are entered on the device.
 | `localMaxCaptures` | `200` | Size of the on-device list; the oldest captures drop off. Up to 2000. |
 | `includeTranscript` | `false` | Also send the raw transcript to the webhook and email sinks. The local list always keeps it. |
 | `maxTokens` | `4096` | Cap on Claude's answer (also capped by the mode's `maxTokens`). |
+| `maxListenMs` | `180000` | Longest ramble (3 minutes). Listening stops there even if PTT is still held; what was heard is kept. |
 
 **Setting destinations.** Open **Note**, then **Setup**, and enter the
 webhook URL (must be `https://`), an optional token, and the email address.

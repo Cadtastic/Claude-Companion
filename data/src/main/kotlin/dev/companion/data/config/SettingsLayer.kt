@@ -130,4 +130,5 @@ public data class CaptureLayer(
     val localMaxCaptures: Int? = null,
     val includeTranscript: Boolean? = null,
     val maxTokens: Long? = null,
+    val maxListenMs: Long? = null,
 )

@@ -8,6 +8,7 @@ import dev.companion.domain.model.CaptureKind
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.io.IOException
+import java.security.KeyStoreException
 import java.security.ProviderException
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
@@ -112,6 +113,20 @@ class EncryptedCaptureInboxTest {
 
         assertTrue(inbox.captures.first().isEmpty())
         assertFailsWith<ProviderException> { inbox.add(capture("b"), 10) }
+        assertTrue(saved.contentEquals(store.bytes))
+
+        keys.available = true
+        assertEquals(listOf("a"), inbox().captures.first().map { it.id })
+    }
+
+    @Test
+    fun `a temporary keystore error never deletes the list`() = runTest {
+        inbox().add(capture("a"), 10)
+        val saved = store.bytes
+        keys.available = false
+        keys.failure = { KeyStoreException("keystore not ready") }
+
+        assertTrue(inbox().captures.first().isEmpty())
         assertTrue(saved.contentEquals(store.bytes))
 
         keys.available = true

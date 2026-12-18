@@ -86,6 +86,8 @@ public data class CaptureSettings(
     val includeTranscript: Boolean = false,
     /** Upper bound on the organising answer's length. */
     val maxTokens: Long = DEFAULT_MAX_TOKENS,
+    /** Longest single ramble; longer than a walkie-talkie question, but a stuck PTT still stops. */
+    val maxListenMs: Long = DEFAULT_MAX_LISTEN_MS,
 ) {
     init {
         require(sinks.isNotEmpty()) { "at least one capture sink is required" }
@@ -94,12 +96,14 @@ public data class CaptureSettings(
             "localMaxCaptures must be between 1 and $MAX_LOCAL_CAPTURES"
         }
         require(maxTokens > 0) { "capture maxTokens must be positive" }
+        require(maxListenMs > 0) { "capture maxListenMs must be positive" }
     }
 
     public companion object {
         public const val DEFAULT_LOCAL_MAX_CAPTURES: Int = 200
         public const val MAX_LOCAL_CAPTURES: Int = 2_000
         public const val DEFAULT_MAX_TOKENS: Long = 4_096
+        public const val DEFAULT_MAX_LISTEN_MS: Long = 180_000
     }
 }
 
@@ -179,7 +183,10 @@ public sealed interface CaptureError {
      */
     public data class NotOrganized(val reason: OrganizeFailure) : CaptureError
 
-    /** No sink accepted the capture; it was kept in the local list instead. */
+    /** No sink accepted the capture, so it was kept in the local list instead. */
+    public data object KeptOnDevice : CaptureError
+
+    /** Nothing accepted the capture, not even the local list. The result on screen is the only copy. */
     public data object NotDelivered : CaptureError
 }
 

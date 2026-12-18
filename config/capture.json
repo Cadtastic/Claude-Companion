@@ -4,5 +4,6 @@
   "sinks": ["local"],
   "localMaxCaptures": 200,
   "includeTranscript": false,
-  "maxTokens": 4096
+  "maxTokens": 4096,
+  "maxListenMs": 180000
 }

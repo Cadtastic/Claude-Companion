@@ -174,7 +174,7 @@ class VoiceCaptureTest {
         advanceUntilIdle()
 
         val state = capture.state.value
-        assertEquals(CaptureError.NotDelivered, state.error)
+        assertEquals(CaptureError.KeptOnDevice, state.error)
         assertEquals(
             listOf(
                 SinkReport(SinkType.WEBHOOK, SinkOutcome.Failed("HTTP 500")),
@@ -199,6 +199,115 @@ class VoiceCaptureTest {
         assertEquals(SinkOutcome.NotConfigured, reports[0].outcome)
         assertEquals(SinkOutcome.Failed("not available on this device"), reports[1].outcome)
         assertEquals(SinkReport(SinkType.LOCAL, SinkOutcome.Delivered), reports[2])
+        assertEquals(CaptureError.KeptOnDevice, capture.state.value.error)
+    }
+
+    @Test
+    fun `a webhook-only capture removes its draft once delivered`() = runTest {
+        sinks(SinkType.WEBHOOK)
+        val capture = voiceCapture()
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertNull(capture.state.value.error)
+        assertEquals(1, webhook.delivered.size)
+        assertTrue(inbox.captures.value.isEmpty())
+    }
+
+    @Test
+    fun `the transcript is saved before Claude sees it`() = runTest {
+        sinks(SinkType.WEBHOOK)
+        organizer.gate = CompletableDeferred()
+        val capture = voiceCapture()
+
+        capture.pttDown()
+        capture.pttUp()
+        runCurrent()
+
+        val draft = inbox.captures.value.single()
+        assertFalse(draft.structured)
+        assertEquals("buy milk and call the plumber", draft.transcript)
+    }
+
+    @Test
+    fun `an email draft alone does not count as kept`() = runTest {
+        val email = FakeCaptureSink(SinkType.EMAIL)
+        sinks(SinkType.EMAIL)
+        val capture = voiceCapture(listOf(LocalListSink(inbox, settings), email))
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertNull(capture.state.value.error)
+        assertEquals(1, email.delivered.size)
+        assertTrue(inbox.captures.value.single().structured)
+        assertEquals(SinkType.LOCAL, capture.state.value.reports.last().sink)
+    }
+
+    @Test
+    fun `nothing kept anywhere is reported`() = runTest {
+        sinks(SinkType.WEBHOOK)
+        webhook.outcome = SinkOutcome.Failed("HTTP 500")
+        inbox.failAdds = true
+        val capture = voiceCapture()
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertEquals(CaptureError.NotDelivered, capture.state.value.error)
+        assertEquals(CapturePhase.DONE, capture.state.value.phase)
+    }
+
+    @Test
+    fun `a press or cancel right after release cannot drop the words`() = runTest {
+        val finalWords = CompletableDeferred<Unit>()
+        val slowStt =
+            dev.companion.domain.port.SpeechToText { awaitStop ->
+                kotlinx.coroutines.flow.flow {
+                    awaitStop()
+                    finalWords.await()
+                    emit(SpeechResult.Final("remember the keys"))
+                }
+            }
+        val capture =
+            VoiceCapture(
+                Dictation(slowStt),
+                organizer,
+                listOf(LocalListSink(inbox, settings)),
+                inbox,
+                settings,
+                CoroutineScope(StandardTestDispatcher(testScheduler)),
+            )
+
+        capture.pttDown()
+        runCurrent()
+        capture.pttUp()
+        runCurrent()
+        capture.pttDown()
+        capture.cancel()
+        finalWords.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(CapturePhase.DONE, capture.state.value.phase)
+        assertEquals("remember the keys", organizer.calls.single().transcript)
+    }
+
+    @Test
+    fun `words heard before a speech failure are kept`() = runTest {
+        stt.whileListening =
+            listOf(SpeechResult.Final("call mum"), SpeechResult.Error(SpeechError.MicrophoneUnavailable))
+        stt.afterStop = emptyList()
+        val capture = voiceCapture()
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertEquals("call mum", organizer.calls.single().transcript)
     }
 
     @Test

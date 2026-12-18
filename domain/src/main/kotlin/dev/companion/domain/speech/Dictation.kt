@@ -40,7 +40,13 @@ public class Dictation(private val speechToText: SpeechToText) {
                     is SpeechResult.Error -> error = result.reason
                 }
             }
-        return error?.let(DictationResult::Failed) ?: DictationResult.Heard(finals.joinToString(" "))
+        // Words heard before a failure (for example the microphone being taken) are still returned.
+        val failure = error
+        return if (failure != null && finals.isEmpty()) {
+            DictationResult.Failed(failure)
+        } else {
+            DictationResult.Heard(finals.joinToString(" "))
+        }
     }
 
     private fun join(finals: List<String>, partial: String): String =

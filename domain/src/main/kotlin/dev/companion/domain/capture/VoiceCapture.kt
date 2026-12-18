@@ -12,6 +12,7 @@ import dev.companion.domain.model.OrganizeFailure
 import dev.companion.domain.model.SinkOutcome
 import dev.companion.domain.model.SinkReport
 import dev.companion.domain.model.SinkType
+import dev.companion.domain.model.SpeechError
 import dev.companion.domain.port.CaptureInbox
 import dev.companion.domain.port.CaptureOrganizer
 import dev.companion.domain.port.CaptureSink
@@ -36,12 +37,13 @@ import kotlinx.coroutines.launch
  * sinks.
  *
  * Nothing said is lost once PTT is released:
+ * - the transcript is saved to the local list as a draft before Claude sees it;
  * - if Claude cannot organise the transcript, it is kept as one note;
- * - if no sink accepts the capture, it is saved in the local list.
+ * - unless the local list or a webhook took the capture, it stays in the local
+ *   list (an email draft can still be discarded, so it doesn't count).
  *
- * Presses are ignored while a capture is being organised or sent, so a second
- * press can never cancel the first capture's delivery. [cancel] only aborts
- * listening.
+ * After release, presses and [cancel] are ignored until the capture is done,
+ * so nothing can cancel it. [cancel] only aborts a capture whose PTT is held.
  *
  * Call [pttDown], [pttUp] and [cancel] from one thread (the UI thread). Work
  * runs in [scope], usually the ViewModel's.
@@ -66,9 +68,9 @@ public class VoiceCapture(
     private var session: Job? = null
     private var release: CompletableDeferred<Unit>? = null
 
-    /** PTT pressed: start listening, unless an earlier capture is still being organised or sent. */
+    /** PTT pressed: start listening, unless an earlier capture is still being finished, organised or sent. */
     public fun pttDown() {
-        if (mutableState.value.phase.isProcessing()) return
+        if (isCommitted()) return
         release?.complete(Unit)
         session?.cancel()
         val released = CompletableDeferred<Unit>()
@@ -77,14 +79,14 @@ public class VoiceCapture(
         session = scope.launch { run(released) }
     }
 
-    /** PTT released: stop listening and organise what was heard. */
+    /** PTT released: stop listening and organise what was heard. From here on the capture always finishes. */
     public fun pttUp() {
         release?.complete(Unit)
     }
 
-    /** Abandons a capture that is still listening. Organising and sending always finish. */
+    /** Abandons a capture whose PTT is still held. Once released, a capture always finishes. */
     public fun cancel() {
-        if (mutableState.value.phase != CapturePhase.LISTENING) return
+        if (mutableState.value.phase != CapturePhase.LISTENING || isCommitted()) return
         release = null
         session?.cancel()
         session = null
@@ -96,11 +98,30 @@ public class VoiceCapture(
         if (mutableState.value.phase == CapturePhase.DONE) mutableState.value = CaptureState()
     }
 
+    /**
+     * True once PTT was released (the recogniser may still be producing the
+     * final words) or the capture is being organised or sent. Cancelling then
+     * would lose what was said.
+     */
+    private fun isCommitted(): Boolean =
+        mutableState.value.phase.isProcessing() || (session?.isActive == true && release?.isCompleted == true)
+
     private suspend fun run(released: CompletableDeferred<Unit>) {
+        try {
+            capture(released)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A launcher must not crash on an adapter bug; report it like a speech failure.
+            finish(error = CaptureError.Speech(SpeechError.Engine(e.javaClass.simpleName)))
+        }
+    }
+
+    private suspend fun capture(released: CompletableDeferred<Unit>) {
         val current = settings.settings.first()
         val recorded =
             dictation.record(
-                maxListenMs = current.speech.maxListenMs,
+                maxListenMs = current.capture.maxListenMs,
                 awaitRelease = { released.await() },
                 onProgress = { text -> mutableState.update { it.copy(transcript = text) } },
             )
@@ -111,27 +132,55 @@ public class VoiceCapture(
             }
         if (transcript.isEmpty()) return finish(error = CaptureError.NothingHeard)
 
+        val config = current.capture
+        val id = newId()
+        val now = clock()
         mutableState.update { it.copy(phase = CapturePhase.ORGANIZING, transcript = transcript) }
-        val (capture, warning) = organize(transcript, current)
+        // Save the raw words first, so a process death while organising or sending loses nothing.
+        // Later writes reuse the id and replace this draft.
+        val draftSaved = keepLocally(fallback(id, now, transcript), config) == SinkOutcome.Delivered
+        val (capture, warning) = organize(id, now, transcript, current)
 
         mutableState.update { it.copy(phase = CapturePhase.SENDING, capture = capture) }
-        val reports = deliver(capture, current.capture)
+        val reports = deliver(capture, config)
         val delivered = reports.any { it.outcome == SinkOutcome.Delivered }
-        // Keep an undelivered capture on the device, unless the local list was one of the sinks that failed.
+        // An email draft can still be discarded, so only the local list or a webhook count as kept.
+        val durable = reports.any { it.outcome == SinkOutcome.Delivered && it.sink != SinkType.EMAIL }
         val finalReports =
-            if (delivered || SinkType.LOCAL in current.capture.sinks) {
-                reports
-            } else {
-                reports + SinkReport(SinkType.LOCAL, keepLocally(capture, current.capture))
+            when {
+                SinkType.LOCAL in config.sinks -> reports
+                durable -> {
+                    if (draftSaved) discardDraft(id)
+                    reports
+                }
+                else -> reports + SinkReport(SinkType.LOCAL, keepLocally(capture, config))
             }
-        finish(
-            capture = capture,
-            reports = finalReports,
-            error = if (delivered) warning else CaptureError.NotDelivered,
-        )
+        val keptOnDevice = finalReports.any { it.sink == SinkType.LOCAL && it.outcome == SinkOutcome.Delivered }
+        val error =
+            when {
+                delivered -> warning
+                keptOnDevice -> CaptureError.KeptOnDevice
+                else -> CaptureError.NotDelivered
+            }
+        finish(capture = capture, reports = finalReports, error = error)
     }
 
-    private suspend fun organize(transcript: String, current: CompanionSettings): Pair<Capture, CaptureError?> {
+    private suspend fun discardDraft(id: String) {
+        try {
+            inbox.remove(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The draft stays in the local list; a duplicate is better than a loss.
+        }
+    }
+
+    private suspend fun organize(
+        id: String,
+        now: Long,
+        transcript: String,
+        current: CompanionSettings,
+    ): Pair<Capture, CaptureError?> {
         val config = current.capture
         val mode = config.modeId?.let(current::mode) ?: current.defaultMode
         val result =
@@ -143,8 +192,6 @@ public class VoiceCapture(
                 // An organizer bug must not lose the user's words.
                 OrganizeResult.Failed(OrganizeFailure.Unreadable)
             }
-        val id = newId()
-        val now = clock()
         return when (result) {
             is OrganizeResult.Organized ->
                 if (result.items.isEmpty()) {

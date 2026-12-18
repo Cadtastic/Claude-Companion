@@ -153,6 +153,7 @@ public object SettingsMerger {
             localMaxCaptures = top.localMaxCaptures ?: base.localMaxCaptures,
             includeTranscript = top.includeTranscript ?: base.includeTranscript,
             maxTokens = top.maxTokens ?: base.maxTokens,
+            maxListenMs = top.maxListenMs ?: base.maxListenMs,
         )
     }
 
@@ -200,6 +201,7 @@ public object SettingsMerger {
             localMaxCaptures = localMaxCaptures ?: defaults.localMaxCaptures,
             includeTranscript = includeTranscript ?: defaults.includeTranscript,
             maxTokens = maxTokens ?: defaults.maxTokens,
+            maxListenMs = maxListenMs ?: defaults.maxListenMs,
         )
     }
 

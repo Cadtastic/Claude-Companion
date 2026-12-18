@@ -20,6 +20,8 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
+import javax.crypto.AEADBadTagException
 import kotlin.coroutines.CoroutineContext
 
 /** Where the sealed capture list is kept. Blocking; called on an IO context. */
@@ -107,6 +109,7 @@ public class EncryptedCaptureInbox(
                     val plain = String(cipher.open(sealed, AAD), Charsets.UTF_8)
                     json.decodeFromString(StoredInbox.serializer(), plain).captures.mapNotNull { it.toCapture() }
                 } catch (e: GeneralSecurityException) {
+                    if (!e.isPermanent()) throw e
                     onError(e)
                     store.delete()
                     emptyList()
@@ -119,6 +122,16 @@ public class EncryptedCaptureInbox(
         state.value = loaded
         return loaded
     }
+
+    /**
+     * Failures that no retry can fix: the data was altered or sealed with a
+     * key that no longer exists (a new key fails the tag check), the key was
+     * invalidated (Android's KeyPermanentlyInvalidatedException is an
+     * InvalidKeyException), or the payload format is unknown. Anything else,
+     * such as a busy Keystore, may pass.
+     */
+    private fun GeneralSecurityException.isPermanent(): Boolean =
+        this is AEADBadTagException || this is InvalidKeyException || javaClass == GeneralSecurityException::class.java
 
     private companion object {
         /** Binds the ciphertext to this purpose and format version. */

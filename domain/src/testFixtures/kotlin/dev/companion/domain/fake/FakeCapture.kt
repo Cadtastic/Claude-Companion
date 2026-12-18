@@ -52,8 +52,12 @@ class InMemoryCaptureInbox : CaptureInbox {
     var clears: Int = 0
         private set
 
+    /** Simulates a broken store. */
+    var failAdds: Boolean = false
+
     override suspend fun add(capture: Capture, maxCaptures: Int) {
-        captures.value = (listOf(capture) + captures.value).take(maxCaptures)
+        check(!failAdds) { "store unavailable" }
+        captures.value = (listOf(capture) + captures.value.filterNot { it.id == capture.id }).take(maxCaptures)
     }
 
     override suspend fun remove(id: String) {

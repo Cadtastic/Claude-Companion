@@ -98,4 +98,5 @@ private fun SetupProblem.message(): String = when (this) {
     SetupProblem.WEBHOOK_URL -> "The webhook URL must start with https:// and have no spaces or user:password."
     SetupProblem.TOKEN -> "The token must be one line."
     SetupProblem.EMAIL -> "Enter one email address."
+    SetupProblem.STORAGE -> "Couldn't save on this device. Try again."
 }

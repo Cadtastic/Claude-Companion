@@ -32,10 +32,17 @@ user said it once, on a device with no keyboard, and may not remember it.
   fallback, and the token limit is capped by `maxTokens`. Parsing is
   forgiving (code fences, unknown fields and kinds), and due dates stay in the
   speaker's words, so Claude never invents a date.
-- **No-loss rules.** If organising fails or the answer can't be read, the
-  transcript becomes one note. If no configured sink accepts the capture, it
-  is saved in the local list. While a capture is being organised or sent, PTT
-  is ignored and leaving the screen does not cancel it.
+- **No-loss rules.** Once PTT is released:
+  - the transcript is saved to the local list as a draft before Claude sees
+    it, so a process death while organising or sending loses nothing (later
+    writes reuse the capture's id and replace the draft);
+  - if organising fails or the answer can't be read, the transcript becomes
+    one note;
+  - unless the local list or a webhook took the capture, it stays in the
+    local list. An email draft doesn't count, since it can be discarded;
+  - PTT presses and leaving the screen are ignored until the capture is done,
+    including while the recogniser is still producing the final words;
+  - words heard before a microphone failure are kept.
 - **Sinks behind one port.** `CaptureSink` has three adapters, chosen in
   `config/capture.json` → `sinks`:
   - `local`: an encrypted list on the device, shown on the capture screen.

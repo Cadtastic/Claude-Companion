@@ -107,9 +107,10 @@ a configured target.
   (due dates stay in your words) and sends them to the sinks in
   `config/capture.json`: the encrypted list on the device (default), a
   webhook (HTTPS JSON, optional bearer token) and email-to-self through the
-  mail app. Set the webhook and address on the **Setup** page. If Claude
-  can't organise it, the transcript is kept as one note; if no sink takes it,
-  it stays on the device. The wheel scrolls; a wheel press clears the result.
+  mail app. Set the webhook and address on the **Setup** page. The words are
+  saved on the device before Claude sees them; if Claude can't organise
+  them, the transcript is kept as one note; unless the device list or a
+  webhook took the capture, it stays on the device. The wheel scrolls; a wheel press clears the result.
 - **Open:** retrying undelivered captures (F7 offline queue); an MCP target
   through the proxy (F10); Vosk accuracy on long rambles (device test).
 

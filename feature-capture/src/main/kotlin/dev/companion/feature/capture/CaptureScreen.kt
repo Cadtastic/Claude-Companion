@@ -103,21 +103,23 @@ fun CaptureScreen(viewModel: CaptureViewModel, onOpenSetup: () -> Unit, onBack: 
 
             if (recent.isNotEmpty()) {
                 item(key = "recent-header") {
-                    HorizontalDivider()
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "On this device",
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (confirmClear) {
-                            TextButton(onClick = {
-                                confirmClear = false
-                                viewModel.clearAll()
-                            }) { Text("Delete all") }
-                            TextButton(onClick = { confirmClear = false }) { Text("Keep") }
-                        } else {
-                            TextButton(onClick = { confirmClear = true }) { Text("Clear all") }
+                    Column {
+                        HorizontalDivider()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "On this device",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (confirmClear) {
+                                TextButton(onClick = {
+                                    confirmClear = false
+                                    viewModel.clearAll()
+                                }) { Text("Delete all") }
+                                TextButton(onClick = { confirmClear = false }) { Text("Keep") }
+                            } else {
+                                TextButton(onClick = { confirmClear = true }) { Text("Clear all") }
+                            }
                         }
                     }
                 }
