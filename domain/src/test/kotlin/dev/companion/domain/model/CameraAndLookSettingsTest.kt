@@ -31,6 +31,7 @@ class CameraAndLookSettingsTest {
     @Test
     fun `motor only writes under sysfs and maps positions to values`() {
         assertFailsWith<IllegalArgumentException> { CameraMotorSettings("/data/local/tmp/x", "1", "0") }
+        assertFailsWith<IllegalArgumentException> { CameraMotorSettings("/sys/../data/data/app/x", "1", "0") }
         val motor = CameraMotorSettings("/sys/devices/platform/motor/orientation", "180", "90")
 
         assertEquals("180", motor.valueFor(CameraPosition.RAISED))

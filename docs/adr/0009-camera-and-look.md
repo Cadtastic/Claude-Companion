@@ -79,6 +79,10 @@ flowchart LR
   viewfinder is not supported today.
 - `CameraPort` gains two default methods; existing fakes and adapters keep
   working.
+- `AskClaude` keeps each photo in the conversation history (only outgoing
+  history drops images). That is in memory today; when history is persisted
+  (Room, M3) Look photos must be stored as a placeholder or expire, so photos
+  do not pile up on disk.
 
 ## Alternatives considered
 

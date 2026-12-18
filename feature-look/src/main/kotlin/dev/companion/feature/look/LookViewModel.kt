@@ -3,6 +3,7 @@ package dev.companion.feature.look
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.companion.domain.model.CameraException
+import dev.companion.domain.model.CameraFailure
 import dev.companion.domain.model.CameraPosition
 import dev.companion.domain.model.ChatDelta
 import dev.companion.domain.model.HardwareEvent
@@ -13,6 +14,7 @@ import dev.companion.domain.port.CameraPort
 import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.usecase.DescribeImage
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -80,8 +82,10 @@ class LookViewModel(
     fun start() {
         if (sessionJob?.isActive == true) return
         conversationId = newConversationId()
+        // Each visit starts fresh: the ViewModel outlives the screen, the last answer should not.
+        mutableState.update { it.copy(phase = LookPhase.Aiming, answer = "") }
         sessionJob =
-            viewModelScope.launch {
+            viewModelScope.launch(crashGuard) {
                 launch { hardware.events.collect(::onHardwareEvent) }
                 motor.move(CameraPosition.RAISED)
                 try {
@@ -156,7 +160,7 @@ class LookViewModel(
         val prompt = mutableState.value.selectedPrompt ?: return
         val modeId = look.modeId
         askJob =
-            viewModelScope.launch {
+            viewModelScope.launch(crashGuard) {
                 val photo =
                     try {
                         image.await()
@@ -177,6 +181,13 @@ class LookViewModel(
             is ChatDelta.Failed -> fail(LookError.Claude(delta.error))
         }
     }
+
+    /**
+     * Last line of defence for a HOME app: an unexpected camera or driver error
+     * shows as a failed photo instead of crashing the launcher into a restart loop.
+     */
+    private val crashGuard =
+        CoroutineExceptionHandler { _, _ -> fail(LookError.Camera(CameraFailure.CAPTURE_FAILED)) }
 
     private fun fail(error: LookError) {
         mutableState.update { it.copy(phase = LookPhase.Failed(error)) }

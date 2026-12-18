@@ -10,6 +10,7 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -22,6 +23,7 @@ import dev.companion.domain.model.CameraLens
 import dev.companion.domain.model.CameraSettings
 import dev.companion.domain.model.ImageBytes
 import dev.companion.domain.port.CameraPort
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +37,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
@@ -71,7 +75,7 @@ class CameraXCameraPort(private val context: Context, private val settings: Flow
     val surfaceRequests: StateFlow<SurfaceRequest?> = mutableSurfaceRequests.asStateFlow()
 
     override suspend fun prepare() {
-        withContext(Dispatchers.Main.immediate) { bindLock.withLock { ensureOpen() } }
+        open()
     }
 
     override fun release() {
@@ -79,33 +83,44 @@ class CameraXCameraPort(private val context: Context, private val settings: Flow
     }
 
     override suspend fun capture(): ImageBytes {
-        val current = withContext(Dispatchers.Main.immediate) { bindLock.withLock { ensureOpen() } }
+        val current = open()
         return suspendCancellableCoroutine { continuation ->
-            current.imageCapture.takePicture(
-                encoder,
-                object : ImageCapture.OnImageCapturedCallback() {
-                    override fun onCaptureSuccess(image: ImageProxy) {
-                        // Encode here, on the encoder thread, so the frame is always closed even if
-                        // the caller was cancelled meanwhile; a late resume is then simply ignored.
-                        val result = runCatching { image.use { encode(it, current.settings) } }
-                        result.fold(
-                            onSuccess = { continuation.resume(it) },
-                            onFailure = {
-                                continuation.resumeWithException(
-                                    CameraException(CameraFailure.CAPTURE_FAILED, "Could not encode the photo", it),
-                                )
-                            },
-                        )
-                    }
+            guarded(CameraFailure.CAPTURE_FAILED) {
+                current.imageCapture.takePicture(
+                    encoder,
+                    object : ImageCapture.OnImageCapturedCallback() {
+                        override fun onCaptureSuccess(image: ImageProxy) {
+                            // Encode here, on the encoder thread, so the frame is always closed even if
+                            // the caller was cancelled meanwhile; a late resume is then simply ignored.
+                            val result = runCatching { image.use { encode(it, current.settings) } }
+                            result.fold(
+                                onSuccess = { continuation.resume(it) },
+                                onFailure = {
+                                    continuation.resumeWithException(
+                                        CameraException(CameraFailure.CAPTURE_FAILED, "Could not encode the photo", it),
+                                    )
+                                },
+                            )
+                        }
 
-                    override fun onError(exception: ImageCaptureException) {
-                        continuation.resumeWithException(
-                            CameraException(CameraFailure.CAPTURE_FAILED, exception.message, exception),
-                        )
-                    }
-                },
-            )
+                        override fun onError(exception: ImageCaptureException) {
+                            continuation.resumeWithException(
+                                CameraException(CameraFailure.CAPTURE_FAILED, exception.message, exception),
+                            )
+                        }
+                    },
+                )
+            }
         }
+    }
+
+    /**
+     * Opens the camera if needed. Settings are read before taking the lock, with a
+     * fallback, so a settings source that never emits cannot wedge the camera.
+     */
+    private suspend fun open(): Session {
+        val wanted = withTimeoutOrNull(SETTINGS_TIMEOUT_MS) { settings.first() } ?: CameraSettings()
+        return withContext(Dispatchers.Main.immediate) { bindLock.withLock { ensureOpen(wanted) } }
     }
 
     private fun encode(image: ImageProxy, settings: CameraSettings): ImageBytes {
@@ -117,18 +132,31 @@ class CameraXCameraPort(private val context: Context, private val settings: Flow
         }
     }
 
-    /** Main thread, under [bindLock]. */
-    private suspend fun ensureOpen(): Session {
-        val wanted = settings.first()
+    /** Main thread, under [bindLock]. Every failure surfaces as a [CameraException]. */
+    private suspend fun ensureOpen(wanted: CameraSettings): Session {
         session?.let { if (it.settings == wanted) return it else close() }
 
-        val provider = ProcessCameraProvider.awaitInstance(context)
+        val provider =
+            try {
+                cameraProvider()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw CameraException(CameraFailure.NO_CAMERA, "Camera unavailable: ${e.message}", e)
+            }
         val selector =
             selectorFor(provider, wanted.lens)
                 ?: throw CameraException(CameraFailure.NO_CAMERA, "No ${wanted.lens.name.lowercase()} camera found")
+        // Same aspect ratio for preview and photo, so Claude sees what the viewfinder showed.
+        val previewResolution =
+            ResolutionSelector
+                .Builder()
+                .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                .build()
         val resolution =
             ResolutionSelector
                 .Builder()
+                .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
                 .setResolutionStrategy(
                     ResolutionStrategy(
                         Size(wanted.maxLongEdgePx, wanted.maxLongEdgePx * 3 / 4),
@@ -136,7 +164,7 @@ class CameraXCameraPort(private val context: Context, private val settings: Flow
                     ),
                 ).build()
         val preview =
-            Preview.Builder().build().also { preview ->
+            Preview.Builder().setResolutionSelector(previewResolution).build().also { preview ->
                 preview.setSurfaceProvider { request -> mutableSurfaceRequests.value = request }
             }
         val imageCapture =
@@ -149,12 +177,13 @@ class CameraXCameraPort(private val context: Context, private val settings: Flow
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
         try {
             provider.bindToLifecycle(this, selector, preview, imageCapture)
-        } catch (e: SecurityException) {
-            throw CameraException(CameraFailure.NO_PERMISSION, "Camera permission not granted", e)
-        } catch (e: IllegalArgumentException) {
-            throw CameraException(CameraFailure.NO_CAMERA, e.message, e)
-        } catch (e: IllegalStateException) {
-            throw CameraException(CameraFailure.CAPTURE_FAILED, e.message, e)
+        } catch (e: Exception) {
+            lifecycleRegistry.currentState = Lifecycle.State.CREATED
+            throw when (e) {
+                is SecurityException -> CameraException(CameraFailure.NO_PERMISSION, "Camera permission not granted", e)
+                is IllegalArgumentException -> CameraException(CameraFailure.NO_CAMERA, e.message, e)
+                else -> CameraException(CameraFailure.CAPTURE_FAILED, e.message, e)
+            }
         }
         return Session(provider, preview, imageCapture, wanted).also { session = it }
     }
@@ -166,6 +195,31 @@ class CameraXCameraPort(private val context: Context, private val settings: Flow
         current.provider.unbind(current.preview, current.imageCapture)
         mutableSurfaceRequests.value = null
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
+    }
+
+    /** Awaits CameraX's process-wide provider, resolving its future on the main thread. */
+    private suspend fun cameraProvider(): ProcessCameraProvider = suspendCancellableCoroutine { continuation ->
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener(
+            {
+                try {
+                    continuation.resume(future.get())
+                } catch (e: ExecutionException) {
+                    continuation.resumeWithException(e.cause ?: e)
+                }
+            },
+            context.mainExecutor,
+        )
+    }
+
+    private inline fun guarded(failure: CameraFailure, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CameraException) {
+            throw e
+        } catch (e: RuntimeException) {
+            throw CameraException(failure, e.message, e)
+        }
     }
 
     private fun selectorFor(provider: ProcessCameraProvider, lens: CameraLens): CameraSelector? {
@@ -196,5 +250,6 @@ class CameraXCameraPort(private val context: Context, private val settings: Flow
 
     private companion object {
         const val TAG = "CameraX"
+        const val SETTINGS_TIMEOUT_MS = 2_000L
     }
 }

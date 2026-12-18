@@ -5,8 +5,11 @@ import dev.companion.domain.model.CameraMotorSettings
 import dev.companion.domain.model.CameraPosition
 import dev.companion.domain.port.CameraMotor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -30,9 +33,12 @@ class SysfsCameraMotor(
     @Volatile
     private var warned = false
 
-    override suspend fun move(position: CameraPosition): Boolean {
-        val motor = settings.first() ?: return false
-        return withContext(Dispatchers.IO) {
+    // Moves run one at a time, in call order, so a quick open-then-close always ends stowed.
+    private val order = Mutex()
+
+    override suspend fun move(position: CameraPosition): Boolean = order.withLock {
+        val motor = settings.first() ?: return@withLock false
+        withContext(Dispatchers.IO + NonCancellable) {
             try {
                 fileFor(motor.sysfsPath).writeText(motor.valueFor(position))
                 true

@@ -16,6 +16,7 @@ import dev.companion.domain.model.HardwareEvent
 import dev.companion.domain.model.LlmError
 import dev.companion.domain.model.LookPrompt
 import dev.companion.domain.model.LookSettings
+import dev.companion.domain.port.CameraPort
 import dev.companion.domain.usecase.AskClaude
 import dev.companion.domain.usecase.DescribeImage
 import kotlinx.coroutines.CompletableDeferred
@@ -171,6 +172,33 @@ class LookViewModelTest {
         assertEquals(LookPhase.Aiming, viewModel.state.value.phase)
         assertEquals(1, camera.captures)
         assertTrue(llm.requests.isEmpty())
+    }
+
+    @Test
+    fun `an unexpected camera error is shown instead of crashing`() = runTest {
+        val broken = CameraPort { throw IllegalStateException("HAL went away") }
+        val askClaude = AskClaude(llm, InMemoryConversationRepositoryFake(), settings)
+        val vm = LookViewModel(broken, motor, hardware, settings, DescribeImage(askClaude), { "look-test" })
+        vm.start()
+
+        hardware.emit(HardwareEvent.PttDown)
+        hardware.emit(HardwareEvent.PttUp)
+
+        assertEquals(LookPhase.Failed(LookError.Camera(CameraFailure.CAPTURE_FAILED)), vm.state.value.phase)
+    }
+
+    @Test
+    fun `each visit starts without the previous answer`() = runTest {
+        viewModel.start()
+        viewModel.shutterDown()
+        viewModel.shutterUp()
+        assertEquals(LookPhase.Answered, viewModel.state.value.phase)
+        viewModel.stop()
+
+        viewModel.start()
+
+        assertEquals(LookPhase.Aiming, viewModel.state.value.phase)
+        assertEquals("", viewModel.state.value.answer)
     }
 
     @Test

@@ -59,7 +59,10 @@ public data class CameraSettings(
  */
 public data class CameraMotorSettings(val sysfsPath: String, val raisedValue: String, val stowedValue: String) {
     init {
-        require(sysfsPath.startsWith("/sys/")) { "motor sysfsPath must be under /sys/, was '$sysfsPath'" }
+        // Segment check rather than canonicalisation: sysfs nodes are often symlinks, but ".." must not escape /sys/.
+        require(sysfsPath.startsWith("/sys/") && sysfsPath.split('/').none { it == ".." || it == "." }) {
+            "motor sysfsPath must be a plain path under /sys/, was '$sysfsPath'"
+        }
         require(raisedValue.isNotBlank() && stowedValue.isNotBlank()) { "motor values must not be blank" }
     }
 
