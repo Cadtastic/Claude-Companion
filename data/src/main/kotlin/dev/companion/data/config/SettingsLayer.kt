@@ -21,6 +21,7 @@ public data class SettingsLayer(
     val dock: DockLayer? = null,
     val gestures: GesturesLayer? = null,
     val capture: CaptureLayer? = null,
+    val devPager: DevPagerLayer? = null,
     val network: NetworkLayer? = null,
     val reminders: ReminderLayer? = null,
 )
@@ -197,6 +198,36 @@ public data class CaptureLayer(
     val localMaxCaptures: Int? = null,
     val includeTranscript: Boolean? = null,
     val maxTokens: Long? = null,
+    val maxListenMs: Long? = null,
+)
+
+/**
+ * `config/devpager.json` (docs/configuration.md#dev-pager). A layer that lists
+ * [repos] or [sessionBranchPrefixes] replaces the whole list. The access token
+ * is never part of a layer: it is entered on the device.
+ */
+@Serializable
+public data class DevPagerLayer(
+    val apiBaseUrl: String? = null,
+    val apiVersion: String? = null,
+    /** `owner/name` entries. */
+    val repos: List<String>? = null,
+    val maxPullRequestsPerRepo: Int? = null,
+    val includeDrafts: Boolean? = null,
+    val sessionBranchPrefixes: List<String>? = null,
+    val refreshMinutes: Int? = null,
+    val ask: DevAskLayer? = null,
+)
+
+/** An empty [modeId] means the default mode. */
+@Serializable
+public data class DevAskLayer(
+    val modeId: String? = null,
+    val prompt: String? = null,
+    val maxTokens: Long? = null,
+    val includeLogTail: Boolean? = null,
+    val logTailLines: Int? = null,
+    val defaultQuestion: String? = null,
     val maxListenMs: Long? = null,
 )
 

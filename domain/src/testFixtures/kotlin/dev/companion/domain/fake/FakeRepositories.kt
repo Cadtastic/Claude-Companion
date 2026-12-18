@@ -5,6 +5,7 @@ import dev.companion.domain.model.CameraSettings
 import dev.companion.domain.model.CaptureSettings
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.Conversation
+import dev.companion.domain.model.DevPagerSettings
 import dev.companion.domain.model.DockSettings
 import dev.companion.domain.model.DuetInbox
 import dev.companion.domain.model.DuetResult
@@ -114,6 +115,7 @@ fun testSettings(
     look: LookSettings = LookSettings(),
     dock: DockSettings = DockSettings(),
     capture: CaptureSettings = CaptureSettings(),
+    devPager: DevPagerSettings = DevPagerSettings(),
     network: NetworkSettings = NetworkSettings(),
 ): CompanionSettings = CompanionSettings(
     keyMap =
@@ -137,6 +139,7 @@ fun testSettings(
     look = look,
     dock = dock,
     capture = capture,
+    devPager = devPager,
     network = network,
 )
 

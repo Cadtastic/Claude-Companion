@@ -73,6 +73,8 @@ public class LayeredSettingsRepository(
                     { text -> SettingsLayer(gestures = decode(GesturesLayer.serializer(), text, "gestures.json")) },
                 "capture.json" to
                     { text -> SettingsLayer(capture = decode(CaptureLayer.serializer(), text, "capture.json")) },
+                "devpager.json" to
+                    { text -> SettingsLayer(devPager = decode(DevPagerLayer.serializer(), text, "devpager.json")) },
                 "network.json" to
                     { text -> SettingsLayer(network = decode(NetworkLayer.serializer(), text, "network.json")) },
                 "reminders.json" to

@@ -46,6 +46,7 @@ fun DebugScreen(
     onOpenLook: () -> Unit,
     onOpenDock: () -> Unit,
     onOpenCalendarSetup: () -> Unit,
+    onOpenDevPagerSetup: () -> Unit,
     viewModel: DebugViewModel = viewModel(),
 ) {
     val events by viewModel.events.collectAsStateWithLifecycle()
@@ -73,6 +74,7 @@ fun DebugScreen(
             OutlinedButton(onClick = onOpenLook) { Text("Look (camera)") }
             OutlinedButton(onClick = onOpenDock) { Text("Desk dock") }
             OutlinedButton(onClick = onOpenCalendarSetup) { Text("Calendar") }
+            OutlinedButton(onClick = onOpenDevPagerSetup) { Text("Dev pager setup") }
         }
 
         Section("Last key") {

@@ -26,7 +26,8 @@ Secrets are never part of layers 1 or 2.
 | Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (**⚙ Settings › Debug screen**) |
 | Voice capture webhook URL, webhook token and email address | Same as above, under their own key | **Note** → **Setup** on the device ([Voice capture](#voice-capture)) |
 | Dock calendar URL, username and password | Android Keystore-encrypted storage on the device, separate key | **⚙ Settings › Debug screen › Calendar** ([dock.md](dock.md#set-up-a-calendar)) |
-| Other tokens (code host, proxy) | Same as above | Planned: not settable on the device yet (F8, F10) |
+| Dev pager GitHub token | Android Keystore-encrypted storage on the device, separate key | **Dev** › **Set up**, or **⚙ Settings › Debug screen › Dev pager setup** ([dev-pager.md](dev-pager.md#set-it-up)) |
+| Other tokens (proxy) | Same as above | Planned: not settable on the device yet (F10) |
 
 - Never put keys in `gradle.properties`, `local.properties`, `BuildConfig` or
   source. They are excluded from Android backups.
@@ -436,6 +437,50 @@ Nested sections override field by field.
 | `dimming.nightStart`, `nightEnd` | `22:00`, `07:00` | `HH:mm`; may cross midnight. Empty strings turn night dimming off. |
 | `dimming.nightBrightness` | `0.02` | Brightness at night once dimmed. |
 
+## Dev pager
+
+`config/devpager.json` configures the dev pager (F8,
+[dev-pager.md](dev-pager.md)). Lists replace earlier layers as a whole;
+`ask` overrides field by field. The token is never in this file.
+
+```json
+{
+  "apiBaseUrl": "https://api.github.com",
+  "apiVersion": "2026-03-10",
+  "repos": [],
+  "maxPullRequestsPerRepo": 5,
+  "includeDrafts": true,
+  "sessionBranchPrefixes": ["claude/"],
+  "refreshMinutes": 5,
+  "ask": {
+    "modeId": "",
+    "prompt": "You help a developer understand pull request checks on a tiny screen. ...",
+    "maxTokens": 1024,
+    "includeLogTail": true,
+    "logTailLines": 60,
+    "defaultQuestion": "Why is this failing, and how do I fix it?",
+    "maxListenMs": 30000
+  }
+}
+```
+
+| Setting | Default | Notes |
+|---------|---------|-------|
+| `apiBaseUrl` | `https://api.github.com` | Must be `https://`. For GitHub Enterprise Server use `https://HOST/api/v3`. |
+| `apiVersion` | `2026-03-10` | Sent as `X-GitHub-Api-Version`. |
+| `repos` | empty | `owner/name` entries, up to 20. Usually set on the device (**Dev › Set up**), which overrides this list; leave it empty in a public fork. |
+| `maxPullRequestsPerRepo` | `5` | 1 to 30 most recently updated open pull requests per repository. |
+| `includeDrafts` | `true` | `false` hides draft pull requests. |
+| `sessionBranchPrefixes` | `["claude/"]` | Branches starting with one of these get the **Claude session** badge. |
+| `refreshMinutes` | `5` | 1 to 240; only while the pager is on screen. Unchanged data costs no rate limit (ETag revalidation). |
+| `ask.modeId` | empty | Mode whose model and effort answer; empty uses the default mode. |
+| `ask.prompt` | see file | System prompt for answers. |
+| `ask.maxTokens` | `1024` | Length cap for an answer, 1 to 16000. |
+| `ask.includeLogTail` | `true` | `false` sends no job log to Claude, only check names, summaries and annotations. |
+| `ask.logTailLines` | `60` | 0 to 400 last lines of the failing job's log. |
+| `ask.defaultQuestion` | see file | Asked on a PTT tap, or when speech input is off. |
+| `ask.maxListenMs` | `30000` | Longest spoken question. |
+
 ## Location reminders
 
 `config/reminders.json` tunes location reminders (F11,
@@ -488,6 +533,8 @@ Before you push your fork, make sure you have not committed:
 
 - API keys or tokens, `local.properties`, keystores (`*.jks`, `*.keystore`).
 - Calendar links or CalDAV credentials (they belong on the device only).
+- GitHub tokens or private repository names in `config/devpager.json`. Enter
+  them on the device instead.
 - Device backups or images (`*.img`, `r1-stock-backup/`).
 - Device identifiers (IMEI, serial, GSF ID), account emails or home locations,
   including in screenshots and `getevent` logs.

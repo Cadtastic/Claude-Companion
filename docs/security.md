@@ -134,6 +134,18 @@ in this repo assume all of them.
       `brief.shareEventDetails` and `brief.shareDuetDetails` to `false` to send
       only times and counts ([configuration.md](configuration.md#dock)).
 
+### Dev pager
+
+- [ ] Use a fine-grained GitHub token limited to the watched repositories,
+      read-only, with a short expiry. Revoke it on GitHub if the R1 is lost
+      ([dev-pager.md](dev-pager.md#set-it-up)).
+- [ ] Decide whether Claude may see CI logs: `ask.includeLogTail: false`
+      sends only check names, summaries and annotations
+      ([configuration.md](configuration.md#dev-pager)).
+- The token is sealed with its own Keystore key and excluded from backups.
+  It is only sent to the configured API host; redirects to log storage go
+  without it ([ADR-0015](adr/0015-dev-pager-and-code-host.md)).
+
 ### Claude credentials
 
 - [ ] Use an API key dedicated to this device, in its own Anthropic Console

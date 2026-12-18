@@ -74,7 +74,7 @@ flowchart TB
 | `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011), capture organizer and webhook sink (ADR-0013), iCal and CalDAV calendar readers (ADR-0014), encrypted offline queue (ADR-0018). | `:domain` |
 | `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, capture destinations and calendar account store, Room 3 history database and Keystore history key. | `:data` |
 | `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, accelerometer, Do Not Disturb and battery saver adapters, charger monitor, connectivity monitor, notification listener. Button gestures and posture detection live in `:domain` (ADR-0008, ADR-0012). | `:domain` |
-| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9), `:feature-dock` (F6). | `:domain` |
+| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9), `:feature-dock` (F6), `:feature-devpager` (F8). | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
 
 ### Domain ports
@@ -103,6 +103,9 @@ interface CaptureDestinationStore { val destinations: Flow<CaptureDestinations>;
 interface PowerMonitor      { val status: Flow<PowerStatus> }      // charging, battery percent (F6)
 interface CalendarSource    { suspend fun upcoming(from: Instant, until: Instant): CalendarResult }
 interface CalendarAccountStore { suspend fun get(): CalendarAccount?; suspend fun set(account: CalendarAccount); suspend fun clear() }
+interface CodeHost          { suspend fun openPullRequests(repo: RepoRef, limit: Int, includeDrafts: Boolean): CodeHostResult<List<PullRequest>>; suspend fun failureDetails(/* repo, check, logTailLines */): CodeHostResult<FailureDetails> }  // F8
+interface CodeHostTokenStore { suspend fun get(): CodeHostToken?; suspend fun set(token: CodeHostToken); suspend fun clear() }
+interface LinkOpener        { suspend fun open(url: String): Boolean }
 interface ConnectivityMonitor { val connectivity: StateFlow<Connectivity> }  // F7: transport, validated, metered, roaming
 interface Outbox            { val entries: Flow<List<OutboxEntry>>; suspend fun add(entry: OutboxEntry); /* update, remove, clearAll */ }
 interface LocationSource    { fun status(): LocationStatus; fun fixes(request: FixRequest): Flow<LocationFix>; suspend fun currentFix(timeoutMs: Long): LocationFix? }
