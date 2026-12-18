@@ -9,6 +9,7 @@ import dev.companion.domain.model.PowerTier
 import dev.companion.domain.port.GuardStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.shareIn
 
 /**
@@ -48,9 +50,7 @@ public class GuardPolicy(
             .distinctUntilChanged()
             .flatMapLatest { fixed -> fixed?.let { flowOf(it) } ?: autoStatuses() }
             .distinctUntilChanged()
-            .let { cold ->
-                sharingScope?.let { cold.shareIn(it, SharingStarted.WhileSubscribed(SHARE_STOP_TIMEOUT_MS), 1) } ?: cold
-            }
+            .let { cold -> sharingScope?.let { share(cold, it) } ?: cold }
 
     /**
      * True while the switch is not off and the guard is enabled in config.
@@ -60,6 +60,17 @@ public class GuardPolicy(
     public val switchedOn: Flow<Boolean> =
         combine(mode, settings) { mode, config -> config.enabled && mode != GuardMode.OFF }.distinctUntilChanged()
 
+    /**
+     * A shared flow never passes an upstream error to its subscribers: it would just stop, leaving every
+     * subscriber waiting. So a failure is retried after a pause. A stale value is never replayed to a new
+     * subscription once sharing has stopped, so nobody acts on "at home" from hours ago.
+     */
+    private fun share(cold: Flow<GuardStatus>, scope: CoroutineScope): Flow<GuardStatus> = cold
+        .retryWhen { _, _ ->
+            delay(RETRY_DELAY_MS)
+            true
+        }.shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_TIMEOUT_MS, replayExpirationMillis = 0), 1)
+
     private fun autoStatuses(): Flow<GuardStatus> =
         store.state.map { it.home.isSet }.distinctUntilChanged().flatMapLatest { homeSet ->
             if (homeSet) home.presence.map { autoStatus(true, it) } else flowOf(autoStatus(false, HomePresence.UNKNOWN))
@@ -68,6 +79,9 @@ public class GuardPolicy(
     public companion object {
         /** How long a shared status keeps home detection alive after its last subscriber leaves. */
         public const val SHARE_STOP_TIMEOUT_MS: Long = 5_000
+
+        /** Pause before a failed shared status pipeline starts again. */
+        public const val RETRY_DELAY_MS: Long = 30_000
 
         /**
          * The status when home presence does not matter, or null when it does

@@ -16,6 +16,7 @@ import dev.companion.domain.port.BluetoothPresence
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.shareIn
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -48,7 +50,13 @@ class AndroidBluetoothPresence(context: Context, scope: CoroutineScope) : Blueto
         generation
             .flatMapLatest { devices() }
             .distinctUntilChanged()
-            .shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)
+            // Never let a failure end the shared flow (subscribers would wait forever), and never replay a
+            // device set from before sharing stopped: it may show a home device that is long gone.
+            .retryWhen { e, _ ->
+                Log.w(TAG, "Bluetooth presence failed: ${e.javaClass.simpleName}")
+                delay(RETRY_DELAY_MS)
+                true
+            }.shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS, replayExpirationMillis = 0), replay = 1)
 
     override fun refresh() {
         generation.value++
@@ -83,11 +91,18 @@ class AndroidBluetoothPresence(context: Context, scope: CoroutineScope) : Blueto
                 }
             }
         val proxies = CopyOnWriteArrayList<Pair<Int, BluetoothProfile>>()
+
+        @Volatile var closed = false
         val seed =
             object : BluetoothProfile.ServiceListener {
                 // Only reached after permitted(); a later revocation throws and is caught.
                 @SuppressLint("MissingPermission")
                 override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                    if (closed) {
+                        // Connected after collection ended: nothing will close it later.
+                        adapter?.closeProfileProxy(profile, proxy)
+                        return
+                    }
                     proxies += profile to proxy
                     try {
                         proxy.connectedDevices.mapNotNull(::refOf).forEach { connected[it.address] = it }
@@ -110,6 +125,7 @@ class AndroidBluetoothPresence(context: Context, scope: CoroutineScope) : Blueto
         adapter?.getProfileProxy(app, seed, BluetoothProfile.A2DP)
         adapter?.getProfileProxy(app, seed, BluetoothProfile.HEADSET)
         awaitClose {
+            closed = true
             app.unregisterReceiver(receiver)
             proxies.forEach { (profile, proxy) -> adapter?.closeProfileProxy(profile, proxy) }
         }
@@ -132,5 +148,6 @@ class AndroidBluetoothPresence(context: Context, scope: CoroutineScope) : Blueto
     private companion object {
         const val TAG = "GuardBluetooth"
         const val STOP_TIMEOUT_MS = 5_000L
+        const val RETRY_DELAY_MS = 30_000L
     }
 }

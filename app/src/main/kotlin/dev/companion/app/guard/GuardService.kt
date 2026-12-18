@@ -44,9 +44,12 @@ class GuardService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var work: Job? = null
 
+    @Volatile private var lastStartId = 0
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         try {
             startForeground(ONGOING_ID, notification(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         } catch (e: RuntimeException) {
@@ -72,7 +75,8 @@ class GuardService : Service() {
                         // Never log the home; the type is enough. The launcher starts the guard again when shown.
                         Log.w(TAG, "Guard stopped: ${e.javaClass.simpleName}")
                     }
-                    stopSelf()
+                    // Not if a start arrived since: that request wants the guard running.
+                    stopSelfResult(lastStartId)
                 }
         }
         return START_NOT_STICKY
