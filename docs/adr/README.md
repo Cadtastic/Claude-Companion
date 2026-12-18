@@ -15,3 +15,4 @@ supersedes the old one.
 | [0006](0006-hardened-degoogled-os.md) | Run a hardened, de-Googled GSI | Accepted |
 | [0007](0007-duet-via-web.md) | Use Duet through its web client in a hardened browser | Accepted |
 | [0008](0008-launcher-module-layout.md) | Launcher module layout and build tooling | Accepted |
+| [0009](0009-offline-speech.md) | Offline speech with Vosk and the platform text-to-speech API | Accepted |

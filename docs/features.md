@@ -11,8 +11,12 @@ Hold PTT, speak, release. The answer streams on screen and is spoken aloud.
 - **Acceptance:** transcript shown while speaking; first token on screen within
   2 s on Wi-Fi; a new PTT press stops speech; conversation persists across
   reboots; history can be cleared.
-- **Open:** which speech-to-text engine to use without Google services:
-  on-device model or a cloud engine through the proxy (ADR-0006).
+- **Speech:** recognised on the device with Vosk and spoken through Android's
+  text-to-speech API with an F-Droid engine (ADR-0009). Configured in
+  `config/speech.json`.
+- **Status:** speech in, streaming answer and spoken reply are implemented;
+  persistent history arrives with Room. Accuracy of the small Vosk model on
+  the R1's microphones still needs a device test.
 
 ## F2. Look (P0)
 

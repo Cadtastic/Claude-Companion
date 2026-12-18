@@ -87,6 +87,49 @@ are plain strings, so new Claude models need no code change.
 A layer that lists `modes` replaces the whole list, so your fork's modes are
 exactly the ones you wrote.
 
+## Speech
+
+Set in `config/speech.json` (ADR-0009). Speech is recognised on the device
+with [Vosk](https://alphacephei.com/vosk/); audio never leaves the R1.
+
+```json
+{
+  "sttEngine": "vosk",
+  "modelUrl": "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
+  "modelSha256": "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
+  "maxListenMs": 60000,
+  "ttsEngine": "",
+  "ttsRate": 1.0
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `sttEngine` | `none` if the file is missing | `vosk` for on-device recognition, `none` to turn speech input off. |
+| `modelUrl` | small US English model | HTTPS URL of a zipped Vosk model. Pick another language from the [Vosk model list](https://alphacephei.com/vosk/models). |
+| `modelSha256` | hash of the default model | SHA-256 of that zip. Required: a download that doesn't match is rejected. |
+| `maxListenMs` | `60000` | Longest capture, so a stuck button never records forever. |
+| `ttsEngine` | empty (system default) | Package name of the text-to-speech engine to use. |
+| `ttsRate` | `1.0` | Speech rate, from `0.25` to `4.0`. |
+
+**Changing language or model.** Download the zip, run `sha256sum` on it, and
+put the URL and hash in `config/speech.json` (or an on-device override). The
+launcher downloads the new model on the next press and deletes the old one.
+Models are stored in the app's no-backup storage and are not part of backups.
+
+**First run.** The model (about 40 MB for the default) downloads the first
+time the talk screen opens; the status line shows progress. If the download
+fails, tap **Retry speech model download**.
+
+**Text-to-speech engine.** The de-Googled OS ships without one. Install an
+open-source engine from F-Droid, such as RHVoice or eSpeak NG, then pick it in
+Android Settings → Accessibility → Text-to-speech output, or put its package
+name in `ttsEngine` (`adb shell pm list packages` lists package names). With
+no engine installed, answers are shown but not spoken.
+
+**Microphone.** The launcher asks for microphone access the first time the
+talk screen opens. Allow it "while using the app".
+
 ## Display
 
 | Setting | Default | Notes |

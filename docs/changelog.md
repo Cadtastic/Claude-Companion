@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Walkie-talkie (F1): hold PTT, speak, release; the answer streams on screen
+  and is read aloud sentence by sentence. A new press interrupts. Speech is
+  recognised on the device with Vosk, using a model downloaded on first run
+  and pinned by SHA-256; text-to-speech uses any installed Android engine
+  (ADR-0009). Configured in `config/speech.json`.
 - Launcher skeleton (M2): Gradle multi-module build (`:domain`, `:data`,
   `:data-android`, `:hardware`, `:app`), domain ports with fakes, gesture
   detection for PTT and wheel, layered settings from `config/*.json`,

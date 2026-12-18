@@ -1,6 +1,7 @@
 package dev.companion.data.config
 
 import dev.companion.domain.model.Button
+import dev.companion.domain.model.SttEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -35,6 +36,7 @@ class LayeredSettingsRepositoryTest {
         assertTrue(settings.modes.isNotEmpty())
         assertEquals("KEYCODE_VOLUME_UP", settings.keyMap.keyCodeFor(Button.WHEEL_UP))
         assertNull(settings.integrations.proxyBaseUrl)
+        assertEquals(SttEngine.VOSK, settings.speech.sttEngine)
         for (file in LayeredSettingsRepository.REPO_FILE_NAMES) {
             assertTrue(File(System.getProperty("companion.configDir"), file).exists(), "config/$file missing")
         }

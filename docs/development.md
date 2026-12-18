@@ -35,11 +35,11 @@ flowchart LR
 
 | Module | Type | What lives there |
 |--------|------|------------------|
-| `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, gesture detection, fakes in `testFixtures`. |
-| `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, in-memory history. |
+| `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, `WalkieTalkie`, sentence chunking for speech, gesture detection, fakes in `testFixtures`. |
+| `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, in-memory history, speech model download and install. |
 | `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store. |
-| `:hardware` | Android library | Key event mapping, placeholder camera. |
-| `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, debug screen. |
+| `:hardware` | Android library | Key event mapping, placeholder camera, microphone capture, Vosk speech-to-text, Android text-to-speech. |
+| `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, walkie-talkie screen, debug screen. |
 
 Features (F1 onward) arrive as `:feature-*` modules that depend on `:domain`
 only.
@@ -57,7 +57,13 @@ only.
    ```
 
    The key is encrypted with the Android Keystore and never leaves the device.
-3. The debug screen shows:
+3. The walkie-talkie screen opens. Allow microphone access when asked. The
+   speech model (about 40 MB) downloads in the background the first time;
+   the status line shows progress. Then hold PTT (or the on-screen **Hold to
+   talk** pad), speak, and release. Answers are read aloud once a
+   text-to-speech engine is installed (see
+   [configuration.md](configuration.md#speech)).
+4. Tap **Debug** for the debug screen (Back returns). It shows:
    - **Last key:** the name and number of any button you press, for filling
      in `config/keymap.json`.
    - **Events:** the normalised events (`PttDown`, `PttLongPress`,

@@ -17,6 +17,7 @@ import dev.companion.data.anthropic.AnthropicLlmGateway
 import dev.companion.data.config.LayeredSettingsRepository
 import dev.companion.data.config.SettingsOverrideStore
 import dev.companion.data.conversation.InMemoryConversationRepository
+import dev.companion.data.speech.DownloadingSpeechModelRepository
 import dev.companion.domain.hardware.GestureHardwareInput
 import dev.companion.domain.hardware.SimulatedButtonSource
 import dev.companion.domain.model.CompanionSettings
@@ -26,9 +27,15 @@ import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.LlmGateway
 import dev.companion.domain.port.SecretStore
 import dev.companion.domain.port.SettingsRepository
+import dev.companion.domain.port.SpeechModelRepository
+import dev.companion.domain.port.SpeechToText
+import dev.companion.domain.port.TextToSpeech
 import dev.companion.domain.usecase.AskClaude
 import dev.companion.hardware.AndroidKeyInputSource
 import dev.companion.hardware.PlaceholderCameraPort
+import dev.companion.hardware.speech.AndroidTextToSpeech
+import dev.companion.hardware.speech.AudioRecordPcmSource
+import dev.companion.hardware.speech.VoskSpeechToText
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +47,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
@@ -140,6 +148,25 @@ object AppModule {
         keyMap = settings.settings.map { it.keyMap },
         scope = scope,
     )
+
+    // noBackupFilesDir: a large, re-downloadable model has no place in backups.
+    @Provides
+    @Singleton
+    fun speechModelRepository(
+        @ApplicationContext context: Context,
+        settings: SettingsRepository,
+    ): SpeechModelRepository =
+        DownloadingSpeechModelRepository(settings, File(context.noBackupFilesDir, "speech-models"))
+
+    @Provides
+    @Singleton
+    fun speechToText(@ApplicationContext context: Context, models: SpeechModelRepository): SpeechToText =
+        VoskSpeechToText(models, AudioRecordPcmSource(context))
+
+    @Provides
+    @Singleton
+    fun textToSpeech(@ApplicationContext context: Context, settings: SettingsRepository): TextToSpeech =
+        AndroidTextToSpeech(context, settings)
 
     // Placeholder until the CameraX adapter lands with F2 (M4).
     @Provides

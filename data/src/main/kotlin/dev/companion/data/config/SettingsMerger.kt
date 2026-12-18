@@ -6,6 +6,8 @@ import dev.companion.domain.model.Effort
 import dev.companion.domain.model.Integrations
 import dev.companion.domain.model.KeyMap
 import dev.companion.domain.model.Mode
+import dev.companion.domain.model.SpeechSettings
+import dev.companion.domain.model.SttEngine
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -50,7 +52,20 @@ public object SettingsMerger {
         keyMap = overlayKeyMap(base.keyMap, top.keyMap),
         modes = overlayModes(base.modes, top.modes),
         integrations = overlayIntegrations(base.integrations, top.integrations),
+        speech = overlaySpeech(base.speech, top.speech),
     )
+
+    private fun overlaySpeech(base: SpeechLayer?, top: SpeechLayer?): SpeechLayer? {
+        if (base == null || top == null) return top ?: base
+        return SpeechLayer(
+            sttEngine = top.sttEngine ?: base.sttEngine,
+            modelUrl = top.modelUrl ?: base.modelUrl,
+            modelSha256 = top.modelSha256 ?: base.modelSha256,
+            maxListenMs = top.maxListenMs ?: base.maxListenMs,
+            ttsEngine = top.ttsEngine ?: base.ttsEngine,
+            ttsRate = top.ttsRate ?: base.ttsRate,
+        )
+    }
 
     private fun overlayKeyMap(base: KeyMapLayer?, top: KeyMapLayer?): KeyMapLayer? {
         if (base == null || top == null) return top ?: base
@@ -109,8 +124,26 @@ public object SettingsMerger {
                 duetNotificationOrigin = integrationsLayer.duetNotificationOrigin.orEmpty(),
                 proxyBaseUrl = integrationsLayer.proxyBaseUrl?.takeIf { it.isNotBlank() },
             ),
+            speech = (speech ?: SpeechLayer()).toSpeechSettings(),
         )
     }
+
+    private fun SpeechLayer.toSpeechSettings(): SpeechSettings = SpeechSettings(
+        sttEngine = sttEngine?.let(::parseSttEngine) ?: SttEngine.NONE,
+        modelUrl = modelUrl?.trim().orEmpty(),
+        modelSha256 = modelSha256?.trim()?.lowercase().orEmpty(),
+        maxListenMs = maxListenMs ?: SpeechSettings.DEFAULT_MAX_LISTEN_MS,
+        ttsEngine = ttsEngine?.trim()?.takeIf { it.isNotEmpty() },
+        ttsRate = ttsRate ?: 1.0f,
+    )
+
+    private fun parseSttEngine(value: String): SttEngine =
+        SttEngine.entries.firstOrNull { it.name.equals(value.trim(), ignoreCase = true) }
+            ?: throw IllegalArgumentException(
+                "unknown sttEngine '$value' (expected one of ${SttEngine.entries.joinToString {
+                    it.name.lowercase()
+                }})",
+            )
 
     private fun KeyBinding?.keyCodeOrNull(): String? =
         this?.keyCode?.trim()?.takeUnless { it.isEmpty() || it == KeyMapLayer.UNMAPPED }
