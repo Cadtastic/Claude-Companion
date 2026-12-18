@@ -1,4 +1,4 @@
-# ADR-0009: Camera adapter and the Look feature
+# ADR-0010: Camera adapter and the Look feature
 
 - **Status:** Accepted
 - **Date:** 2026-12-18

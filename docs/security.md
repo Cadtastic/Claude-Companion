@@ -48,7 +48,8 @@ in this repo assume all of them.
       the SHA-256 checksum when one is published.
 - [ ] Install apps only from F-Droid or as signed APKs from the developer's own
       release page. Keep the list short: launcher, browser, UnifiedPush
-      distributor, and anything a feature actually needs.
+      distributor, a text-to-speech engine (RHVoice or eSpeak NG), and
+      anything a feature actually needs.
 - [ ] Disable bundled apps you don't use:
       `adb shell pm disable-user --user 0 <package>`. Undo with
       `adb shell pm enable <package>`.

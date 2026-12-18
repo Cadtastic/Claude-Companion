@@ -8,6 +8,7 @@ public data class CompanionSettings(
     val integrations: Integrations,
     val camera: CameraSettings = CameraSettings(),
     val look: LookSettings = LookSettings(),
+    val speech: SpeechSettings = SpeechSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }

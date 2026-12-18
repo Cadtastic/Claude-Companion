@@ -45,7 +45,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * [CameraPort] backed by CameraX (ADR-0009).
+ * [CameraPort] backed by CameraX (ADR-0010).
  *
  * The adapter owns its own [LifecycleOwner] instead of borrowing an
  * activity's, so the domain decides when the camera is open: [prepare] binds

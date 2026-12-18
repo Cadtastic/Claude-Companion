@@ -61,6 +61,8 @@ public class LayeredSettingsRepository(
                 "integrations.json" to { text ->
                     SettingsLayer(integrations = decode(IntegrationsLayer.serializer(), text, "integrations.json"))
                 },
+                "speech.json" to
+                    { text -> SettingsLayer(speech = decode(SpeechLayer.serializer(), text, "speech.json")) },
                 "camera.json" to
                     { text -> SettingsLayer(camera = decode(CameraLayer.serializer(), text, "camera.json")) },
                 "look.json" to { text -> SettingsLayer(look = decode(LookLayer.serializer(), text, "look.json")) },

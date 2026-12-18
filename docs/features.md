@@ -11,8 +11,12 @@ Hold PTT, speak, release. The answer streams on screen and is spoken aloud.
 - **Acceptance:** transcript shown while speaking; first token on screen within
   2 s on Wi-Fi; a new PTT press stops speech; conversation persists across
   reboots; history can be cleared.
-- **Open:** which speech-to-text engine to use without Google services:
-  on-device model or a cloud engine through the proxy (ADR-0006).
+- **Speech:** recognised on the device with Vosk and spoken through Android's
+  text-to-speech API with an F-Droid engine (ADR-0009). Configured in
+  `config/speech.json`.
+- **Status:** speech in, streaming answer and spoken reply are implemented;
+  persistent history arrives with Room. Accuracy of the small Vosk model on
+  the R1's microphones still needs a device test.
 
 ## F2. Look (P0)
 
@@ -22,8 +26,8 @@ them into notes.
 
 - **Acceptance:** capture happens on PTT down; image and question sent
   together; result readable on the small screen.
-- **Status:** implemented (ADR-0009). Open the Look card from the debug
-  screen. The wheel picks a question while aiming (defaults: "What is this?"
+- **Status:** implemented (ADR-0010). Open the Look card with **Look** on the
+  walkie-talkie screen (or from the debug screen). The wheel picks a question while aiming (defaults: "What is this?"
   and "Read it"), PTT down takes the photo, PTT up sends it, and the answer
   streams over the viewfinder. Once answered, the wheel scrolls the answer and
   a wheel press goes back to aiming. A PTT press during an answer starts a new

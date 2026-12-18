@@ -13,7 +13,12 @@ All notable changes to this project are documented here. The format follows
   picture. CameraX adapter with configurable lens, rotation correction and
   downscaling for Claude vision; optional motor control for the R1's rotating
   camera; `DescribeImage` use case; `config/camera.json` and
-  `config/look.json` (ADR-0009).
+  `config/look.json` (ADR-0010).
+- Walkie-talkie (F1): hold PTT, speak, release; the answer streams on screen
+  and is read aloud sentence by sentence. A new press interrupts. Speech is
+  recognised on the device with Vosk, using a model downloaded on first run
+  and pinned by SHA-256; text-to-speech uses any installed Android engine
+  (ADR-0009). Configured in `config/speech.json`.
 - Duet approval pager (F5): notification listener that keeps only the
   configured browser's alerts for the Duet origin, wheel and PTT driven cards
   that fire the notification's own intents, a `DuetBridge` that opens the Duet
