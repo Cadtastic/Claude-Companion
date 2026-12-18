@@ -36,6 +36,7 @@ import dev.companion.app.ui.setup.ToolsSetupScreen
 import dev.companion.app.ui.talk.TalkScreen
 import dev.companion.app.ui.talk.TalkViewModel
 import dev.companion.app.ui.theme.CompanionTheme
+import dev.companion.app.ui.trackers.TrackersRoute
 import dev.companion.domain.dock.DockTransition
 import dev.companion.domain.model.PanicState
 import dev.companion.domain.model.TalkPhase
@@ -79,13 +80,14 @@ private enum class Screen {
     DevPagerSetup,
     CameraReport,
     RoomCheck,
+    Trackers,
     PanicSetup,
 }
 
 /**
  * Screens a pick-up never leaves: Look is aimed by hand, Capture and Reminders may be mid-request, Debug tests
  * gestures, the dock already is the glanceable brief, setup pages may be mid-entry and the dev pager may be
- * mid-question; a room check may be mid-scan.
+ * mid-question; a room check may be mid-scan; the trackers screen may be playing a tag's sound.
  */
 private val STAY_ON_PICK_UP =
     setOf(
@@ -102,6 +104,7 @@ private val STAY_ON_PICK_UP =
         Screen.DevPagerSetup,
         Screen.CameraReport,
         Screen.RoomCheck,
+        Screen.Trackers,
         Screen.PanicSetup,
     )
 
@@ -134,6 +137,13 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
     LaunchedEffect(pickUps) {
         pickUps.collect { if (screen !in STAY_ON_PICK_UP) screen = Screen.Talk }
     }
+    // A tracker alert's notification opens the trackers screen (F14).
+    LaunchedEffect(Unit) {
+        ScreenRequests.requests.collect { request ->
+            if (request == ScreenRequests.TRACKERS) screen = Screen.Trackers
+            ScreenRequests.consume()
+        }
+    }
     when (screen) {
         Screen.Talk ->
             TalkScreen(
@@ -153,6 +163,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 onOpenDebug = { screen = Screen.Debug },
                 onOpenReminders = { screen = Screen.Reminders },
                 onOpenGuard = { screen = Screen.Guard },
+                onOpenTrackers = { screen = Screen.Trackers },
                 onOpenPrivacy = { screen = Screen.Privacy },
                 onOpenTools = { screen = Screen.ToolsSetup },
                 onOpenCameraReport = { screen = Screen.CameraReport },
@@ -244,6 +255,10 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         Screen.RoomCheck -> {
             BackHandler { screen = Screen.Settings }
             RoomCheckRoute(onBack = { screen = Screen.Settings })
+        }
+        Screen.Trackers -> {
+            BackHandler { screen = Screen.Settings }
+            TrackersRoute(onBack = { screen = Screen.Settings })
         }
     }
 }

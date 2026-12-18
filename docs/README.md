@@ -18,6 +18,7 @@
 | [panic.md](panic.md) | Panic and duress button: contacts, PINs, what contacts receive, limits. It never calls 911. |
 | [battery.md](battery.md) | Battery life: settings after flashing, measuring standby drain, what the launcher does. |
 | [guard.md](guard.md) | Security guard: the master switch for privacy and security features, and telling it where home is. |
+| [trackers.md](trackers.md) | Unknown trackers: how tags following you are found, what to do, battery and privacy. |
 | [alpr.md](alpr.md) | Plate-reader alerts: what you hear, map data and offline use, privacy, battery. |
 | [camera-report.md](camera-report.md) | Report a camera: photograph an ALPR or CCTV camera and post an OpenStreetMap note. |
 | [privacy.md](privacy.md) | Privacy guard: faces and plates hidden in photos, sensitive places, limits. |

@@ -43,6 +43,7 @@ fun SettingsScreen(
     onOpenDebug: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenGuard: () -> Unit,
+    onOpenTrackers: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenTools: () -> Unit,
     onOpenCameraReport: () -> Unit,
@@ -100,6 +101,7 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
             TextButton(onClick = onOpenGuard) { Text("Security guard") }
+            TextButton(onClick = onOpenTrackers) { Text("Unknown trackers") }
         }
 
         Section("Room check") {
