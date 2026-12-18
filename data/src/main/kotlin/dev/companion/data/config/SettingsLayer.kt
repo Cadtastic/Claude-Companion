@@ -15,6 +15,8 @@ public data class SettingsLayer(
     val modes: ModesLayer? = null,
     val integrations: IntegrationsLayer? = null,
     val speech: SpeechLayer? = null,
+    val camera: CameraLayer? = null,
+    val look: LookLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -75,3 +77,30 @@ public data class SpeechLayer(
     val ttsEngine: String? = null,
     val ttsRate: Float? = null,
 )
+
+/**
+ * `config/camera.json`. [lens] is `auto`, `back` or `front`. A [motor] with an
+ * empty [CameraMotorLayer.sysfsPath] turns motor control off.
+ */
+@Serializable
+public data class CameraLayer(
+    val lens: String? = null,
+    val extraRotationDegrees: Int? = null,
+    val maxLongEdgePx: Int? = null,
+    val jpegQuality: Int? = null,
+    val motor: CameraMotorLayer? = null,
+)
+
+@Serializable
+public data class CameraMotorLayer(
+    val sysfsPath: String? = null,
+    val raisedValue: String? = null,
+    val stowedValue: String? = null,
+)
+
+/** `config/look.json`. A layer that lists [prompts] replaces the whole list; an empty [modeId] means the default mode. */
+@Serializable
+public data class LookLayer(val modeId: String? = null, val prompts: List<LookPromptConfig>? = null)
+
+@Serializable
+public data class LookPromptConfig(val id: String, val label: String, val question: String)

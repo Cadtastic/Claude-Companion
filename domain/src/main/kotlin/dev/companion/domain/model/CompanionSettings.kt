@@ -6,12 +6,17 @@ public data class CompanionSettings(
     val modes: List<Mode>,
     val defaultModeId: String,
     val integrations: Integrations,
+    val camera: CameraSettings = CameraSettings(),
+    val look: LookSettings = LookSettings(),
     val speech: SpeechSettings = SpeechSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }
         require(modes.map { it.id }.toSet().size == modes.size) { "mode ids must be unique" }
         require(modes.any { it.id == defaultModeId }) { "defaultMode '$defaultModeId' is not a defined mode" }
+        require(look.modeId == null || modes.any { it.id == look.modeId }) {
+            "look modeId '${look.modeId}' is not a defined mode"
+        }
     }
 
     public val defaultMode: Mode get() = modes.first { it.id == defaultModeId }

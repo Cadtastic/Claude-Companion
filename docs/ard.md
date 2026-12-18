@@ -74,7 +74,7 @@ flowchart TB
 | `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, conversation store (Room later). | `:domain` |
 | `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`. | `:data` |
 | `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, sensors, notification listener. Gesture detection itself lives in `:domain` (ADR-0008). | `:domain` |
-| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases. | `:domain` |
+| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases. First: `:feature-look` (F2). | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
 
 ### Domain ports
@@ -84,7 +84,8 @@ interface LlmGateway        { fun stream(request: ChatRequest): Flow<ChatDelta> 
 interface SpeechToText      { fun listen(awaitStop: suspend () -> Unit): Flow<SpeechResult>; suspend fun prepare() }
 interface TextToSpeech      { suspend fun speak(text: String); fun stop() }
 interface SpeechModelRepository { val state: StateFlow<SpeechModelState>; suspend fun ensureReady(): SpeechModelState }
-interface CameraPort        { suspend fun capture(): ImageBytes }
+interface CameraPort        { suspend fun capture(): ImageBytes; suspend fun prepare(); fun release() }
+interface CameraMotor       { suspend fun move(position: CameraPosition): Boolean }  // optional; R1 rotating camera
 interface HardwareInput     { val events: Flow<HardwareEvent> }  // PttDown, PttUp, WheelUp, WheelDown, WheelPress, DoublePtt
 interface MotionSensor      { val posture: Flow<Posture> }       // FaceDown, PickedUp, Still
 interface ConversationRepository { /* history and memory */ }
@@ -138,6 +139,45 @@ sequenceDiagram
 4. `LlmGateway.stream()` emits deltas; the UI renders them; `SentenceChunker`
    passes each complete sentence to `TextToSpeech`, minus Markdown symbols.
 5. The exchange is saved through `ConversationRepository`.
+
+**Look (F2)**
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Screen as LookScreen
+    participant VM as LookViewModel
+    participant Motor as CameraMotor
+    participant Cam as CameraPort (CameraX)
+    participant UC as DescribeImage
+    participant Ask as AskClaude
+    Screen->>VM: start() (screen visible)
+    VM->>Motor: move(RAISED)
+    VM->>Cam: prepare()
+    Cam-->>Screen: viewfinder surface
+    User->>VM: wheel (pick question)
+    User->>VM: PttDown
+    VM->>Cam: capture()
+    Cam-->>VM: upright, downscaled JPEG
+    User->>VM: PttUp
+    VM->>UC: invoke(image, question, look mode)
+    UC->>Ask: user turn [image, question]
+    loop each delta
+        Ask-->>VM: ChatDelta (render over viewfinder)
+    end
+    Screen->>VM: stop() (screen hidden)
+    VM->>Cam: release()
+    VM->>Motor: move(STOWED)
+```
+
+1. The screen's lifecycle drives `start()` and `stop()`, so the camera is open
+   only while Look is visible.
+2. PTT down captures at once; PTT up sends the photo with the selected
+   question through `DescribeImage`, which puts the image first and reuses
+   `AskClaude` for modes, history and errors.
+3. The adapter rotates pixels upright (sensor rotation plus configured
+   correction) and downscales to the configured long edge before the image
+   leaves `:hardware`.
 
 **Duet pager (F5)**
 
@@ -199,7 +239,7 @@ sequenceDiagram
 | Claude SDK | Official Anthropic Java SDK (version pinned at scaffold time) | ADR-0004 |
 | Persistence | Room (history), DataStore (settings) | ADR-0003 |
 | Speech | Vosk on-device STT with a SHA-256-pinned, downloaded model; Android `TextToSpeech` with an F-Droid engine | [ADR-0009](adr/0009-offline-speech.md) |
-| Camera | CameraX | ADR-0003 |
+| Camera | CameraX, adapter-owned lifecycle, upright downscaled JPEGs | ADR-0003, [ADR-0010](adr/0010-camera-and-look.md) |
 
 ## 9. Deployment
 
@@ -213,6 +253,8 @@ sequenceDiagram
 1. Proxy timing: needed as soon as tools/MCP (F8, F10) arrive. Shape TBD.
 2. PTT delivery: plain `KeyEvent` vs. accessibility service vs. root input
    reader. Decided after key-code capture on real hardware.
-3. Camera motor control requires root via sysfs; keep behind an optional port.
-   Root conflicts with the hardening baseline (ADR-0006), so it stays off by default.
+3. Camera motor control requires root via sysfs. It sits behind the optional
+   `CameraMotor` port (ADR-0010), which writes the node only if the device
+   allows it and never runs `su`, since root conflicts with the hardening
+   baseline (ADR-0006).
 4. ~~Speech-to-text engine without Google.~~ Decided: Vosk on the device (ADR-0009).

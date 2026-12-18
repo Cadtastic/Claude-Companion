@@ -1,0 +1,11 @@
+{
+  "lens": "auto",
+  "extraRotationDegrees": 0,
+  "maxLongEdgePx": 1568,
+  "jpegQuality": 85,
+  "motor": {
+    "sysfsPath": "/sys/devices/platform/step_motor_ms35774/orientation",
+    "raisedValue": "180",
+    "stowedValue": "90"
+  }
+}
