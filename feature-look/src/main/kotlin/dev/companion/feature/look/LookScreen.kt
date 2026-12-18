@@ -70,7 +70,8 @@ fun LookScreen(viewModel: LookViewModel, viewfinder: @Composable (Modifier) -> U
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text("‹ Back", color = Color.White) }
                 Text(
-                    statusText(state.phase),
+                    // The answering mode is shown on every screen (F3).
+                    listOf(state.modeName, statusText(state.phase)).filter { it.isNotBlank() }.joinToString(" · "),
                     modifier = Modifier.weight(1f),
                     color = Color.White,
                     textAlign = TextAlign.End,

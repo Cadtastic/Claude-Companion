@@ -6,7 +6,9 @@ import dev.companion.domain.fake.FakeHardwareInput
 import dev.companion.domain.fake.FakeLlmGateway
 import dev.companion.domain.fake.FakeSettingsRepository
 import dev.companion.domain.fake.InMemoryConversationRepositoryFake
+import dev.companion.domain.fake.InMemoryModeSelectionStore
 import dev.companion.domain.fake.testSettings
+import dev.companion.domain.mode.ModeDial
 import dev.companion.domain.model.CameraException
 import dev.companion.domain.model.CameraFailure
 import dev.companion.domain.model.CameraPosition
@@ -53,13 +55,17 @@ class LookViewModelTest {
             ),
         )
 
+    private val modeSelection = InMemoryModeSelectionStore()
+    private val modeDial = ModeDial(settings, modeSelection)
+    private lateinit var askClaude: AskClaude
+
     private lateinit var viewModel: LookViewModel
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val askClaude = AskClaude(llm, InMemoryConversationRepositoryFake(), settings)
-        viewModel = LookViewModel(camera, motor, hardware, settings, DescribeImage(askClaude), { "look-test" })
+        askClaude = AskClaude(llm, InMemoryConversationRepositoryFake(), settings)
+        viewModel = lookViewModel(camera)
     }
 
     @AfterEach
@@ -94,6 +100,26 @@ class LookViewModelTest {
         assertEquals(ContentPart.Text("Read it."), parts[1])
         assertEquals(LookPhase.Answered, viewModel.state.value.phase)
         assertEquals("A red mug.", viewModel.state.value.answer)
+    }
+
+    @Test
+    fun `without a look mode the mode picked on the dial answers`() = runTest {
+        settings.settings.value = settings.settings.value.let { it.copy(look = it.look.copy(modeId = null)) }
+        modeSelection.select("deep")
+        assertEquals("Deep", viewModel.state.value.modeName)
+        viewModel.start()
+
+        hardware.emit(HardwareEvent.PttDown)
+        hardware.emit(HardwareEvent.PttUp)
+
+        assertEquals("test-model-deep", llm.requests.single().model)
+    }
+
+    @Test
+    fun `the look mode wins over the dial and is shown`() = runTest {
+        modeSelection.select("quick")
+
+        assertEquals("Deep", viewModel.state.value.modeName)
     }
 
     @Test
@@ -177,8 +203,7 @@ class LookViewModelTest {
     @Test
     fun `an unexpected camera error is shown instead of crashing`() = runTest {
         val broken = CameraPort { throw IllegalStateException("HAL went away") }
-        val askClaude = AskClaude(llm, InMemoryConversationRepositoryFake(), settings)
-        val vm = LookViewModel(broken, motor, hardware, settings, DescribeImage(askClaude), { "look-test" })
+        val vm = lookViewModel(broken)
         vm.start()
 
         hardware.emit(HardwareEvent.PttDown)
@@ -209,4 +234,7 @@ class LookViewModelTest {
         assertEquals(LookPhase.Aiming, viewModel.state.value.phase)
         assertTrue(llm.requests.isEmpty())
     }
+
+    private fun lookViewModel(cameraPort: CameraPort) =
+        LookViewModel(cameraPort, motor, hardware, settings, modeDial, DescribeImage(askClaude), { "look-test" })
 }

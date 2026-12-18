@@ -9,6 +9,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.companion.data.android.AssetConfigSource
+import dev.companion.data.android.DataStoreModeSelectionStore
 import dev.companion.data.android.DataStoreSettingsOverrideStore
 import dev.companion.data.android.KeystoreSecretStore
 import dev.companion.data.android.history.HistoryStorage
@@ -23,6 +24,7 @@ import dev.companion.data.speech.DownloadingSpeechModelRepository
 import dev.companion.domain.duet.DuetPager
 import dev.companion.domain.hardware.GestureHardwareInput
 import dev.companion.domain.hardware.SimulatedButtonSource
+import dev.companion.domain.mode.ModeDial
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.motion.MotionGestures
 import dev.companion.domain.motion.QuietAwareTextToSpeech
@@ -35,6 +37,7 @@ import dev.companion.domain.port.DuetBridge
 import dev.companion.domain.port.DuetNotificationCenter
 import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.LlmGateway
+import dev.companion.domain.port.ModeSelectionStore
 import dev.companion.domain.port.NotificationSilencer
 import dev.companion.domain.port.SecretStore
 import dev.companion.domain.port.SettingsRepository
@@ -42,6 +45,7 @@ import dev.companion.domain.port.SpeechModelRepository
 import dev.companion.domain.port.SpeechToText
 import dev.companion.domain.port.TextToSpeech
 import dev.companion.domain.usecase.AskClaude
+import dev.companion.domain.usecase.ClearHistory
 import dev.companion.domain.usecase.DescribeImage
 import dev.companion.feature.look.LookViewModel
 import dev.companion.hardware.AndroidKeyInputSource
@@ -166,6 +170,19 @@ object AppModule {
         AskClaude(llm, conversations, settings)
 
     @Provides
+    fun clearHistory(conversations: ConversationRepository): ClearHistory = ClearHistory(conversations)
+
+    // Mode dial (F3): the selection shares the non-secret settings DataStore.
+    @Provides
+    @Singleton
+    fun modeSelectionStore(@ApplicationContext context: Context): ModeSelectionStore =
+        DataStoreModeSelectionStore(context.settingsDataStore)
+
+    @Provides
+    @Singleton
+    fun modeDial(settings: SettingsRepository, selection: ModeSelectionStore): ModeDial = ModeDial(settings, selection)
+
+    @Provides
     @Singleton
     fun androidKeyInputSource(
         settings: SettingsRepository,
@@ -267,8 +284,9 @@ object AppModule {
         motor: CameraMotor,
         hardware: HardwareInput,
         settings: SettingsRepository,
+        modeDial: ModeDial,
         describeImage: DescribeImage,
-    ): LookViewModel = LookViewModel(camera, motor, hardware, settings, describeImage)
+    ): LookViewModel = LookViewModel(camera, motor, hardware, settings, modeDial, describeImage)
 
     // Duet pager (F5, ADR-0007).
     @Provides
