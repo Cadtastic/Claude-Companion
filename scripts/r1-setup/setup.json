@@ -1,0 +1,62 @@
+{
+  "device": {
+    "density": 180,
+    "bootTimeoutMinutes": 25
+  },
+  "mtkclient": {
+    "repo": "https://github.com/bkerler/mtkclient",
+    "ref": "f591dcffa90684ea6e6973c373dd06a8a0a5c640"
+  },
+  "gsi": {
+    "id": "gsi",
+    "name": "LineageOS 21 GSI (vanilla, arm64, no Google apps, no root)",
+    "url": "https://downloads.sourceforge.net/project/andyyan-gsi/lineage-21-pre-qpr2-light/lineage-21.0-20261108-UNOFFICIAL-gsi_arm64_vN.img.gz",
+    "fileName": "lineage-21.0-20261108-UNOFFICIAL-gsi_arm64_vN.img.gz",
+    "unpack": "gz",
+    "sha256": "",
+    "sha1": "",
+    "sourcePage": "https://sourceforge.net/projects/andyyan-gsi/files/lineage-21-pre-qpr2-light/"
+  },
+  "apps": [
+    {
+      "id": "fdroid",
+      "name": "F-Droid",
+      "url": "https://f-droid.org/F-Droid.apk",
+      "fileName": "F-Droid.apk",
+      "sha256": "",
+      "sha1": "",
+      "sourcePage": "https://f-droid.org/"
+    },
+    {
+      "id": "ironfox",
+      "name": "IronFox",
+      "url": "",
+      "fileName": "ironfox-arm64-v8a.apk",
+      "sha256": "",
+      "sha1": "",
+      "sourcePage": "https://ironfoxoss.org/download/"
+    }
+  ],
+  "launcher": {
+    "package": "dev.companion.launcher",
+    "apk": ""
+  },
+  "hardening": {
+    "settings": [
+      { "namespace": "global", "key": "mobile_data_always_on", "value": "0", "why": "Let the LTE radio sleep while on Wi-Fi" },
+      { "namespace": "global", "key": "wifi_scan_always_enabled", "value": "0", "why": "No Wi-Fi scanning for location" },
+      { "namespace": "global", "key": "ble_scan_always_enabled", "value": "0", "why": "No Bluetooth scanning for location" },
+      { "namespace": "global", "key": "wifi_wakeup_enabled", "value": "0", "why": "Do not turn Wi-Fi on automatically" },
+      { "namespace": "system", "key": "screen_off_timeout", "value": "30000", "why": "Screen off after 30 seconds" },
+      { "namespace": "system", "key": "screen_brightness_mode", "value": "1", "why": "Adaptive brightness" },
+      { "namespace": "global", "key": "automatic_power_save_mode", "value": "0", "why": "Battery saver by percentage" },
+      { "namespace": "global", "key": "low_power_trigger_level", "value": "25", "why": "Battery saver at 25%" },
+      { "namespace": "global", "key": "window_animation_scale", "value": "0.5", "why": "Shorter animations" },
+      { "namespace": "global", "key": "transition_animation_scale", "value": "0.5", "why": "Shorter animations" },
+      { "namespace": "global", "key": "animator_duration_scale", "value": "0.5", "why": "Shorter animations" }
+    ],
+    "privateDnsHostname": "",
+    "bluetooth": "off",
+    "disablePackages": []
+  }
+}

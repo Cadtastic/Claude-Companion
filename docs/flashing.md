@@ -7,6 +7,10 @@ Prefer an interactive version? The [illustrated walkthrough](https://claude.ai/a
 has the same steps with drawings, per-OS install instructions, copy buttons
 and a progress checklist.
 
+Prefer to have the commands run for you? The [setup script](setup-script.md)
+walks through this runbook and the hardening steps, pausing wherever you are
+needed. Start with its `--dry-run`.
+
 > ⚠️ **Read before you start.** Unlocking voids the R1 warranty permanently.
 > Flashing wipes the device. Rabbit's flash tool can restore stock rabbitOS,
 > but take your own full backup first. You do this at your own risk.
