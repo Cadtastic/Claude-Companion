@@ -4,7 +4,13 @@ plugins {
 
 android {
     namespace = "dev.companion.data.android"
-    compileSdk = 37
+    // Compose 1.13 needs API 37.1 or later to compile against (minor SDK release).
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 1
+            }
+    }
 
     defaultConfig {
         minSdk = 33

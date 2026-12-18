@@ -7,7 +7,7 @@ How to build, test and run the launcher. For repo rules see
 ## Requirements
 
 - JDK 17 or newer (CI uses 21).
-- Android SDK with platform 37 (Android Studio installs it, or set
+- Android SDK with platform 37.1 (Android Studio installs it, or set
   `ANDROID_HOME`). The Gradle wrapper downloads everything else.
 
 ## Common tasks
