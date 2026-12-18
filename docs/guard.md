@@ -46,8 +46,9 @@ The R1 has no NFC chip, so NFC tags cannot switch the guard.
 
 The guard asks for:
 
-- **Location while in use:** for the home place, and because Android only
-  reveals the Wi-Fi name to apps with location access. Never background
+- **Precise location while in use:** for the home place, and because Android
+  only reveals the Wi-Fi name to apps with precise location. With
+  approximate location only, the screen says so and Wi-Fi rules never match. Never background
   location: the guard runs as a foreground service with a notification.
 - **Nearby devices (Bluetooth connect):** to recognise home Bluetooth
   devices. The guard itself never scans.
@@ -61,7 +62,8 @@ features the switch covers. See
 
 ## Known limits
 
-- A home Bluetooth device that was already connected when the launcher
-  started is only noticed the next time it connects.
+- Home Bluetooth devices already connected when the guard starts are seen
+  if they are audio devices (speakers, headsets). Others, such as a watch,
+  are noticed the next time they connect.
 - Untested on the R1 so far: reading the Wi-Fi name on the GSI, Bluetooth
   connect broadcasts, and the battery cost of a place-only home.

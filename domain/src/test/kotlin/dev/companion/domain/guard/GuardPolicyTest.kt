@@ -13,8 +13,11 @@ import dev.companion.domain.model.GuardState
 import dev.companion.domain.model.GuardStatus
 import dev.companion.domain.model.HomePresence
 import dev.companion.domain.model.PowerTier
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,6 +25,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class GuardPolicyTest {
     private val defaults = GuardSettings()
 
@@ -92,6 +96,33 @@ class GuardPolicyTest {
         val policy = policy(store, location, wifi = FakeWifiPresence("HomeNet"))
         assertEquals(GuardStatus(false, GuardReason.AT_HOME), policy.status.first { it.reason == GuardReason.AT_HOME })
         assertTrue(location.requests.isEmpty())
+    }
+
+    @Test
+    fun `a tier change that keeps auto running does not restart home detection`() = runTest {
+        val location = FakeLocationSource()
+        val store = InMemoryGuardStore(GuardState(GuardMode.AUTO, GuardHome(place = GeoPoint(1.0, 1.0))))
+        val tier = MutableStateFlow(PowerTier.NORMAL)
+        val policy = policy(store, location, tier = tier)
+        val job = backgroundScope.launch { policy.status.collect {} }
+        runCurrent()
+        tier.value = PowerTier.SAVER
+        runCurrent()
+        assertEquals(1, location.requests.size)
+        job.cancel()
+    }
+
+    @Test
+    fun `a shared status runs one home detection for every subscriber`() = runTest {
+        val location = FakeLocationSource()
+        val store = InMemoryGuardStore(GuardState(GuardMode.AUTO, GuardHome(place = GeoPoint(1.0, 1.0))))
+        val settings = MutableStateFlow(defaults)
+        val detector = HomeDetector(store, FakeWifiPresence(), FakeBluetoothPresence(), location, settings)
+        val policy = GuardPolicy(store, detector, MutableStateFlow(PowerTier.NORMAL), settings, backgroundScope)
+        backgroundScope.launch { policy.status.collect {} }
+        backgroundScope.launch { policy.status.collect {} }
+        runCurrent()
+        assertEquals(1, location.requests.size)
     }
 
     @Test

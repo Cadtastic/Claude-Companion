@@ -77,6 +77,28 @@ class HomeDetectorTest {
     }
 
     @Test
+    fun `radios deciding not-home keep the place watch and what it knows`() = runTest {
+        val seen = watch(GuardHome(place = center, wifiSsids = setOf("HomeNet")))
+        location.push(northOf(center, 20.0))
+        runCurrent()
+        advanceTimeBy(settings.awayGraceMs + 1)
+        assertEquals(1, location.requests.size)
+        assertEquals(HomePresence.HOME, seen.last())
+    }
+
+    @Test
+    fun `switching a feature does not restart detection`() = runTest {
+        val store = InMemoryGuardStore(GuardState(GuardMode.AUTO, GuardHome(place = center)))
+        val config = MutableStateFlow(settings)
+        val detector = HomeDetector(store, wifi, bluetooth, location, config)
+        backgroundScope.launch { detector.presence.collect {} }
+        runCurrent()
+        config.value = settings.copy(features = mapOf("alpr" to false), pauseInSaver = true)
+        runCurrent()
+        assertEquals(1, location.requests.size)
+    }
+
+    @Test
     fun `home wifi stops location fixes`() = runTest {
         val seen = watch(GuardHome(place = center, wifiSsids = setOf("HomeNet")))
         wifi.connectedSsid.value = "HomeNet"

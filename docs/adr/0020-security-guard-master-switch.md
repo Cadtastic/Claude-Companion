@@ -83,11 +83,14 @@ Guarded features run in **On**, **Checking** and **Away**.
 - One place to turn the security features on, off or automatic, and one
   definition of home for all of them. New guarded features need no settings
   screen of their own: a `features` entry in `guard.json` switches them.
-- Reading the Wi-Fi name needs location access on Android 14, so auto mode
-  needs location permission even for a Wi-Fi-only home.
-- Android has no public "connected now" query for Bluetooth, so a home
-  device that connected before the guard started is only seen at its next
-  connect. Wi-Fi or a place covers that gap.
+- Reading the Wi-Fi name needs precise location access on Android 14, so
+  auto mode needs it even for a Wi-Fi-only home.
+- Android has no public "everything connected now" query for Bluetooth.
+  The guard seeds from the audio profiles (A2DP, headset) and then follows
+  connect broadcasts, so a non-audio home device that connected before the
+  guard started is only seen at its next connect.
+- One status pipeline is shared in the app scope, so the service, the
+  runtime and the screen run one home detection between them.
 - NFC is not supported on the R1. A fork on hardware with NFC could add a
   tag rule as a fourth `HomeRules` input.
 - Until a guarded feature is installed, the switch does nothing and the

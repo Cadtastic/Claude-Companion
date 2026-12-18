@@ -23,12 +23,18 @@ public interface GuardStore {
 public interface WifiPresence {
     /** The connected network's SSID on collection, then each change; null when not on Wi-Fi or unreadable. */
     public val connectedSsid: Flow<String?>
+
+    /** Reads again after a permission change; collectors then see the fresh value. */
+    public fun refresh() {}
 }
 
 /** Bluetooth devices connected right now. */
 public interface BluetoothPresence {
     /** Connected devices on collection, then each change; empty without Bluetooth or its permission. */
     public val connectedDevices: Flow<Set<BluetoothDeviceRef>>
+
+    /** Reads again after a permission change; collectors then see the fresh value. */
+    public fun refresh() {}
 }
 
 /**

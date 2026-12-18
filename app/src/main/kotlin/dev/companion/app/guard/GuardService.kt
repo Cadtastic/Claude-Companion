@@ -15,11 +15,13 @@ import dev.companion.domain.guard.GuardPolicy
 import dev.companion.domain.guard.GuardRuntime
 import dev.companion.domain.model.GuardReason
 import dev.companion.domain.model.GuardStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -56,10 +58,20 @@ class GuardService : Service() {
         if (work?.isActive != true) {
             work =
                 scope.launch {
-                    val status = launch { policy.status.collect { show(it) } }
-                    runtime.run()
-                    status.cancel()
-                    Log.i(TAG, "Guard switched off")
+                    try {
+                        val status = launch { policy.status.collect { show(it) } }
+                        // Switched off and straight back on while finishing: keep going rather than stop.
+                        do {
+                            runtime.run()
+                        } while (runtime.needed.first())
+                        status.cancel()
+                        Log.i(TAG, "Guard switched off")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Never log the home; the type is enough. The launcher starts the guard again when shown.
+                        Log.w(TAG, "Guard stopped: ${e.javaClass.simpleName}")
+                    }
                     stopSelf()
                 }
         }

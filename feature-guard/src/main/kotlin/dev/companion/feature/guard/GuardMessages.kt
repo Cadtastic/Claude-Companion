@@ -33,12 +33,16 @@ object GuardMessages {
         GuardNotice.WIFI_ADDED -> "Home Wi-Fi added."
         GuardNotice.BLUETOOTH_ADDED -> "Home Bluetooth device added."
         GuardNotice.CLEARED -> "Home forgotten. Guard off."
+        GuardNotice.SAVE_FAILED -> "Couldn't save that. Try again."
     }
 
     fun location(status: LocationStatus): String = when (status) {
         LocationStatus.READY -> ""
         else -> "Location is off or not allowed. Auto mode needs it for the home place and the Wi-Fi name."
     }
+
+    const val APPROXIMATE_LOCATION: String =
+        "Only approximate location is allowed. Android shows the Wi-Fi name only with precise location."
 
     fun coverage(featureIds: List<String>): String = if (featureIds.isEmpty()) {
         "No guarded features are installed yet. The switch is ready for them."

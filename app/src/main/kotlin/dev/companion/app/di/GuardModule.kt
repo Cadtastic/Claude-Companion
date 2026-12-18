@@ -24,6 +24,7 @@ import dev.companion.domain.power.PowerPolicy
 import dev.companion.feature.guard.GuardViewModel
 import dev.companion.hardware.guard.AndroidBluetoothPresence
 import dev.companion.hardware.guard.AndroidWifiPresence
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -63,7 +64,10 @@ object GuardModule {
 
     @Provides
     @Singleton
-    fun bluetoothPresence(@ApplicationContext context: Context): BluetoothPresence = AndroidBluetoothPresence(context)
+    fun bluetoothPresence(
+        @ApplicationContext context: Context,
+        @ApplicationScope scope: CoroutineScope,
+    ): BluetoothPresence = AndroidBluetoothPresence(context, scope)
 
     private fun guardSettings(settings: SettingsRepository): Flow<GuardSettings> =
         settings.settings.map { it.guard }.distinctUntilChanged()
@@ -77,9 +81,12 @@ object GuardModule {
         location: LocationSource,
         powerPolicy: PowerPolicy,
         settings: SettingsRepository,
+        @ApplicationScope scope: CoroutineScope,
     ): GuardPolicy {
         val config = guardSettings(settings)
-        return GuardPolicy(store, HomeDetector(store, wifi, bluetooth, location, config), powerPolicy.tier, config)
+        val detector = HomeDetector(store, wifi, bluetooth, location, config)
+        // Shared, so the service, the runtime and the screen run one home detection between them.
+        return GuardPolicy(store, detector, powerPolicy.tier, config, scope)
     }
 
     @Provides

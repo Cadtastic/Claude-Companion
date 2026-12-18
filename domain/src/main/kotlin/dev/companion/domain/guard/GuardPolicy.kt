@@ -7,13 +7,16 @@ import dev.companion.domain.model.GuardStatus
 import dev.companion.domain.model.HomePresence
 import dev.companion.domain.model.PowerTier
 import dev.companion.domain.port.GuardStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 
 /**
  * The security guard's master switch (F12, ADR-0020): one answer to "may
@@ -21,6 +24,10 @@ import kotlinx.coroutines.flow.map
  * position, home presence for auto mode, and the power tier (ADR-0019).
  * The rules are pure ([fixedStatus], [autoStatus]); home presence is only
  * collected, and so location only used, when auto mode needs it.
+ *
+ * Give [sharingScope] (an app-wide scope) so the service, the runtime and
+ * the screen share one status pipeline, and so one home detection: each
+ * collection of an unshared [status] runs its own.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 public class GuardPolicy(
@@ -28,6 +35,7 @@ public class GuardPolicy(
     private val home: HomeDetector,
     tier: Flow<PowerTier>,
     private val settings: Flow<GuardSettings>,
+    sharingScope: CoroutineScope? = null,
 ) {
     private val mode: Flow<GuardMode> = store.state.map { it.mode }.distinctUntilChanged()
 
@@ -35,9 +43,14 @@ public class GuardPolicy(
     public val status: Flow<GuardStatus> =
         combine(mode, tier.distinctUntilChanged(), settings.distinctUntilChanged()) { mode, tier, config ->
             fixedStatus(mode, tier, config)
-        }.flatMapLatest { fixed ->
-            fixed?.let { flowOf(it) } ?: autoStatuses()
-        }.distinctUntilChanged()
+        }
+            // A tier or config change that leaves auto mode running must not restart home detection.
+            .distinctUntilChanged()
+            .flatMapLatest { fixed -> fixed?.let { flowOf(it) } ?: autoStatuses() }
+            .distinctUntilChanged()
+            .let { cold ->
+                sharingScope?.let { cold.shareIn(it, SharingStarted.WhileSubscribed(SHARE_STOP_TIMEOUT_MS), 1) } ?: cold
+            }
 
     /**
      * True while the switch is not off and the guard is enabled in config.
@@ -53,6 +66,9 @@ public class GuardPolicy(
         }
 
     public companion object {
+        /** How long a shared status keeps home detection alive after its last subscriber leaves. */
+        public const val SHARE_STOP_TIMEOUT_MS: Long = 5_000
+
         /**
          * The status when home presence does not matter, or null when it does
          * (auto mode with nothing pausing it). Config and the switch come

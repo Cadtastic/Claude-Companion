@@ -40,7 +40,11 @@ public class HomeDetector(
 ) {
     /** Presence while collected; [HomePresence.UNKNOWN] when no home rule is set. */
     public val presence: Flow<HomePresence> =
-        combine(store.state.map { it.home }.distinctUntilChanged(), settings.distinctUntilChanged()) { home, config ->
+        combine(
+            store.state.map { it.home }.distinctUntilChanged(),
+            // Only the home fields matter here: switching a feature on or off must not restart detection.
+            settings.map { it.homeOnly() }.distinctUntilChanged(),
+        ) { home, config ->
             home to config
         }.flatMapLatest { (home, config) -> presenceFor(home, config) }
             .distinctUntilChanged()
@@ -48,15 +52,25 @@ public class HomeDetector(
     private fun presenceFor(home: GuardHome, config: GuardSettings): Flow<HomePresence> {
         if (!home.isSet) return flowOf(HomePresence.UNKNOWN)
         val radio: Flow<Boolean?> = if (home.hasRadioRule) radioSaysHome(home, config.awayGraceMs) else flowOf(false)
-        return radio.flatMapLatest { atHome ->
-            when {
-                atHome == true -> flowOf(HomePresence.HOME)
-                home.place != null -> placePresence(home, config)
-                atHome == false -> flowOf(HomePresence.AWAY)
-                else -> flowOf(HomePresence.UNKNOWN)
+        if (home.place != null) {
+            // Undecided and "not home" both mean "ask the place": collapse them so the place watch (and what it
+            // already knows) survives the radios deciding.
+            return radio.map { it == true }.distinctUntilChanged().flatMapLatest { atHome ->
+                if (atHome) flowOf(HomePresence.HOME) else placePresence(home, config)
+            }
+        }
+        return radio.map { atHome ->
+            when (atHome) {
+                true -> HomePresence.HOME
+                false -> HomePresence.AWAY
+                null -> HomePresence.UNKNOWN
             }
         }
     }
+
+    /** [GuardSettings] with everything but the home fields reset, so unrelated changes compare equal. */
+    private fun GuardSettings.homeOnly(): GuardSettings =
+        copy(enabled = true, pauseWhenCritical = true, pauseInSaver = false, features = emptyMap())
 
     /** Null until the radios have decided; false only once home has been gone for [graceMs]. */
     private fun radioSaysHome(home: GuardHome, graceMs: Long): Flow<Boolean?> =

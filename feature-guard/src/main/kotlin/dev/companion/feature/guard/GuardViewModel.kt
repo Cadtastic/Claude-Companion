@@ -16,6 +16,7 @@ import dev.companion.domain.port.GuardStore
 import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.LocationSource
 import dev.companion.domain.port.WifiPresence
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,9 @@ enum class GuardNotice {
     WIFI_ADDED,
     BLUETOOTH_ADDED,
     CLEARED,
+
+    /** The sealed store could not be written; nothing changed. */
+    SAVE_FAILED,
 }
 
 /**
@@ -52,8 +56,8 @@ class GuardViewModel(
     hardware: HardwareInput,
     private val store: GuardStore,
     policy: GuardPolicy,
-    wifi: WifiPresence,
-    bluetooth: BluetoothPresence,
+    private val wifi: WifiPresence,
+    private val bluetooth: BluetoothPresence,
     private val location: LocationSource,
     private val settings: Flow<GuardSettings>,
     /** Ids of the guarded features built into this launcher, shown so the user knows what the switch covers. */
@@ -114,9 +118,14 @@ class GuardViewModel(
         mutableLocationStatus.value = location.status()
     }
 
-    fun setMode(mode: GuardMode) {
-        viewModelScope.launch { store.update { it.copy(mode = mode) } }
+    /** Call after a permission answer: location, the Wi-Fi name and Bluetooth may all have become readable. */
+    fun onPermissionsAnswered() {
+        refreshLocationStatus()
+        wifi.refresh()
+        bluetooth.refresh()
     }
+
+    fun setMode(mode: GuardMode) = save { it.copy(mode = mode) }
 
     /** Saves the current position as home, with the radius from `guard.json`. */
     fun markHereAsHome() {
@@ -137,6 +146,10 @@ class GuardViewModel(
                             GuardNotice.HOME_PLACE_SAVED
                         }
                     }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                mutableNotice.value = GuardNotice.SAVE_FAILED
             } finally {
                 mutableBusy.value = false
             }
@@ -174,13 +187,31 @@ class GuardViewModel(
     /** Turns the guard off and forgets every home rule. */
     fun clearAll() {
         viewModelScope.launch {
-            store.clearAll()
-            mutableNotice.value = GuardNotice.CLEARED
+            mutableNotice.value =
+                try {
+                    store.clearAll()
+                    GuardNotice.CLEARED
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    GuardNotice.SAVE_FAILED
+                }
         }
     }
 
-    private fun updateHome(change: (GuardHome) -> GuardHome) {
-        viewModelScope.launch { store.update { it.copy(home = change(it.home)) } }
+    private fun updateHome(change: (GuardHome) -> GuardHome) = save { it.copy(home = change(it.home)) }
+
+    /** Keystore or disk trouble is shown as a notice rather than crashing the launcher. */
+    private fun save(change: (GuardState) -> GuardState) {
+        viewModelScope.launch {
+            try {
+                store.update(change)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                mutableNotice.value = GuardNotice.SAVE_FAILED
+            }
+        }
     }
 
     private companion object {

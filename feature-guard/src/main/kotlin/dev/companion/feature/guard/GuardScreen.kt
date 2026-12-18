@@ -37,11 +37,17 @@ import dev.companion.domain.model.LocationStatus
  * switch, then the home rules auto mode uses. The wheel scrolls.
  *
  * [onRequestPermissions] asks for location (needed for the home place and
- * to read the Wi-Fi name) and Bluetooth; the app module owns the
+ * to read the Wi-Fi name, which needs precise location) and Bluetooth;
+ * [preciseLocation] says whether precise location is allowed; the app module owns the
  * permission flow so this module stays free of Activity APIs.
  */
 @Composable
-fun GuardScreen(viewModel: GuardViewModel, onRequestPermissions: () -> Unit, onBack: () -> Unit) {
+fun GuardScreen(
+    viewModel: GuardViewModel,
+    preciseLocation: Boolean,
+    onRequestPermissions: () -> Unit,
+    onBack: () -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val ssid by viewModel.currentSsid.collectAsStateWithLifecycle()
@@ -94,6 +100,11 @@ fun GuardScreen(viewModel: GuardViewModel, onRequestPermissions: () -> Unit, onB
                 item {
                     Text(GuardMessages.location(locationStatus), style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = onRequestPermissions) { Text("Allow location and Bluetooth") }
+                }
+            } else if (!preciseLocation) {
+                item {
+                    Text(GuardMessages.APPROXIMATE_LOCATION, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = onRequestPermissions) { Text("Allow precise location") }
                 }
             }
             section("What it covers")
