@@ -12,6 +12,8 @@ public data class TalkState(
     val approval: ToolApproval? = null,
     /** The latest tool Claude used in this answer, for a one-line status. */
     val tool: ToolProgress? = null,
+    /** The answer is to a question queued while offline (F7), not to the last press. */
+    val fromQueue: Boolean = false,
 )
 
 /** A tool's name and how far it got. */
@@ -46,4 +48,7 @@ public sealed interface TalkError {
     public data class Llm(val error: LlmError) : TalkError
 
     public data class Refused(val category: String?) : TalkError
+
+    /** No connection: the question was kept and will be asked once back online (F7). */
+    public data object Queued : TalkError
 }

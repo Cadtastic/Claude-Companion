@@ -188,6 +188,12 @@ public sealed interface CaptureError {
 
     /** Nothing accepted the capture, not even the local list. The result on screen is the only copy. */
     public data object NotDelivered : CaptureError
+
+    /**
+     * No connection: the capture is queued and will be organised or sent once
+     * back online (F7). A warning, not a loss.
+     */
+    public data object Queued : CaptureError
 }
 
 /** Why organising a transcript failed. */

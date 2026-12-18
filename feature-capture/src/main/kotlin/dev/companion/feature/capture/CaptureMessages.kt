@@ -25,6 +25,7 @@ internal fun CaptureError.message(): String = when (this) {
     is CaptureError.NotOrganized -> "Saved as one note: " + reason.message()
     CaptureError.KeptOnDevice -> "Couldn't send it. Kept on this device."
     CaptureError.NotDelivered -> "Not saved anywhere. Copy it down now."
+    CaptureError.Queued -> "No connection. Saved; it goes out once you're back online."
 }
 
 private fun OrganizeFailure.message(): String = when (this) {

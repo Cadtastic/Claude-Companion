@@ -44,6 +44,8 @@ class DownloadingSpeechModelRepositoryTest {
     private val downloader = RecordingDownloader(modelZip)
     private val settings = FakeSettingsRepository(settingsFor(modelZip))
 
+    private var allowed = true
+
     private fun repository(maxUnpackedBytes: Long = DownloadingSpeechModelRepository.DEFAULT_MAX_UNPACKED_BYTES) =
         DownloadingSpeechModelRepository(
             settings = settings,
@@ -51,7 +53,24 @@ class DownloadingSpeechModelRepositoryTest {
             downloader = downloader,
             ioDispatcher = Dispatchers.Unconfined,
             maxUnpackedBytes = maxUnpackedBytes,
+            downloadAllowed = { allowed },
         )
+
+    @Test
+    fun `waits for Wi-Fi before downloading, but an installed model needs no network`() = runTest {
+        allowed = false
+        val repo = repository()
+
+        assertEquals(SpeechModelState.WaitingForWifi, repo.ensureReady())
+        assertEquals(SpeechModelState.WaitingForWifi, repo.state.value)
+        assertTrue(downloader.urls.isEmpty())
+
+        allowed = true
+        assertIs<SpeechModelState.Ready>(repo.ensureReady())
+        allowed = false
+        assertIs<SpeechModelState.Ready>(repository().ensureReady())
+        assertEquals(1, downloader.urls.size)
+    }
 
     @Test
     fun `downloads, verifies and unpacks the model, using the archive's top folder as the model`() = runTest {

@@ -90,7 +90,10 @@ gateway's address.
 - **Walkie-talkie**: everything above.
 - **Look**: tools set to Auto can run; tools set to Ask are declined, since
   Look has no confirmation step.
-- **Dock brief and voice capture**: no tools.
+- **Questions queued while offline** ([cellular.md](cellular.md)): answered
+  later with Auto tools only; Ask tools are declined, since nobody is there
+  to confirm.
+- **Dock brief, voice capture and location reminders**: no tools.
 
 ## Privacy and safety
 

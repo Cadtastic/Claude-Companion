@@ -9,7 +9,10 @@ import dev.companion.domain.model.CameraPosition
 import dev.companion.domain.model.ChatDelta
 import dev.companion.domain.model.HardwareEvent
 import dev.companion.domain.model.ImageBytes
+import dev.companion.domain.model.LlmError
 import dev.companion.domain.model.LookSettings
+import dev.companion.domain.model.QuestionOrigin
+import dev.companion.domain.network.OfflineQueue
 import dev.companion.domain.port.CameraMotor
 import dev.companion.domain.port.CameraPort
 import dev.companion.domain.port.HardwareInput
@@ -39,6 +42,9 @@ import java.util.UUID
  *   wheel scrolls it and a wheel press returns to aiming.
  * - Answers use the mode named by `look.modeId`, or else the mode picked on
  *   the mode dial (F3).
+ * - Offline (F7, ADR-0018), the photo and question go to the [queue] and
+ *   are asked once back online; the answer then shows on the walkie-talkie
+ *   screen.
  * - Input, camera and motor are only live between [start] and [stop], which
  *   the screen ties to its own visibility, so the camera is never open behind
  *   another screen.
@@ -53,6 +59,7 @@ class LookViewModel(
     private val settings: SettingsRepository,
     private val modeDial: ModeDial,
     private val describeImage: DescribeImage,
+    private val queue: OfflineQueue? = null,
     private val newConversationId: () -> String = { "look-${UUID.randomUUID()}" },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(LookUiState(prompts = LookSettings.DEFAULT_PROMPTS))
@@ -179,8 +186,27 @@ class LookViewModel(
                         return@launch
                     }
                 mutableState.update { it.copy(phase = LookPhase.Thinking) }
-                describeImage(conversationId, photo, prompt.question, modeId).collect(::onDelta)
+                if (queue != null && !queue.isOnline()) {
+                    // No point waiting for a request to time out: keep the photo for later straight away.
+                    keepForLater(photo, prompt.question, modeId) ?: fail(LookError.Claude(LlmError.Network))
+                    return@launch
+                }
+                describeImage(conversationId, photo, prompt.question, modeId).collect { delta ->
+                    val lostBeforeAnswer =
+                        delta == ChatDelta.Failed(LlmError.Network) && mutableState.value.answer.isEmpty()
+                    if (lostBeforeAnswer && keepForLater(photo, prompt.question, modeId) != null) return@collect
+                    onDelta(delta)
+                }
             }
+    }
+
+    /** Queues the question; returns null when the queue is off, full or unavailable. */
+    private suspend fun keepForLater(photo: ImageBytes, question: String, modeId: String?): Unit? {
+        val message = DescribeImage.message(photo, question)
+        val stored = queue?.offerQuestion(conversationId, message, modeId, QuestionOrigin.LOOK) == true
+        if (!stored) return null
+        mutableState.update { it.copy(phase = LookPhase.Queued) }
+        return Unit
     }
 
     private fun onDelta(delta: ChatDelta) {

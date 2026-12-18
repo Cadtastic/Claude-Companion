@@ -23,3 +23,4 @@ supersedes the old one.
 | [0014](0014-desk-dock-and-calendar.md) | Desk dock mode and a Google-free calendar | Accepted |
 | [0017](0017-location-reminders.md) | Location reminders with on-device geofencing | Accepted |
 | [0016](0016-your-own-tools-via-mcp.md) | Your own tools through MCP, run from the device | Accepted |
+| [0018](0018-cellular-data-saver-and-offline-queue.md) | Mobile data, a data saver and an offline queue | Accepted |

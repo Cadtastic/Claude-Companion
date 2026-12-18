@@ -80,6 +80,12 @@ in this repo assume all of them.
 - [ ] Deny network access to any app that doesn't need it (app info →
       **Mobile data and Wi-Fi → Network access**).
 
+- [ ] On mobile data, keep `network.outbox.queueLook` on only if you want
+      photos taken offline kept until they can be sent. They are encrypted
+      with their own Keystore key, capped at 5 and dropped after 48 hours;
+      **⚙ Settings › Clear history** empties the queue
+      ([ADR-0018](adr/0018-cellular-data-saver-and-offline-queue.md)).
+
 ### Browser for Duet
 
 - [ ] Install **IronFox** and a UnifiedPush distributor (Sunup is the one
