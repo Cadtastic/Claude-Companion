@@ -13,6 +13,7 @@ public data class CompanionSettings(
     val dock: DockSettings = DockSettings(),
     val gestures: GestureSettings = GestureSettings(),
     val capture: CaptureSettings = CaptureSettings(),
+    val devPager: DevPagerSettings = DevPagerSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }
@@ -26,6 +27,9 @@ public data class CompanionSettings(
         }
         require(capture.modeId == null || modes.any { it.id == capture.modeId }) {
             "capture modeId '${capture.modeId}' is not a defined mode"
+        }
+        require(devPager.ask.modeId == null || modes.any { it.id == devPager.ask.modeId }) {
+            "devPager ask modeId '${devPager.ask.modeId}' is not a defined mode"
         }
     }
 
