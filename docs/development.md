@@ -27,6 +27,8 @@ How to build, test and run the launcher. For repo rules see
 flowchart LR
     app[":app"] --> dataAndroid[":data-android"]
     app --> hardware[":hardware"]
+    app --> look[":feature-look"]
+    look --> domain
     app --> data[":data"]
     dataAndroid --> data
     data --> domain[":domain"]
@@ -38,11 +40,13 @@ flowchart LR
 | `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, gesture detection, fakes in `testFixtures`. |
 | `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, in-memory history. |
 | `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store. |
-| `:hardware` | Android library | Key event mapping, placeholder camera. |
+| `:hardware` | Android library | Key event mapping, CameraX camera adapter, camera motor. |
+| `:feature-look` | Android library | Look (F2) screen and ViewModel; depends on `:domain` only. |
 | `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, debug screen. |
 
-Features (F1 onward) arrive as `:feature-*` modules that depend on `:domain`
-only.
+Features arrive as `:feature-*` modules that depend on `:domain` only.
+`:app` builds their ViewModels from the Hilt graph and passes in any
+platform UI they need, such as the camera viewfinder (ADR-0009).
 
 ## First run
 

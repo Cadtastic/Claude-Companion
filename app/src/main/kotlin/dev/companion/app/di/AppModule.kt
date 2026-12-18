@@ -20,6 +20,7 @@ import dev.companion.data.conversation.InMemoryConversationRepository
 import dev.companion.domain.hardware.GestureHardwareInput
 import dev.companion.domain.hardware.SimulatedButtonSource
 import dev.companion.domain.model.CompanionSettings
+import dev.companion.domain.port.CameraMotor
 import dev.companion.domain.port.CameraPort
 import dev.companion.domain.port.ConversationRepository
 import dev.companion.domain.port.HardwareInput
@@ -27,8 +28,11 @@ import dev.companion.domain.port.LlmGateway
 import dev.companion.domain.port.SecretStore
 import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.usecase.AskClaude
+import dev.companion.domain.usecase.DescribeImage
+import dev.companion.feature.look.LookViewModel
 import dev.companion.hardware.AndroidKeyInputSource
-import dev.companion.hardware.PlaceholderCameraPort
+import dev.companion.hardware.camera.CameraXCameraPort
+import dev.companion.hardware.camera.SysfsCameraMotor
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +40,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
@@ -141,8 +146,30 @@ object AppModule {
         scope = scope,
     )
 
-    // Placeholder until the CameraX adapter lands with F2 (M4).
+    // One CameraX adapter: Look's ViewModel captures through the CameraPort, the viewfinder reads its preview.
     @Provides
     @Singleton
-    fun cameraPort(): CameraPort = PlaceholderCameraPort()
+    fun cameraXCameraPort(@ApplicationContext context: Context, settings: SettingsRepository): CameraXCameraPort =
+        CameraXCameraPort(context, settings.settings.map { it.camera }.distinctUntilChanged())
+
+    @Provides
+    fun cameraPort(camera: CameraXCameraPort): CameraPort = camera
+
+    @Provides
+    @Singleton
+    fun cameraMotor(settings: SettingsRepository): CameraMotor =
+        SysfsCameraMotor(settings.settings.map { it.camera.motor })
+
+    @Provides
+    fun describeImage(askClaude: AskClaude): DescribeImage = DescribeImage(askClaude)
+
+    // Built here rather than with @HiltViewModel so :feature-look needs no DI framework (ADR-0009).
+    @Provides
+    fun lookViewModel(
+        camera: CameraPort,
+        motor: CameraMotor,
+        hardware: HardwareInput,
+        settings: SettingsRepository,
+        describeImage: DescribeImage,
+    ): LookViewModel = LookViewModel(camera, motor, hardware, settings, describeImage)
 }

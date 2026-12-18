@@ -1,0 +1,15 @@
+{
+  "modeId": "",
+  "prompts": [
+    {
+      "id": "describe",
+      "label": "What is this?",
+      "question": "What am I looking at? Answer in two or three sentences."
+    },
+    {
+      "id": "read",
+      "label": "Read it",
+      "question": "Read out all the text you can see, exactly as written."
+    }
+  ]
+}

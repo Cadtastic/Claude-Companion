@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Look (F2): `:feature-look` card with a live viewfinder; PTT down takes a
+  photo, PTT up asks the selected question, and the answer streams over the
+  picture. CameraX adapter with configurable lens, rotation correction and
+  downscaling for Claude vision; optional motor control for the R1's rotating
+  camera; `DescribeImage` use case; `config/camera.json` and
+  `config/look.json` (ADR-0009).
 - Launcher skeleton (M2): Gradle multi-module build (`:domain`, `:data`,
   `:data-android`, `:hardware`, `:app`), domain ports with fakes, gesture
   detection for PTT and wheel, layered settings from `config/*.json`,
@@ -21,6 +27,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `CameraPort` gained `prepare()` and `release()` so features control when
+  the camera is open. The placeholder camera was removed.
 - The R1 now runs a vanilla, de-Googled LineageOS GSI instead of the Google
   apps build (ADR-0006).
 - Duet now runs from its web client in IronFox instead of the official app

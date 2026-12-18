@@ -3,6 +3,13 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Look (F2). Requested at runtime the first time the Look card opens. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- The launcher still works without a camera; Look then reports "No camera found". -->
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
 
     <application
         android:name=".CompanionApplication"

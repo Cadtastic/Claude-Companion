@@ -65,6 +65,7 @@ dependencies {
     implementation(project(":data"))
     implementation(project(":data-android"))
     implementation(project(":hardware"))
+    implementation(project(":feature-look"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -77,6 +78,8 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
+    // Live viewfinder for the Look card, fed by the CameraX adapter in :hardware.
+    implementation(libs.camerax.compose)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
