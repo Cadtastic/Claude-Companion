@@ -30,9 +30,10 @@ All notable changes to this project are documented here. The format follows
   biweekly, with the account sealed under its own Keystore key and entered on
   the device (**⚙ Settings › Debug screen › Calendar**). Configured in `config/dock.json`
   (ADR-0014, [dock.md](dock.md)).
-- Illustrated flashing walkthrough (`docs/flashing-walkthrough.md`) with a
-  tools checklist, Mermaid flow, boot-mode and troubleshooting diagrams, and
-  original SVG illustrations in `docs/assets/flashing/`.
+- Flashing runbook: download table for every computer tool and on-device app
+  with official links, versions and install checks (Windows first, macOS and
+  Linux noted); journey, boot-mode and troubleshooting diagrams; link to an
+  interactive walkthrough.
 - Motion gestures (F4): lying the R1 face-down mutes spoken answers and, with
   Do Not Disturb access, silences notifications (priority only, alarms still
   ring); picking it up after a rest returns to the home card. Accelerometer
@@ -81,6 +82,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Flashing has one repo doc again: the separate walkthrough page and its
+  SVGs were folded into `docs/flashing.md`. mtkclient commands fixed to
+  `python mtk.py`; `vbmeta` now comes from the stock backup.
 - The `MotionSensor` port is replaced by `Accelerometer`, which delivers raw
   samples; posture detection moved to `:domain` (ADR-0012).
 - Scope split into v1 (F1, F2, F5, F6) and v2 (F3, F4, F7–F11). PRD
