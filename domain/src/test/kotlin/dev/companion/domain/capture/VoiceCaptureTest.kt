@@ -2,22 +2,27 @@ package dev.companion.domain.capture
 
 import dev.companion.domain.fake.FakeCaptureOrganizer
 import dev.companion.domain.fake.FakeCaptureSink
+import dev.companion.domain.fake.FakeConnectivityMonitor
 import dev.companion.domain.fake.FakeSettingsRepository
 import dev.companion.domain.fake.FakeSpeechToText
 import dev.companion.domain.fake.InMemoryCaptureInbox
+import dev.companion.domain.fake.InMemoryOutbox
 import dev.companion.domain.fake.testSettings
 import dev.companion.domain.model.CaptureError
 import dev.companion.domain.model.CaptureItem
 import dev.companion.domain.model.CaptureKind
 import dev.companion.domain.model.CapturePhase
 import dev.companion.domain.model.CaptureSettings
+import dev.companion.domain.model.Connectivity
 import dev.companion.domain.model.LlmError
 import dev.companion.domain.model.OrganizeFailure
+import dev.companion.domain.model.OutboxPayload
 import dev.companion.domain.model.SinkOutcome
 import dev.companion.domain.model.SinkReport
 import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechError
 import dev.companion.domain.model.SpeechResult
+import dev.companion.domain.network.OfflineQueue
 import dev.companion.domain.port.CaptureSink
 import dev.companion.domain.port.OrganizeResult
 import dev.companion.domain.speech.Dictation
@@ -53,17 +58,24 @@ class VoiceCaptureTest {
     private val webhook = FakeCaptureSink(SinkType.WEBHOOK)
     private val settings = FakeSettingsRepository(testSettings(capture = CaptureSettings(modeId = "deep")))
 
-    private fun TestScope.voiceCapture(sinks: List<CaptureSink> = listOf(LocalListSink(inbox, settings), webhook)) =
-        VoiceCapture(
-            dictation = Dictation(stt),
-            organizer = organizer,
-            sinks = sinks,
-            inbox = inbox,
-            settings = settings,
-            scope = CoroutineScope(StandardTestDispatcher(testScheduler)),
-            clock = { 1_000L },
-            newId = { "capture-1" },
-        )
+    private val outbox = InMemoryOutbox()
+    private val monitor = FakeConnectivityMonitor(Connectivity.WIFI)
+    private val queue = OfflineQueue(outbox, monitor, settings, clock = { 0 }, newId = { "entry-1" })
+
+    private fun TestScope.voiceCapture(
+        sinks: List<CaptureSink> = listOf(LocalListSink(inbox, settings), webhook),
+        queue: OfflineQueue? = null,
+    ) = VoiceCapture(
+        dictation = Dictation(stt),
+        organizer = organizer,
+        sinks = sinks,
+        inbox = inbox,
+        settings = settings,
+        scope = CoroutineScope(StandardTestDispatcher(testScheduler)),
+        clock = { 1_000L },
+        newId = { "capture-1" },
+        queue = queue,
+    )
 
     private fun sinks(vararg types: SinkType) {
         settings.settings.value = testSettings(capture = CaptureSettings(sinks = types.toList()))
@@ -183,6 +195,95 @@ class VoiceCaptureTest {
             state.reports,
         )
         assertEquals(1, inbox.captures.value.size)
+    }
+
+    @Test
+    fun `offline, the words are kept as a note and queued for organising and the webhook`() = runTest {
+        sinks(SinkType.LOCAL, SinkType.WEBHOOK)
+        monitor.connectivity.value = Connectivity.OFFLINE
+        webhook.outcome = SinkOutcome.Failed("UnknownHostException")
+        val capture = voiceCapture(queue = queue)
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertTrue(organizer.calls.isEmpty())
+        assertEquals(CaptureError.Queued, capture.state.value.error)
+        val kept = inbox.captures.value.single()
+        assertFalse(kept.structured)
+        assertEquals(
+            OutboxPayload.CaptureRetry(kept, listOf(SinkType.WEBHOOK), reorganize = true, keptLocally = true),
+            outbox.entries.value.single().payload,
+        )
+    }
+
+    @Test
+    fun `an organise that fails for lack of a connection is retried later`() = runTest {
+        organizer.result = OrganizeResult.Failed(OrganizeFailure.Llm(LlmError.Network))
+        val capture = voiceCapture(queue = queue)
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertEquals(CaptureError.Queued, capture.state.value.error)
+        val payload = outbox.entries.value.single().payload as OutboxPayload.CaptureRetry
+        assertTrue(payload.reorganize)
+        assertTrue(payload.sinks.isEmpty())
+    }
+
+    @Test
+    fun `a delivered, organised capture is not queued`() = runTest {
+        val capture = voiceCapture(queue = queue)
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertNull(capture.state.value.error)
+        assertTrue(outbox.entries.value.isEmpty())
+    }
+
+    @Test
+    fun `offline with the local list broken is reported as not saved, not as queued`() = runTest {
+        monitor.connectivity.value = Connectivity.OFFLINE
+        inbox.failAdds = true
+        val capture = voiceCapture(queue = queue)
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertEquals(CaptureError.NotDelivered, capture.state.value.error)
+        assertTrue(outbox.entries.value.isEmpty())
+    }
+
+    @Test
+    fun `offline with the queue off still warns that it was not organised`() = runTest {
+        monitor.connectivity.value = Connectivity.OFFLINE
+        outbox.failWrites = true
+        val capture = voiceCapture(queue = queue)
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertEquals(CaptureError.NotOrganized(OrganizeFailure.Llm(LlmError.Network)), capture.state.value.error)
+    }
+
+    @Test
+    fun `a full queue falls back to keeping it on the device`() = runTest {
+        sinks(SinkType.WEBHOOK)
+        webhook.outcome = SinkOutcome.Failed("HTTP 500")
+        outbox.failWrites = true
+        val capture = voiceCapture(queue = queue)
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertEquals(CaptureError.KeptOnDevice, capture.state.value.error)
     }
 
     @Test

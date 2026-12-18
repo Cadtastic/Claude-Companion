@@ -1,13 +1,16 @@
 package dev.companion.domain.usecase
 
 import dev.companion.domain.model.ChatDelta
+import dev.companion.domain.model.LlmError
 import dev.companion.domain.model.Message
 import dev.companion.domain.model.Mode
+import dev.companion.domain.model.QuestionOrigin
 import dev.companion.domain.model.SpeechError
 import dev.companion.domain.model.SpeechResult
 import dev.companion.domain.model.TalkError
 import dev.companion.domain.model.TalkPhase
 import dev.companion.domain.model.TalkState
+import dev.companion.domain.network.OfflineQueue
 import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.port.SpeechToText
 import dev.companion.domain.port.TextToSpeech
@@ -33,6 +36,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * A new PTT press interrupts whatever is happening: speech stops, any answer in
  * flight is cancelled, and a new capture starts.
  *
+ * With a [queue] (F7, ADR-0018), a question asked while offline, or one whose
+ * request fails for lack of a connection before any answer arrives, is kept
+ * and asked once the device is back online; [showQueuedAnswer] shows the
+ * answer when it comes.
+ *
  * Call [pttDown], [pttUp] and [cancel] from one thread (the UI thread). Work runs
  * in [scope], usually the ViewModel's.
  */
@@ -43,6 +51,7 @@ public class WalkieTalkie(
     private val settings: SettingsRepository,
     private val scope: CoroutineScope,
     private val conversationId: String = DEFAULT_CONVERSATION_ID,
+    private val queue: OfflineQueue? = null,
 ) {
     private val mutableState = MutableStateFlow(TalkState())
     public val state: StateFlow<TalkState> = mutableState.asStateFlow()
@@ -89,7 +98,30 @@ public class WalkieTalkie(
             return
         }
         mutableState.update { it.copy(phase = TalkPhase.THINKING, transcript = transcript) }
+        if (queue != null && !queue.isOnline()) {
+            // No point waiting for a request to time out: keep the question for later straight away.
+            finish(enqueue(transcript, mode) ?: TalkError.Llm(LlmError.Network))
+            return
+        }
         answer(transcript, mode)
+    }
+
+    /**
+     * Shows the answer to a question queued earlier, unless an exchange is in
+     * progress. Returns false when it was not shown, so the caller can try
+     * again later. Queued answers are shown, not spoken: they arrive at a
+     * moment the user didn't choose.
+     */
+    public fun showQueuedAnswer(question: String, answer: String): Boolean {
+        if (mutableState.value.phase != TalkPhase.IDLE) return false
+        mutableState.value = TalkState(transcript = question, answer = answer, fromQueue = true)
+        return true
+    }
+
+    /** Returns [TalkError.Queued] once the question is stored, or null when it could not be. */
+    private suspend fun enqueue(transcript: String, mode: Mode): TalkError? {
+        val stored = queue?.offerQuestion(conversationId, Message.user(transcript), mode.id, QuestionOrigin.TALK)
+        return if (stored == true) TalkError.Queued else null
     }
 
     /** Returns the transcript, or null after reporting a speech error. */
@@ -141,6 +173,9 @@ public class WalkieTalkie(
                 is ChatDelta.Refused -> error = TalkError.Refused(delta.category)
                 is ChatDelta.Failed -> error = TalkError.Llm(delta.error)
             }
+        }
+        if (error == TalkError.Llm(LlmError.Network) && mutableState.value.answer.isEmpty()) {
+            enqueue(transcript, mode)?.let { error = it }
         }
         sentences.close()
         if (speaker != null && error == null) {

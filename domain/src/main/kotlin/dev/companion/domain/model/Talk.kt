@@ -8,6 +8,8 @@ public data class TalkState(
     /** Claude's answer so far. Kept after a failure so a partial answer stays readable. */
     val answer: String = "",
     val error: TalkError? = null,
+    /** The answer is to a question queued while offline (F7), not to the last press. */
+    val fromQueue: Boolean = false,
 )
 
 public enum class TalkPhase {
@@ -36,4 +38,7 @@ public sealed interface TalkError {
     public data class Llm(val error: LlmError) : TalkError
 
     public data class Refused(val category: String?) : TalkError
+
+    /** No connection: the question was kept and will be asked once back online (F7). */
+    public data object Queued : TalkError
 }

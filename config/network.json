@@ -1,0 +1,21 @@
+{
+  "dataSaver": "auto",
+  "requireValidated": true,
+  "saver": {
+    "maxLongEdgePx": 1024,
+    "jpegQuality": 75,
+    "modeId": "",
+    "downloadSpeechModel": false
+  },
+  "outbox": {
+    "queueQuestions": true,
+    "queueLook": true,
+    "retryCaptures": true,
+    "maxItems": 30,
+    "maxPhotos": 5,
+    "maxAgeHours": 48,
+    "maxAttempts": 8,
+    "retryDelayMs": 15000,
+    "maxRetryDelayMs": 900000
+  }
+}

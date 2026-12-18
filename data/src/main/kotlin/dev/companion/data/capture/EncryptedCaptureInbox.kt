@@ -145,7 +145,7 @@ public class EncryptedCaptureInbox(
 private data class StoredInbox(val captures: List<StoredCapture>)
 
 @Serializable
-private data class StoredCapture(
+internal data class StoredCapture(
     val id: String,
     val createdAtMillis: Long,
     val transcript: String,
@@ -154,7 +154,7 @@ private data class StoredCapture(
 )
 
 @Serializable
-private data class StoredItem(
+internal data class StoredItem(
     val kind: String,
     val title: String,
     val details: String = "",
@@ -162,7 +162,7 @@ private data class StoredItem(
     val tags: List<String> = emptyList(),
 )
 
-private fun Capture.toStored() = StoredCapture(
+internal fun Capture.toStored(): StoredCapture = StoredCapture(
     id = id,
     createdAtMillis = createdAtMillis,
     transcript = transcript,
@@ -171,7 +171,7 @@ private fun Capture.toStored() = StoredCapture(
 )
 
 /** A record that no longer validates is skipped rather than breaking the whole list. */
-private fun StoredCapture.toCapture(): Capture? = try {
+internal fun StoredCapture.toCapture(): Capture? = try {
     Capture(
         id = id,
         createdAtMillis = createdAtMillis,

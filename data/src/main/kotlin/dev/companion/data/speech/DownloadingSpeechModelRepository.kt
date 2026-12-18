@@ -36,6 +36,10 @@ import java.util.zip.ZipInputStream
  * Each model lives in a directory named after its hash, so changing the
  * configured model installs the new one and a half-finished install is never
  * mistaken for a complete one.
+ *
+ * A download starts only when [downloadAllowed] says so (F7, ADR-0018): the
+ * model is tens of megabytes, too much for mobile data by default. Until then
+ * the state is [SpeechModelState.WaitingForWifi].
  */
 public class DownloadingSpeechModelRepository(
     private val settings: SettingsRepository,
@@ -44,6 +48,7 @@ public class DownloadingSpeechModelRepository(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val maxArchiveBytes: Long = DEFAULT_MAX_ARCHIVE_BYTES,
     private val maxUnpackedBytes: Long = DEFAULT_MAX_UNPACKED_BYTES,
+    private val downloadAllowed: suspend () -> Boolean = { true },
 ) : SpeechModelRepository {
     private val mutableState = MutableStateFlow<SpeechModelState>(SpeechModelState.Missing)
     override val state: StateFlow<SpeechModelState> = mutableState.asStateFlow()
@@ -59,6 +64,8 @@ public class DownloadingSpeechModelRepository(
                 val target = File(modelsDir, "${speech.sttEngine.name.lowercase()}-${speech.modelSha256}")
                 if (File(target, COMPLETE_MARKER).isFile) {
                     SpeechModelState.Ready(target.path)
+                } else if (!downloadAllowed()) {
+                    SpeechModelState.WaitingForWifi
                 } else {
                     withContext(ioDispatcher) { install(speech, target) }
                 }

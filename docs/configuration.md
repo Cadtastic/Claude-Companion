@@ -335,6 +335,54 @@ whole transcript arrived as one note.
 The de-Googled OS has no mail app, so install one first (for example K-9 Mail
 or Thunderbird from F-Droid).
 
+## Network
+
+`config/network.json` controls behaviour on mobile data and offline (F7,
+[ADR-0018](adr/0018-cellular-data-saver-and-offline-queue.md),
+[cellular.md](cellular.md)). Nested sections override field by field.
+
+```json
+{
+  "dataSaver": "auto",
+  "requireValidated": true,
+  "saver": {
+    "maxLongEdgePx": 1024,
+    "jpegQuality": 75,
+    "modeId": "",
+    "downloadSpeechModel": false
+  },
+  "outbox": {
+    "queueQuestions": true,
+    "queueLook": true,
+    "retryCaptures": true,
+    "maxItems": 30,
+    "maxPhotos": 5,
+    "maxAgeHours": 48,
+    "maxAttempts": 8,
+    "retryDelayMs": 15000,
+    "maxRetryDelayMs": 900000
+  }
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `dataSaver` | `auto` | `auto` saves data on metered networks, while roaming, or with Android's Data Saver on; `always` or `never` force it. |
+| `requireValidated` | `true` | Count a network as online only after Android's connectivity check passed (so a captive portal is offline). Turn off if the OS has that check disabled. |
+| `saver.maxLongEdgePx` | `1024` | Look photo size while saving data. Never larger than `camera.maxLongEdgePx`. |
+| `saver.jpegQuality` | `75` | Look photo quality while saving data. Never higher than `camera.jpegQuality`. |
+| `saver.modeId` | empty | Mode that becomes the default mode while saving data (used where no mode is pinned or picked on the dial). Empty keeps the default mode. |
+| `saver.downloadSpeechModel` | `false` | Allow the speech model download (tens of MB) while saving data. Otherwise it waits for Wi-Fi. |
+| `outbox.queueQuestions` | `true` | Keep walkie-talkie questions asked offline and ask them once online. |
+| `outbox.queueLook` | `true` | Keep Look photos and questions taken offline. Off keeps photos off the device entirely. |
+| `outbox.retryCaptures` | `true` | Organise voice captures made offline later, and retry the webhook. |
+| `outbox.maxItems` | `30` | Most items waiting at once (up to 500). New items beyond this are refused, never older ones dropped. |
+| `outbox.maxPhotos` | `5` | Most Look photos waiting at once. |
+| `outbox.maxAgeHours` | `48` | Items older than this are dropped unsent. |
+| `outbox.maxAttempts` | `8` | Failed sends before an item is dropped. Lost connections and API key problems don't count. |
+| `outbox.retryDelayMs` | `15000` | First wait after a failed send; doubles each time. A network change retries at once. |
+| `outbox.maxRetryDelayMs` | `900000` | Longest wait between retries (15 minutes). |
+
 ## Dock
 
 `config/dock.json` configures desk dock mode (F6, [dock.md](dock.md)).

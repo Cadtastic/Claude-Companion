@@ -1,20 +1,27 @@
 package dev.companion.domain.usecase
 
+import dev.companion.domain.fake.FakeConnectivityMonitor
 import dev.companion.domain.fake.FakeLlmGateway
 import dev.companion.domain.fake.FakeSettingsRepository
 import dev.companion.domain.fake.FakeSpeechToText
 import dev.companion.domain.fake.FakeTextToSpeech
 import dev.companion.domain.fake.InMemoryConversationRepositoryFake
+import dev.companion.domain.fake.InMemoryOutbox
 import dev.companion.domain.fake.testSettings
 import dev.companion.domain.model.ChatDelta
+import dev.companion.domain.model.Connectivity
 import dev.companion.domain.model.LlmError
 import dev.companion.domain.model.Message
 import dev.companion.domain.model.Mode
+import dev.companion.domain.model.OutboxPayload
+import dev.companion.domain.model.QuestionOrigin
 import dev.companion.domain.model.SpeechError
 import dev.companion.domain.model.SpeechResult
 import dev.companion.domain.model.SpeechSettings
 import dev.companion.domain.model.TalkError
 import dev.companion.domain.model.TalkPhase
+import dev.companion.domain.model.TalkState
+import dev.companion.domain.network.OfflineQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -24,7 +31,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WalkieTalkieTest {
     private val stt = FakeSpeechToText()
@@ -35,13 +44,97 @@ class WalkieTalkieTest {
 
     // A scope on the test scheduler but outside the test's own job: advanceUntilIdle runs its work,
     // and a coroutine left waiting (as on a real device) does not fail the test.
-    private fun TestScope.walkieTalkie() = WalkieTalkie(
+    private val outbox = InMemoryOutbox()
+    private val monitor = FakeConnectivityMonitor(Connectivity.WIFI)
+
+    private fun TestScope.walkieTalkie(queue: OfflineQueue? = null) = WalkieTalkie(
         stt,
         tts,
         AskClaude(llm, conversations, settings),
         settings,
         CoroutineScope(StandardTestDispatcher(testScheduler)),
+        queue = queue,
     )
+
+    private fun TestScope.queued() = walkieTalkie(
+        OfflineQueue(outbox, monitor, settings, clock = {
+            0
+        }, newId = { "q" }),
+    )
+
+    @Test
+    fun `offline, the question is queued without calling Claude`() = runTest {
+        monitor.connectivity.value = Connectivity.OFFLINE
+        val talk = queued()
+
+        talk.pttDown("deep")
+        talk.pttUp()
+        advanceUntilIdle()
+
+        assertEquals(TalkError.Queued, talk.state.value.error)
+        assertTrue(llm.requests.isEmpty())
+        assertEquals(
+            OutboxPayload.Question(
+                WalkieTalkie.DEFAULT_CONVERSATION_ID,
+                Message.user("hello"),
+                "deep",
+                QuestionOrigin.TALK,
+            ),
+            outbox.entries.value.single().payload,
+        )
+    }
+
+    @Test
+    fun `a request that fails for lack of a connection is queued`() = runTest {
+        llm.script = listOf(ChatDelta.Failed(LlmError.Network))
+        val talk = queued()
+
+        talk.pttDown()
+        talk.pttUp()
+        advanceUntilIdle()
+
+        assertEquals(TalkError.Queued, talk.state.value.error)
+        assertEquals(1, outbox.entries.value.size)
+    }
+
+    @Test
+    fun `a failure after part of the answer arrived is not queued`() = runTest {
+        llm.script = listOf(ChatDelta.Text("Partly"), ChatDelta.Failed(LlmError.Network))
+        val talk = queued()
+
+        talk.pttDown()
+        talk.pttUp()
+        advanceUntilIdle()
+
+        assertEquals(TalkError.Llm(LlmError.Network), talk.state.value.error)
+        assertTrue(outbox.entries.value.isEmpty())
+    }
+
+    @Test
+    fun `offline with a full queue says there is no connection`() = runTest {
+        monitor.connectivity.value = Connectivity.OFFLINE
+        outbox.failWrites = true
+        val talk = queued()
+
+        talk.pttDown()
+        talk.pttUp()
+        advanceUntilIdle()
+
+        assertEquals(TalkError.Llm(LlmError.Network), talk.state.value.error)
+    }
+
+    @Test
+    fun `queued answers show only while idle and are not spoken`() = runTest {
+        val talk = walkieTalkie()
+
+        assertTrue(talk.showQueuedAnswer("earlier?", "Yes."))
+        assertEquals(TalkState(transcript = "earlier?", answer = "Yes.", fromQueue = true), talk.state.value)
+        assertTrue(tts.spoken.isEmpty())
+
+        talk.pttDown()
+        runCurrent()
+        assertFalse(talk.showQueuedAnswer("other?", "No."))
+    }
 
     @Test
     fun `listens while PTT is held, then asks Claude and speaks the answer`() = runTest {
