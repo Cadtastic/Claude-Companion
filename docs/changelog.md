@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Illustrated flashing walkthrough (`docs/flashing-walkthrough.md`) with a
+  tools checklist, Mermaid flow, boot-mode and troubleshooting diagrams, and
+  original SVG illustrations in `docs/assets/flashing/`.
 - Mode dial (F3): the scroll wheel steps through the modes in
   `config/modes.json` on the walkie-talkie screen, the next PTT press uses the
   mode shown, and the pick survives restarts. The mode is shown in the header

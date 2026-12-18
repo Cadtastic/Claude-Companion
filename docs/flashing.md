@@ -3,6 +3,7 @@
 How to take a stock Rabbit R1 to a de-Googled Android 14 GSI that runs the
 Companion launcher and Claude Duet on the web, and how to go back. The
 hardening steps that follow flashing are in [security.md](security.md).
+Prefer pictures? See the [illustrated walkthrough](flashing-walkthrough.md).
 
 > ⚠️ **Read before you start.** Unlocking voids the R1 warranty permanently.
 > Flashing wipes the device. Rabbit's flash tool can restore stock rabbitOS,
