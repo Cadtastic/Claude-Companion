@@ -35,7 +35,7 @@ sequenceDiagram
     User->>Look: open Look
     Look->>Guard: prepare
     opt a place is marked sensitive
-        Guard->>Loc: one fix, reused for 2 minutes
+        Guard->>Loc: one fix, reused for 30 seconds
     end
     Guard-->>Look: allowed, models ready
     User->>Look: press PTT

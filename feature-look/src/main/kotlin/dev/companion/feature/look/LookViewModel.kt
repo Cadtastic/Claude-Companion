@@ -104,13 +104,12 @@ class LookViewModel(
         sessionJob =
             viewModelScope.launch(crashGuard) {
                 launch { hardware.events.collect(::onHardwareEvent) }
-                motor.move(CameraPosition.RAISED)
                 try {
+                    // Prepare first: in a sensitive place (F16) the camera must not even point out.
                     camera.prepare()
+                    motor.move(CameraPosition.RAISED)
                 } catch (e: CameraException) {
-                    fail(LookError.Camera(e.failure))
-                    // In a sensitive place (F16) the camera must not stay pointing out.
-                    if (e.failure == CameraFailure.BLOCKED_HERE) motor.move(CameraPosition.STOWED)
+                    onCameraFailure(e)
                 }
             }
     }
@@ -184,7 +183,7 @@ class LookViewModel(
                     try {
                         image.await()
                     } catch (e: CameraException) {
-                        fail(LookError.Camera(e.failure))
+                        onCameraFailure(e)
                         return@launch
                     }
                 mutableState.update { it.copy(phase = LookPhase.Thinking) }
@@ -228,6 +227,12 @@ class LookViewModel(
      */
     private val crashGuard =
         CoroutineExceptionHandler { _, _ -> fail(LookError.Camera(CameraFailure.CAPTURE_FAILED)) }
+
+    private suspend fun onCameraFailure(e: CameraException) {
+        fail(LookError.Camera(e.failure))
+        // Walked into a sensitive place (F16): turn the camera away again.
+        if (e.failure == CameraFailure.BLOCKED_HERE) motor.move(CameraPosition.STOWED)
+    }
 
     private fun fail(error: LookError) {
         mutableState.update { it.copy(phase = LookPhase.Failed(error)) }

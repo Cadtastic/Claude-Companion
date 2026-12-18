@@ -176,13 +176,13 @@ class LookViewModelTest {
     }
 
     @Test
-    fun `in a sensitive place the camera is reported off and stowed again`() = runTest {
+    fun `in a sensitive place the camera is reported off and never raised`() = runTest {
         camera.prepareFailure = CameraException(CameraFailure.BLOCKED_HERE)
 
         viewModel.start()
 
         assertEquals(LookPhase.Failed(LookError.Camera(CameraFailure.BLOCKED_HERE)), viewModel.state.value.phase)
-        assertEquals(listOf(CameraPosition.RAISED, CameraPosition.STOWED), motor.moves)
+        assertEquals(listOf(CameraPosition.STOWED), motor.moves)
     }
 
     @Test

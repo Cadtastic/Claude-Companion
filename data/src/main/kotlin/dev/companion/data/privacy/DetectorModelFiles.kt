@@ -5,6 +5,7 @@ import dev.companion.data.speech.ModelDownloader
 import dev.companion.domain.model.DetectorModel
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.security.MessageDigest
 
 /**
@@ -61,7 +62,7 @@ public class DetectorModelFiles(
                 var received = 0L
                 var lastPercent: Int? = -1
                 while (true) {
-                    if (Thread.currentThread().isInterrupted) throw IOException("Download interrupted")
+                    if (Thread.currentThread().isInterrupted) throw InterruptedIOException("Download interrupted")
                     val read = download.body.read(buffer)
                     if (read < 0) break
                     received += read

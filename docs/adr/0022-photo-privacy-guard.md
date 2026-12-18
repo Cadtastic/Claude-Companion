@@ -40,7 +40,8 @@ Constraints that shape the design:
 - **Detectors: YuNet and LPD-YuNet from the OpenCV model zoo**, run with
   ONNX Runtime (`com.microsoft.onnxruntime:onnxruntime-android`, MIT, Maven
   Central) on the CPU. YuNet (MIT, 0.2 MB) takes a 640×640 letterboxed
-  photo. LPD-YuNet (Apache 2.0, 4 MB) takes 320×240, so plates are also
+  photo; photos over 1000 px are also searched in four overlapping quarters,
+  so background faces are not shrunk below what YuNet can see. LPD-YuNet (Apache 2.0, 4 MB) takes 320×240, so plates are also
   searched in four overlapping quarters (`plateTiles`). Letterboxing,
   output decoding and non-maximum suppression are plain Kotlin in `:data`,
   checked against the zoo's Python reference on sample images. Only the
@@ -48,8 +49,9 @@ Constraints that shape the design:
 - **Models downloaded on first use, pinned by SHA-256**, like the speech
   model (ADR-0009). `DetectorModelFiles` names each file after its hash,
   rejects a download that does not match and re-hashes a file once per
-  process before loading it. URLs and hashes are config, so a fork can
-  point at better models.
+  process before loading it. The default URLs name a fixed model zoo commit,
+  not a branch, so an upstream change cannot break every device at once.
+  URLs and hashes are config, so a fork can point at better models.
 - **Fail closed.** If the models are missing, still downloading or fail to
   load, or inference throws, `capture()` throws
   `CameraFailure.PRIVACY_GUARD_NOT_READY` and the photo is dropped. Opening
@@ -62,8 +64,10 @@ Constraints that shape the design:
   the motor stows it again.
 - **Location on demand only.** `SensitivePlaceCheck` asks for one fix when
   a guarded sense is about to be used and at least one place is marked, and
-  reuses a fix for `maxFixAgeMs`. There is no watcher. A fix counts as
-  inside when its accuracy circle reaches the place at all. An unknown
+  reuses a fix for `maxFixAgeMs` (30 s), counting it 2 m less certain per
+  second of age. There is no watcher. A fix counts as inside when its
+  uncertainty circle reaches the place at all. Look opens the camera, and
+  so the check, before it raises the motor. An unknown
   location (no permission, no fix, poor accuracy) follows
   `whenLocationUnknown`: `allow` by default, `block` for the cautious.
 
@@ -86,7 +90,7 @@ flowchart TD
 ## Consequences
 
 - Bystanders' faces and plates no longer reach Claude in the common case,
-  at the cost of one face run and up to five plate runs per photo. On a
+  at the cost of up to five face runs and five plate runs per photo. On a
   desktop CPU a face run takes tens of milliseconds; the R1 is to be measured.
 - The APK grows by ONNX Runtime's native library (about 15 MB per ABI).
 - Claude cannot read a plate or describe a face the user meant to ask

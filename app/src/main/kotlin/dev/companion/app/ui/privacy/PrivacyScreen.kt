@@ -139,7 +139,7 @@ private fun PrivacyGuardSettings.describePlaces(): String {
 private fun GuardModelState.describe(): String = when (this) {
     GuardModelState.Ready -> "Detection models ready."
     GuardModelState.NotRequired -> "No models needed."
-    GuardModelState.Missing -> "Models download with the first photo (about 4 MB)."
+    GuardModelState.Missing -> "Models load, or download (about 4 MB), when Look opens."
     is GuardModelState.Downloading -> "Downloading models${percent?.let { " $it%" } ?: ""}…"
     is GuardModelState.Failed -> "Models not ready ($detail). Photos are not sent until they are."
 }

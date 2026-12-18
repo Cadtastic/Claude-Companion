@@ -50,6 +50,7 @@ class OnnxSensitiveRegionDetectorTest {
     private val opened = mutableListOf<String>()
     private val closed = mutableListOf<String>()
     private var faceOutputs: Map<String, FloatArray> = emptyFaceOutputs()
+    private var faceRuns = 0
 
     private val sessions =
         TensorSessionFactory { file ->
@@ -58,6 +59,7 @@ class OnnxSensitiveRegionDetectorTest {
             object : TensorSession {
                 override fun run(input: FloatArray, shape: LongArray): Map<String, FloatArray> =
                     if (content == "face model") {
+                        faceRuns++
                         faceOutputs
                     } else {
                         val count = LpdYuNetPlateDecoder.priors().size / 4
@@ -129,12 +131,21 @@ class OnnxSensitiveRegionDetectorTest {
             }
         val detector = detector(guard, this)
 
-        val region = detector.detect(image(1280, 960), setOf(RegionKind.FACE)).single()
+        val region = detector.detect(image(960, 720), setOf(RegionKind.FACE)).single()
 
         assertEquals(RegionKind.FACE, region.kind)
-        // Cell (0,0) at stride 32 with zero offsets is a 32 px box centred on the origin; the photo is 2x the input.
-        assertEquals(-32f, region.box.left, 1e-3f)
-        assertEquals(32f, region.box.right, 1e-3f)
+        // Cell (0,0) at stride 32 with zero offsets is a 32 px box centred on the origin; the photo is 1.5x the input.
+        assertEquals(-24f, region.box.left, 1e-3f)
+        assertEquals(24f, region.box.right, 1e-3f)
+    }
+
+    @Test
+    fun `large photos are also searched for faces quarter by quarter`() = runTest {
+        val detector = detector(guard, this)
+        detector.detect(image(1568, 1176), setOf(RegionKind.FACE))
+        assertEquals(5, faceRuns)
+        detector.detect(image(960, 720), setOf(RegionKind.FACE))
+        assertEquals(6, faceRuns)
     }
 
     @Test

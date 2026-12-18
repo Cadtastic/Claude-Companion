@@ -25,7 +25,8 @@ import kotlinx.coroutines.sync.withLock
  * twice in a row asks the GPS once.
  *
  * Deciding errs towards blocking: a fix counts as inside a place when its
- * accuracy circle reaches the place's circle at all.
+ * accuracy circle reaches the place's circle at all, and a reused fix's
+ * circle grows with its age, as if the user had walked on since.
  */
 public class SensitivePlaceCheck(
     private val settings: SettingsRepository,
@@ -45,9 +46,10 @@ public class SensitivePlaceCheck(
         val sensitive = places.book.first().places.filter { it.id in marked }
         if (sensitive.isEmpty()) return PlaceVerdict.Allowed
         val fix = usableFix(guard) ?: return unknown(guard)
+        val uncertainty = fix.accuracyMeters + ageSeconds(fix) * PrivacyGuardSettings.STALE_FIX_GROWTH_MPS
         val inside =
             sensitive.firstOrNull { place ->
-                Geo.distanceMeters(fix.point, place.center) - fix.accuracyMeters <= place.radiusMeters
+                Geo.distanceMeters(fix.point, place.center) - uncertainty <= place.radiusMeters
             }
         return if (inside != null) PlaceVerdict.Blocked(inside.name) else PlaceVerdict.Allowed
     }
@@ -72,6 +74,12 @@ public class SensitivePlaceCheck(
         fresh?.takeIf { usable(it, guard) }?.also { lastFix = it }
     }
 
+    private fun ageSeconds(fix: LocationFix): Double = (clock() - fix.timeMillis).coerceAtLeast(0) / MILLIS_PER_SECOND
+
     private fun usable(fix: LocationFix, guard: PrivacyGuardSettings): Boolean =
         fix.accuracyMeters <= guard.maxFixAccuracyMeters && clock() - fix.timeMillis <= guard.maxFixAgeMs
+
+    private companion object {
+        const val MILLIS_PER_SECOND = 1_000.0
+    }
 }

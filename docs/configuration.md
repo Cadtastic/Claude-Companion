@@ -553,7 +553,7 @@ holds no places: those are marked on the device.
   "sensitivePlaces": true,
   "blockInSensitivePlaces": ["camera"],
   "whenLocationUnknown": "allow",
-  "maxFixAgeMs": 120000,
+  "maxFixAgeMs": 30000,
   "fixTimeoutMs": 8000,
   "maxFixAccuracyMeters": 200
 }
@@ -568,11 +568,11 @@ holds no places: those are marked on the device.
 | `faceMinScore` | `0.6` | Lowest detector score that counts as a face (0.05 to 0.99). Lower hides more, with more false alarms. |
 | `plateMinScore` | `0.6` | The same for plates. |
 | `plateTiles` | `true` | Also search each overlapping quarter of the photo for plates, so smaller plates are found. Four extra runs per photo. |
-| `faceModel`, `plateModel` | OpenCV model zoo, 2023mar | HTTPS URL and lowercase SHA-256 of each ONNX model. A file whose hash differs is rejected. The decoders expect these model families. See the committed file for the full values. |
+| `faceModel`, `plateModel` | OpenCV model zoo, 2023mar, pinned to a zoo commit | HTTPS URL and lowercase SHA-256 of each ONNX model. A file whose hash differs is rejected. The decoders expect these model families. See the committed file for the full values. |
 | `sensitivePlaces` | `true` | Turn off the senses below inside saved places marked sensitive. |
 | `blockInSensitivePlaces` | `["camera"]` | Any of `camera` and `microphone`. |
 | `whenLocationUnknown` | `allow` | `allow` or `block` a guarded sense when there is no usable fix. |
-| `maxFixAgeMs` | `120000` | Reuse a fix this recent instead of asking again. |
+| `maxFixAgeMs` | `30000` | Reuse a fix this recent instead of asking again. A reused fix counts as 2 m less certain per second of age. |
 | `fixTimeoutMs` | `8000` | How long to wait for a fix (up to 60000). |
 | `maxFixAccuracyMeters` | `200` | Fixes less accurate than this count as an unknown location (10 to 5000). |
 

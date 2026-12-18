@@ -16,10 +16,12 @@ import dev.companion.domain.privacy.PixelRect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -31,7 +33,9 @@ import java.io.IOException
  * (ADR-0022), run through a [TensorSessionFactory]. No Google services and no
  * network once the models are installed.
  *
- * - Faces: the whole photo, letterboxed into YuNet's 640×640 input.
+ * - Faces: the whole photo, letterboxed into YuNet's 640×640 input, and on
+ *   photos over [FACE_TILE_MIN_EDGE_PX] each overlapping quarter too, so
+ *   faces in the background are not shrunk below what YuNet can see.
  * - Plates: the whole photo into LPD-YuNet's 320×240 input and, when
  *   `plateTiles` is on, each overlapping quarter too, so smaller plates are
  *   still large enough to find.
@@ -92,13 +96,19 @@ public class OnnxSensitiveRegionDetector(
                         loaded[model.sha256] = sessions.open(file)
                     }
                     closeAllExcept(wanted.map { it.sha256 }.toSet())
-                    files.prune(wanted)
+                    // Keep both configured models on disk, so switching a kind off and on again needs no download.
+                    files.prune(listOf(guard.faceModel, guard.plateModel))
                 }
                 GuardModelState.Ready
             } catch (e: CancellationException) {
                 mutableState.value = GuardModelState.Missing
                 throw e
             } catch (e: IOException) {
+                // An interrupted download surfaces as an IOException; a cancelled caller gets cancellation, not Failed.
+                if (!currentCoroutineContext().isActive) {
+                    mutableState.value = GuardModelState.Missing
+                    throw CancellationException("Model download cancelled").apply { initCause(e) }
+                }
                 GuardModelState.Failed(e.message ?: e.javaClass.simpleName)
             } catch (e: RuntimeException) {
                 // A runtime that cannot load the model reports it this way on some devices.
@@ -123,10 +133,16 @@ public class OnnxSensitiveRegionDetector(
 
     private fun faces(image: PixelImage, guard: PrivacyGuardSettings): List<SensitiveRegion> {
         val session = loaded.getValue(guard.faceModel.sha256)
-        val input = Letterbox.of(image, YuNetFaceDecoder.INPUT_WIDTH, YuNetFaceDecoder.INPUT_HEIGHT)
-        val hits = YuNetFaceDecoder.decode(session.run(input.tensor, input.shape), guard.faceMinScore)
-        return Nms.apply(hits.map { it.copy(box = input.toImage(it.box)) }, NMS_IOU)
-            .map { SensitiveRegion(RegionKind.FACE, it.box, it.score) }
+        val whole = PixelRect(0, 0, image.width, image.height)
+        val sources =
+            listOf(whole) + if (maxOf(image.width, image.height) > FACE_TILE_MIN_EDGE_PX) tiles(image) else emptyList()
+        val hits =
+            sources.flatMap { source ->
+                val input = Letterbox.of(image, YuNetFaceDecoder.INPUT_WIDTH, YuNetFaceDecoder.INPUT_HEIGHT, source)
+                YuNetFaceDecoder.decode(session.run(input.tensor, input.shape), guard.faceMinScore)
+                    .map { it.copy(box = input.toImage(it.box)) }
+            }
+        return Nms.apply(hits, NMS_IOU).map { SensitiveRegion(RegionKind.FACE, it.box, it.score) }
     }
 
     private fun plates(image: PixelImage, guard: PrivacyGuardSettings): List<SensitiveRegion> {
@@ -149,6 +165,9 @@ public class OnnxSensitiveRegionDetector(
 
     public companion object {
         private const val NMS_IOU = 0.3f
+
+        /** Above this long edge a single 640 px pass shrinks small faces too far, so quarters are searched too. */
+        public const val FACE_TILE_MIN_EDGE_PX: Int = 1_000
 
         /** Share of a tile's size by which neighbouring tiles overlap, so a plate on a seam is whole in one. */
         private const val TILE_OVERLAP = 0.15f

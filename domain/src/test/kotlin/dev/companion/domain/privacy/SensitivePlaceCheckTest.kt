@@ -103,6 +103,18 @@ class SensitivePlaceCheckTest {
     }
 
     @Test
+    fun `a reused fix counts as less certain the older it is`() = runTest {
+        location.current = fixNorth(150.0)
+        val check = check()
+        assertEquals(PlaceVerdict.Allowed, check.check(GuardedSense.CAMERA))
+
+        // 25 s later at 2 m/s the user may have walked 50 m closer: inside the 100 m circle.
+        now += 25_000
+        assertEquals(PlaceVerdict.Blocked("clinic"), check.check(GuardedSense.CAMERA))
+        assertEquals(1, location.currentFixCalls)
+    }
+
+    @Test
     fun `unknown location follows the policy`() = runTest {
         location.current = null
         assertEquals(PlaceVerdict.Allowed, check().check(GuardedSense.CAMERA))

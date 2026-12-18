@@ -72,7 +72,10 @@ public data class PrivacyGuardSettings(
     val sensitivePlaces: Boolean = true,
     val blockInSensitivePlaces: Set<GuardedSense> = setOf(GuardedSense.CAMERA),
     val whenLocationUnknown: UnknownLocationPolicy = UnknownLocationPolicy.ALLOW,
-    /** A fix this recent is reused instead of asking for a new one. */
+    /**
+     * A fix this recent is reused instead of asking for a new one. Its
+     * uncertainty grows with its age, as if the user had walked away from it.
+     */
     val maxFixAgeMs: Long = DEFAULT_MAX_FIX_AGE_MS,
     /** How long to wait for a fix before treating the location as unknown. */
     val fixTimeoutMs: Long = DEFAULT_FIX_TIMEOUT_MS,
@@ -94,25 +97,31 @@ public data class PrivacyGuardSettings(
         public const val DEFAULT_FACE_MIN_SCORE: Float = 0.6f
         public const val DEFAULT_PLATE_MIN_SCORE: Float = 0.6f
         public val SCORE_RANGE: ClosedFloatingPointRange<Float> = 0.05f..0.99f
-        public const val DEFAULT_MAX_FIX_AGE_MS: Long = 120_000
+        public const val DEFAULT_MAX_FIX_AGE_MS: Long = 30_000
         public const val DEFAULT_FIX_TIMEOUT_MS: Long = 8_000
         public const val MAX_FIX_TIMEOUT_MS: Long = 60_000
+
+        /** How fast a reused fix's uncertainty grows: a brisk walk, in metres per second. */
+        public const val STALE_FIX_GROWTH_MPS: Double = 2.0
         public const val DEFAULT_MAX_FIX_ACCURACY_METERS: Int = 200
 
-        /** YuNet face detector from the OpenCV model zoo (MIT licence), 2023mar release. */
+        private const val ZOO: String =
+            "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7"
+
+        /** YuNet face detector from the OpenCV model zoo (MIT licence), 2023mar release, pinned to a zoo commit. */
         public val DEFAULT_FACE_MODEL: DetectorModel =
             DetectorModel(
                 url =
-                "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/" +
+                ZOO + "/models/" +
                     "face_detection_yunet/face_detection_yunet_2023mar.onnx",
                 sha256 = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
             )
 
-        /** LPD-YuNet plate detector from the OpenCV model zoo (Apache 2.0), 2023mar release. */
+        /** LPD-YuNet plate detector from the OpenCV model zoo (Apache 2.0), 2023mar release, pinned to a zoo commit. */
         public val DEFAULT_PLATE_MODEL: DetectorModel =
             DetectorModel(
                 url =
-                "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/" +
+                ZOO + "/models/" +
                     "license_plate_detection_yunet/license_plate_detection_lpd_yunet_2023mar.onnx",
                 sha256 = "6d4978a7b6d25514d5e24811b82bfb511d166bdd8ca3b03aa63c1623d4d039c7",
             )
