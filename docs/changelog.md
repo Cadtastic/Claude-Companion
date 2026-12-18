@@ -15,6 +15,9 @@ All notable changes to this project are documented here. The format follows
   mail app. Destinations are entered on the device and sealed with a Keystore
   key; the transcript is kept as a note if Claude can't organise it, and on
   the device if no sink takes it. `config/capture.json` (ADR-0013).
+- Illustrated flashing walkthrough (`docs/flashing-walkthrough.md`) with a
+  tools checklist, Mermaid flow, boot-mode and troubleshooting diagrams, and
+  original SVG illustrations in `docs/assets/flashing/`.
 - Motion gestures (F4): lying the R1 face-down mutes spoken answers and, with
   Do Not Disturb access, silences notifications (priority only, alarms still
   ring); picking it up after a rest returns to the home card. Accelerometer
