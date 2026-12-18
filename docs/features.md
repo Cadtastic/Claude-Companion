@@ -10,7 +10,8 @@ Hold PTT, speak, release. The answer streams on screen and is spoken aloud.
 
 - **Acceptance:** transcript shown while speaking; first token on screen within
   2 s on Wi-Fi; a new PTT press stops speech; conversation persists across
-  reboots; history can be cleared.
+  reboots; history can be cleared (**⚙ Settings › Clear history**, with a
+  confirmation).
 - **Speech:** recognised on the device with Vosk and spoken through Android's
   text-to-speech API with an F-Droid engine (ADR-0009). Configured in
   `config/speech.json`.
@@ -51,6 +52,18 @@ capable model), **Coder**, **Coach**. Modes are defined in configuration.
 
 - **Acceptance:** mode visible on every screen; switching takes one wheel move;
   user can add, edit and remove modes.
+- **Status:** implemented. On the walkie-talkie screen the wheel steps through
+  the modes (down = next, up = previous, wrapping at the ends); the mode's
+  name and position (for example "Deep · 2/4") sit in the header, and its
+  name flashes large for a moment after each step. The next PTT press uses
+  the mode shown, and the choice survives restarts. Tap the mode name, or use
+  **⚙ Settings**, to pick by touch. Look shows and uses the dial's mode
+  unless `look.modeId` pins one. Modes are added, edited and removed in
+  `config/modes.json` ([configuration](configuration.md#modes-and-models));
+  there is no on-device mode editor yet. The Duet pager and the debug screen
+  send nothing to a mode, so they show none. Clearing history while an
+  answer is still streaming keeps that last exchange; clear again after it
+  ends.
 
 ## F4. Gestures (P1)
 
@@ -58,6 +71,18 @@ Face-down mutes speech and notifications. Picking the device up shows the
 briefing card.
 
 - **Acceptance:** gestures can each be turned off; no sensor polling when off.
+- **Status:** implemented (ADR-0012), thresholds untested on the R1. Lay the
+  R1 face-down and spoken answers stop (the text still shows); with Do Not
+  Disturb access allowed, notifications go quiet too, in priority-only mode
+  so alarms still ring. Turn it over and everything comes back. Picking it up
+  after it has rested for 5 s returns to the home card, which is the
+  walkie-talkie screen until the briefing card (F6) lands; Look and the debug
+  screen stay put. The sensor runs only while the launcher is on screen,
+  samples at 5 Hz and pauses in battery saver. Configured in
+  `config/gestures.json` ([configuration](configuration.md#gestures)); the
+  debug screen shows the live posture and the Do Not Disturb grant.
+- **Open:** waking the screen on pick-up (needs a wake-up sensor and a wake
+  lock); which card pick-up shows once F6 adds the briefing.
 
 ## F5. Duet approval pager (P0, depends on Duet notifications)
 
@@ -83,7 +108,7 @@ Duet items, a short brief.
 - **Acceptance:** activates on charger connect (configurable); readable from
   arm's length; screen dimming schedule configurable.
 - **Calendar:** Google-free: a private iCal link or a CalDAV calendar, entered
-  on the device and stored encrypted (ADR-0012).
+  on the device and stored encrypted (ADR-0013).
 - **Status:** implemented in `:feature-dock` with `DockDashboard` and
   `GenerateBrief` in `:domain`, calendar readers in `:data` and a charger
   monitor in `:hardware`. Plugging in opens the dock from an idle

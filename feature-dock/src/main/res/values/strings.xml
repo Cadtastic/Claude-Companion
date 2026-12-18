@@ -6,7 +6,7 @@
     <string name="dock_next">Next</string>
     <string name="dock_no_events">Nothing in the next %1$d hours</string>
     <string name="dock_calendar_loading">Reading calendar…</string>
-    <string name="dock_calendar_not_configured">Calendar not set up. Debug › Calendar.</string>
+    <string name="dock_calendar_not_configured">Calendar not set up: Settings › Debug › Calendar.</string>
     <string name="dock_calendar_insecure">Calendar URL must be https or webcal</string>
     <string name="dock_calendar_unauthorized">Calendar sign-in failed</string>
     <string name="dock_calendar_not_found">Calendar not found</string>

@@ -23,9 +23,9 @@ Secrets are never part of layers 1 or 2.
 
 | Secret | Where it lives | How to set it |
 |--------|----------------|---------------|
-| Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (a Settings screen comes later) |
-| Dock calendar URL, username and password | Android Keystore-encrypted storage on the device, separate key | **Debug → Calendar** ([dock.md](dock.md#set-up-a-calendar)) |
-| Other tokens (code host, proxy) | Same as above | Settings → Integrations |
+| Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (**⚙ Settings › Debug screen**) |
+| Dock calendar URL, username and password | Android Keystore-encrypted storage on the device, separate key | **⚙ Settings › Debug screen › Calendar** ([dock.md](dock.md#set-up-a-calendar)) |
+| Other tokens (code host, proxy) | Same as above | Planned: not settable on the device yet (F8, F10) |
 
 - Never put keys in `gradle.properties`, `local.properties`, `BuildConfig` or
   source. They are excluded from Android backups.
@@ -62,8 +62,10 @@ name and number.
 
 ## Modes and models
 
-`config/modes.json` defines the modes shown on the mode dial (F3). Model IDs
-are plain strings, so new Claude models need no code change.
+`config/modes.json` defines the modes shown on the mode dial (F3), in dial
+order. Model IDs are plain strings, so new Claude models need no code change.
+The repo ships **Quick**, **Deep**, **Coder** and **Coach**; replace them
+with your own.
 
 ```json
 {
@@ -87,6 +89,10 @@ are plain strings, so new Claude models need no code change.
 
 A layer that lists `modes` replaces the whole list, so your fork's modes are
 exactly the ones you wrote.
+
+`defaultMode` is used until a mode is picked on the dial. The pick is stored
+on the device (only its ID) and survives restarts; if you later remove that
+mode from the config, the dial falls back to `defaultMode`.
 
 ## Speech
 
@@ -164,6 +170,7 @@ deletes every message and destroys the encryption key.
 | Screen density | 180 | Set with `adb shell wm density <value>`; documented in [flashing.md](flashing.md). |
 | Dock mode on charge | on | `activateOnCharge` in `config/dock.json` ([Dock](#dock)) |
 | Dock dim schedule | dim after 60 s, night 22:00 to 07:00 | `dimming` in `config/dock.json` ([Dock](#dock)) |
+| Motion gestures | on | F4, see [Gestures](#gestures) |
 
 ## Integrations
 
@@ -177,7 +184,7 @@ Set in `config/integrations.json` (`duetBrowserPackage`, `duetUrl`,
 | Duet notification origin | `claude.ai` | Only browser notifications whose reported site is exactly this host become pager cards; `*.claude.ai` also accepts subdomains. `*` accepts every alert from the browser; see [duet-pager.md](duet-pager.md#configuration). |
 | Proxy base URL | empty (direct API) | F10, see ADR-0004. |
 | Voice capture target | none | F9 |
-| Calendar source | none | Set in `config/dock.json` or **Debug → Calendar** ([Dock](#dock)). |
+| Calendar source | none | Set in `config/dock.json` or **⚙ Settings › Debug screen › Calendar** ([Dock](#dock)). |
 
 ## Camera
 
@@ -221,9 +228,50 @@ card, and which mode answers them.
 }
 ```
 
-- `modeId` names a mode from `modes.json`; empty uses the default mode.
+- `modeId` names a mode from `modes.json`; empty uses the mode picked on the
+  mode dial (F3).
 - A layer that lists `prompts` replaces the whole list. `label` is what the
   card shows; `question` is what Claude receives with the photo.
+
+## Gestures
+
+`config/gestures.json` configures the motion gestures (F4, ADR-0012).
+
+```json
+{
+  "faceDownQuiet": true,
+  "silenceNotifications": true,
+  "pickUpShowsHome": true,
+  "samplingPeriodMs": 200,
+  "maxReportLatencyMs": 0,
+  "settleMs": 1000,
+  "faceDownToleranceDegrees": 30,
+  "pickUpTiltDegrees": 25,
+  "pickUpShakeMs2": 2.5,
+  "pickUpMinRestMs": 5000,
+  "pickUpConfirmMs": 600,
+  "pauseInBatterySaver": true
+}
+```
+
+| Setting | Default | Notes |
+|---------|---------|-------|
+| `faceDownQuiet` | `true` | Face-down stops and mutes spoken answers until the device is turned over. |
+| `silenceNotifications` | `true` | While face-down, also turn on Do Not Disturb (priority only, so alarms still ring). Needs **Allow Do Not Disturb** on the debug screen once. Never overrides a mode you set yourself. |
+| `pickUpShowsHome` | `true` | Picking the device up after a rest returns to the home card. |
+| `samplingPeriodMs` | `200` | Time between sensor samples, 20 to 1000. Slower saves battery but reacts later. |
+| `maxReportLatencyMs` | `0` | Lets the sensor hub batch samples for up to this long (0 to 10000). Saves power on hardware that supports batching, at the cost of slower reactions. |
+| `settleMs` | `1000` | How long the device must lie still to count as resting or face-down. At least `samplingPeriodMs`. |
+| `faceDownToleranceDegrees` | `30` | How far from flat, screen down, still counts as face-down (1 to 89). |
+| `pickUpTiltDegrees` | `25` | Tilt from the resting position that counts as a lift (2 to 90). |
+| `pickUpShakeMs2` | `2.5` | Jolt, in m/s², that counts as a lift (up to 20). |
+| `pickUpMinRestMs` | `5000` | Rest needed before a lift counts as a pick-up, so carrying the device does not keep jumping home. |
+| `pickUpConfirmMs` | `600` | How long a lift must last without turning face-down before it counts as a pick-up (0 to 5000). |
+| `pauseInBatterySaver` | `true` | Switch gestures off, and lift any quiet they set, while battery saver is on. |
+
+With `faceDownQuiet` and `pickUpShowsHome` both `false`, the accelerometer is
+never registered. Gestures only run while the launcher is on screen, so they
+cost nothing with the screen off.
 
 ## Dock
 
@@ -277,7 +325,6 @@ Nested sections override field by field.
 | `dimming.dimBrightness` | `0.15` | Fraction of full brightness, 0 to 1. |
 | `dimming.nightStart`, `nightEnd` | `22:00`, `07:00` | `HH:mm`; may cross midnight. Empty strings turn night dimming off. |
 | `dimming.nightBrightness` | `0.02` | Brightness at night once dimmed. |
-
 ## Privacy checklist for forkers
 
 Before you push your fork, make sure you have not committed:

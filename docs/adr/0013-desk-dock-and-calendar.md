@@ -1,4 +1,4 @@
-# ADR-0012: Desk dock mode and a Google-free calendar
+# ADR-0013: Desk dock mode and a Google-free calendar
 
 - **Status:** Accepted
 - **Date:** 2026-12-18

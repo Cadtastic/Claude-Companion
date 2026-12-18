@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.companion.data.config.SettingsOverrideStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -18,6 +19,8 @@ class DataStoreSettingsOverrideStore(private val dataStore: DataStore<Preference
         dataStore.data
             .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
             .map { it[KEY] }
+            // The same DataStore holds the mode dial's selection: a dial step must not re-merge every config layer.
+            .distinctUntilChanged()
 
     override suspend fun save(json: String) {
         dataStore.edit { it[KEY] = json }

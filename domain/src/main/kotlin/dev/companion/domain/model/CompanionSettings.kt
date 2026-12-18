@@ -11,6 +11,7 @@ public data class CompanionSettings(
     val look: LookSettings = LookSettings(),
     val speech: SpeechSettings = SpeechSettings(),
     val dock: DockSettings = DockSettings(),
+    val gestures: GestureSettings = GestureSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }

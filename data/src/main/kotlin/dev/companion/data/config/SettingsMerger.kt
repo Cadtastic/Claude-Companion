@@ -11,6 +11,7 @@ import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.DimmingSettings
 import dev.companion.domain.model.DockSettings
 import dev.companion.domain.model.Effort
+import dev.companion.domain.model.GestureSettings
 import dev.companion.domain.model.HistorySettings
 import dev.companion.domain.model.Integrations
 import dev.companion.domain.model.KeyMap
@@ -70,6 +71,7 @@ public object SettingsMerger {
         camera = overlayCamera(base.camera, top.camera),
         look = overlayLook(base.look, top.look),
         dock = overlayDock(base.dock, top.dock),
+        gestures = overlayGestures(base.gestures, top.gestures),
     )
 
     private fun overlayDock(base: DockLayer?, top: DockLayer?): DockLayer? {
@@ -116,6 +118,24 @@ public object SettingsMerger {
             nightStart = top.nightStart ?: base.nightStart,
             nightEnd = top.nightEnd ?: base.nightEnd,
             nightBrightness = top.nightBrightness ?: base.nightBrightness,
+        )
+    }
+
+    private fun overlayGestures(base: GesturesLayer?, top: GesturesLayer?): GesturesLayer? {
+        if (base == null || top == null) return top ?: base
+        return GesturesLayer(
+            faceDownQuiet = top.faceDownQuiet ?: base.faceDownQuiet,
+            silenceNotifications = top.silenceNotifications ?: base.silenceNotifications,
+            pickUpShowsHome = top.pickUpShowsHome ?: base.pickUpShowsHome,
+            samplingPeriodMs = top.samplingPeriodMs ?: base.samplingPeriodMs,
+            maxReportLatencyMs = top.maxReportLatencyMs ?: base.maxReportLatencyMs,
+            settleMs = top.settleMs ?: base.settleMs,
+            faceDownToleranceDegrees = top.faceDownToleranceDegrees ?: base.faceDownToleranceDegrees,
+            pickUpTiltDegrees = top.pickUpTiltDegrees ?: base.pickUpTiltDegrees,
+            pickUpShakeMs2 = top.pickUpShakeMs2 ?: base.pickUpShakeMs2,
+            pickUpMinRestMs = top.pickUpMinRestMs ?: base.pickUpMinRestMs,
+            pickUpConfirmMs = top.pickUpConfirmMs ?: base.pickUpConfirmMs,
+            pauseInBatterySaver = top.pauseInBatterySaver ?: base.pauseInBatterySaver,
         )
     }
 
@@ -228,6 +248,25 @@ public object SettingsMerger {
             camera = (camera ?: CameraLayer()).toCameraSettings(),
             look = (look ?: LookLayer()).toLookSettings(),
             dock = (dock ?: DockLayer()).toDockSettings(),
+            gestures = (gestures ?: GesturesLayer()).toGestureSettings(),
+        )
+    }
+
+    private fun GesturesLayer.toGestureSettings(): GestureSettings {
+        val defaults = GestureSettings()
+        return GestureSettings(
+            faceDownQuiet = faceDownQuiet ?: defaults.faceDownQuiet,
+            silenceNotifications = silenceNotifications ?: defaults.silenceNotifications,
+            pickUpShowsHome = pickUpShowsHome ?: defaults.pickUpShowsHome,
+            samplingPeriodMs = samplingPeriodMs ?: defaults.samplingPeriodMs,
+            maxReportLatencyMs = maxReportLatencyMs ?: defaults.maxReportLatencyMs,
+            settleMs = settleMs ?: defaults.settleMs,
+            faceDownToleranceDegrees = faceDownToleranceDegrees ?: defaults.faceDownToleranceDegrees,
+            pickUpTiltDegrees = pickUpTiltDegrees ?: defaults.pickUpTiltDegrees,
+            pickUpShakeMs2 = pickUpShakeMs2 ?: defaults.pickUpShakeMs2,
+            pickUpMinRestMs = pickUpMinRestMs ?: defaults.pickUpMinRestMs,
+            pickUpConfirmMs = pickUpConfirmMs ?: defaults.pickUpConfirmMs,
+            pauseInBatterySaver = pauseInBatterySaver ?: defaults.pauseInBatterySaver,
         )
     }
 

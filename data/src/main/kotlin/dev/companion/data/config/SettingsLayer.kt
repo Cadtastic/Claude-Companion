@@ -19,6 +19,7 @@ public data class SettingsLayer(
     val camera: CameraLayer? = null,
     val look: LookLayer? = null,
     val dock: DockLayer? = null,
+    val gestures: GesturesLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -112,6 +113,23 @@ public data class CameraMotorLayer(
 /** `config/look.json`. A layer that lists [prompts] replaces the whole list; an empty [modeId] means the default mode. */
 @Serializable
 public data class LookLayer(val modeId: String? = null, val prompts: List<LookPromptConfig>? = null)
+
+/** `config/gestures.json` (docs/configuration.md#gestures). Omitted fields keep the built-in defaults. */
+@Serializable
+public data class GesturesLayer(
+    val faceDownQuiet: Boolean? = null,
+    val silenceNotifications: Boolean? = null,
+    val pickUpShowsHome: Boolean? = null,
+    val samplingPeriodMs: Long? = null,
+    val maxReportLatencyMs: Long? = null,
+    val settleMs: Long? = null,
+    val faceDownToleranceDegrees: Int? = null,
+    val pickUpTiltDegrees: Int? = null,
+    val pickUpShakeMs2: Float? = null,
+    val pickUpMinRestMs: Long? = null,
+    val pickUpConfirmMs: Long? = null,
+    val pauseInBatterySaver: Boolean? = null,
+)
 
 @Serializable
 public data class LookPromptConfig(val id: String, val label: String, val question: String)

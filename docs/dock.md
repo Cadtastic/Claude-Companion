@@ -4,7 +4,7 @@ While the R1 charges on your desk, Companion can show a glanceable screen
 (F6): a large clock, your next calendar events, Duet requests waiting for
 you, and a one- or two-sentence brief written by Claude.
 
-Design and trade-offs: [ADR-0012](adr/0012-desk-dock-and-calendar.md).
+Design and trade-offs: [ADR-0013](adr/0013-desk-dock-and-calendar.md).
 Settings: [configuration.md](configuration.md#dock).
 
 ## When it appears
@@ -13,8 +13,10 @@ Settings: [configuration.md](configuration.md#dock).
   screen while nothing is being said or answered. Look, the Duet pager and
   the debug screen are never interrupted.
 - **Unplugging** closes the dock again if plugging in opened it.
-- Open it by hand from the debug screen (**Desk dock**). Leave with a wheel
+- Open it by hand from the debug screen (**⚙ Settings › Debug screen › Desk dock**). Leave with a wheel
   press, **Exit** or Back.
+- Picking the R1 up (F4) does not leave the dock; the dock already is the
+  glanceable brief.
 - Turn either behaviour off with `activateOnCharge` and `exitOnUnplug`.
 
 ## Controls
@@ -85,7 +87,7 @@ network instead of from Android's calendar storage. Two kinds of source work:
 | **iCal link** (`ics`) | Your calendar service offers a private or secret iCal / `.ics` / `webcal://` address. Most hosted and self-hosted services do. | The link. Username and password only if the link needs them. |
 | **CalDAV** (`caldav`) | Your server speaks CalDAV (for example Nextcloud, Radicale, Baïkal and many hosted providers). | The URL of the calendar collection itself, plus a username and an app password. |
 
-1. On the R1, open **Debug → Calendar**.
+1. On the R1, open **⚙ Settings › Debug screen › Calendar**.
 2. Pick the source type and fill in the fields. Typing long URLs on the R1 is
    fiddly; tap the field and send the text from a computer without leaving it
    in your shell history:

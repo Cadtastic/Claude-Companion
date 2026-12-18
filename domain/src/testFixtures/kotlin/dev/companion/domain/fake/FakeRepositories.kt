@@ -17,6 +17,7 @@ import dev.companion.domain.model.NotificationAccess
 import dev.companion.domain.port.ConversationRepository
 import dev.companion.domain.port.DuetBridge
 import dev.companion.domain.port.DuetNotificationCenter
+import dev.companion.domain.port.ModeSelectionStore
 import dev.companion.domain.port.SecretStore
 import dev.companion.domain.port.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -132,3 +133,14 @@ fun testSettings(
     look = look,
     dock = dock,
 )
+
+/** In-memory [ModeSelectionStore]; [selections] records every write. */
+class InMemoryModeSelectionStore(initial: String? = null) : ModeSelectionStore {
+    override val selectedModeId: MutableStateFlow<String?> = MutableStateFlow(initial)
+    val selections: MutableList<String> = mutableListOf()
+
+    override suspend fun select(modeId: String) {
+        selections += modeId
+        selectedModeId.value = modeId
+    }
+}

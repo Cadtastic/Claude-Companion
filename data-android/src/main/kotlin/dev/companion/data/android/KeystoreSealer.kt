@@ -38,7 +38,7 @@ internal class KeystoreSealer(private val alias: String) {
         null
     } catch (_: IllegalArgumentException) {
         null
-
+    }
 
     private companion object {
         const val TRANSFORMATION = "AES/GCM/NoPadding"

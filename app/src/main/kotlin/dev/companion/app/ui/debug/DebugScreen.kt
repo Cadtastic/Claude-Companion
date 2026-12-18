@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +27,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.companion.domain.model.Button
 import dev.companion.domain.model.ButtonInput
@@ -48,6 +52,10 @@ fun DebugScreen(
     val lastRawKey by viewModel.lastRawKey.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val claude by viewModel.claude.collectAsStateWithLifecycle()
+    val motion by viewModel.motion.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Returning from the Do Not Disturb settings screen resumes this one: pick up the new access.
+    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { viewModel.refreshDndAccess() } }
 
     Column(
         modifier =
@@ -73,6 +81,18 @@ fun DebugScreen(
 
         Section("Events") {
             if (events.isEmpty()) Mono("none yet") else events.forEach { Mono(it) }
+        }
+
+        Section("Gestures") {
+            Mono(
+                if (motion.sensing) "sensor: on · ${motion.posture ?: "settling"}" else "sensor: off",
+            )
+            Mono("quiet: ${if (motion.quiet) "yes (face down)" else "no"}")
+            if (motion.dndAccess) {
+                Mono("do not disturb: allowed")
+            } else {
+                OutlinedButton(onClick = viewModel::requestDndAccess) { Text("Allow Do Not Disturb") }
+            }
         }
 
         Section("Simulate") {

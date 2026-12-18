@@ -2,6 +2,7 @@ package dev.companion.feature.look
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.companion.domain.mode.ModeDial
 import dev.companion.domain.model.CameraException
 import dev.companion.domain.model.CameraFailure
 import dev.companion.domain.model.CameraPosition
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -35,6 +37,8 @@ import java.util.UUID
  *   of the press; PTT up sends it with the selected question.
  * - While aiming, the wheel picks the question; once an answer is shown, the
  *   wheel scrolls it and a wheel press returns to aiming.
+ * - Answers use the mode named by `look.modeId`, or else the mode picked on
+ *   the mode dial (F3).
  * - Input, camera and motor are only live between [start] and [stop], which
  *   the screen ties to its own visibility, so the camera is never open behind
  *   another screen.
@@ -47,6 +51,7 @@ class LookViewModel(
     private val motor: CameraMotor,
     private val hardware: HardwareInput,
     private val settings: SettingsRepository,
+    private val modeDial: ModeDial,
     private val describeImage: DescribeImage,
     private val newConversationId: () -> String = { "look-${UUID.randomUUID()}" },
 ) : ViewModel() {
@@ -59,6 +64,7 @@ class LookViewModel(
     val scrollRequests: SharedFlow<Int> = mutableScroll.asSharedFlow()
 
     private var look = LookSettings()
+    private var modeId: String? = null
     private var conversationId = newConversationId()
     private var sessionJob: Job? = null
     private var pendingImage: Deferred<ImageBytes>? = null
@@ -66,12 +72,16 @@ class LookViewModel(
 
     init {
         viewModelScope.launch {
-            settings.settings.collect { current ->
-                look = current.look
+            combine(settings.settings, modeDial.position) { current, dial ->
+                current.look to (current.look.modeId?.let(current::mode) ?: dial.mode)
+            }.collect { (lookSettings, mode) ->
+                look = lookSettings
+                modeId = mode.id
                 mutableState.update {
                     it.copy(
                         prompts = look.prompts,
                         selectedIndex = it.selectedIndex.coerceIn(0, look.prompts.lastIndex),
+                        modeName = mode.name,
                     )
                 }
             }
@@ -158,7 +168,7 @@ class LookViewModel(
         val image = pendingImage ?: return
         pendingImage = null
         val prompt = mutableState.value.selectedPrompt ?: return
-        val modeId = look.modeId
+        val modeId = modeId
         askJob =
             viewModelScope.launch(crashGuard) {
                 val photo =

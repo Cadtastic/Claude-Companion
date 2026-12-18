@@ -1,0 +1,14 @@
+{
+  "faceDownQuiet": true,
+  "silenceNotifications": true,
+  "pickUpShowsHome": true,
+  "samplingPeriodMs": 200,
+  "maxReportLatencyMs": 0,
+  "settleMs": 1000,
+  "faceDownToleranceDegrees": 30,
+  "pickUpTiltDegrees": 25,
+  "pickUpShakeMs2": 2.5,
+  "pickUpMinRestMs": 5000,
+  "pickUpConfirmMs": 600,
+  "pauseInBatterySaver": true
+}

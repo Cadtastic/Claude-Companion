@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,33 +26,41 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.companion.app.ui.debug.toMessage
+import dev.companion.domain.mode.DialPosition
 import dev.companion.domain.model.SpeechError
 import dev.companion.domain.model.SpeechModelState
 import dev.companion.domain.model.TalkError
 import dev.companion.domain.model.TalkPhase
+import kotlinx.coroutines.delay
 
 /**
  * Walkie-talkie (F1): hold PTT, speak, release; the answer streams in and is read aloud.
- * Double-press PTT (or tap Duet) for the Duet pager.
+ * Double-press PTT (or tap Duet) for the Duet pager. The wheel (or a tap on
+ * the mode name) turns the mode dial (F3).
  */
 @Composable
 fun TalkScreen(
-    onOpenDebug: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenDuetPager: () -> Unit,
     onOpenLook: () -> Unit,
     viewModel: TalkViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val model by viewModel.model.collectAsStateWithLifecycle()
+    val dial by viewModel.dial.collectAsStateWithLifecycle()
 
     MicrophonePermissionRequest()
     LaunchedEffect(viewModel) { viewModel.openDuetPager.collect { onOpenDuetPager() } }
@@ -60,43 +69,102 @@ fun TalkScreen(
         onDispose { viewModel.setVisible(false) }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ModeChip(dial, onNext = { viewModel.turnDial(+1) }, modifier = Modifier.weight(1f))
+                TextButton(onClick = onOpenLook) { Text("Look") }
+                TextButton(onClick = onOpenDuetPager) { Text("Duet") }
+                TextButton(onClick = onOpenSettings) { Text("⚙") }
+            }
             Text(
                 statusText(state.phase, model),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onOpenLook) { Text("Look") }
-            TextButton(onClick = onOpenDuetPager) { Text("Duet") }
-            TextButton(onClick = onOpenDebug) { Text("Debug") }
-        }
 
-        Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (state.transcript.isNotEmpty()) {
-                Text(
-                    state.transcript,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (state.transcript.isNotEmpty()) {
+                    Text(
+                        state.transcript,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+                if (state.answer.isNotEmpty()) Text(state.answer, style = MaterialTheme.typography.bodyLarge)
+                state.error?.let { Text(it.toMessage(), color = MaterialTheme.colorScheme.error) }
+                if (model is SpeechModelState.Failed) {
+                    TextButton(onClick = viewModel::prepareSpeech) { Text("Retry speech model download") }
+                }
             }
-            if (state.answer.isNotEmpty()) Text(state.answer, style = MaterialTheme.typography.bodyLarge)
-            state.error?.let { Text(it.toMessage(), color = MaterialTheme.colorScheme.error) }
-            if (model is SpeechModelState.Failed) {
-                TextButton(onClick = viewModel::prepareSpeech) { Text("Retry speech model download") }
-            }
-        }
 
-        HoldToTalk(onDown = viewModel::pressPtt, onUp = viewModel::releasePtt)
+            HoldToTalk(onDown = viewModel::pressPtt, onUp = viewModel::releasePtt)
+        }
+        ModeFlash(dial)
     }
 }
+
+/** The current mode and its place on the dial. Tap for the next mode, like a wheel step. */
+@Composable
+private fun ModeChip(dial: DialPosition?, onNext: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick = onNext, enabled = dial != null, modifier = modifier) {
+        Text(
+            dial?.let { "${it.mode.name} · ${it.label}" } ?: "…",
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/**
+ * Shows the new mode's name large for a moment after each wheel step, so a
+ * switch can be confirmed at a glance on the small screen. Silent on first show.
+ */
+@Composable
+private fun BoxScope.ModeFlash(dial: DialPosition?) {
+    var shown by remember { mutableStateOf<String?>(null) }
+    var flash by remember { mutableStateOf<DialPosition?>(null) }
+    LaunchedEffect(dial?.mode?.id) {
+        val id = dial?.mode?.id ?: return@LaunchedEffect
+        val previous = shown
+        shown = id
+        if (previous == null || previous == id) return@LaunchedEffect
+        flash = dial
+        delay(MODE_FLASH_MS)
+        flash = null
+    }
+    flash?.let { current ->
+        Column(
+            Modifier
+                .align(Alignment.Center)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                current.mode.name,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Text(
+                current.mode.model,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+private const val MODE_FLASH_MS = 1_200L
 
 /** Asks for the microphone once, when the screen first appears without it. */
 @Composable
