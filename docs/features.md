@@ -11,7 +11,8 @@ Hold PTT, speak, release. The answer streams on screen and is spoken aloud.
 - **Acceptance:** transcript shown while speaking; first token on screen within
   2 s on Wi-Fi; a new PTT press stops speech; conversation persists across
   reboots; history can be cleared.
-- **Open:** on-device vs. Google speech recognition quality on the GSI.
+- **Open:** which speech-to-text engine to use without Google services:
+  on-device model or a cloud engine through the proxy (ADR-0006).
 
 ## F2. Look (P0)
 
@@ -44,13 +45,14 @@ briefing card.
 
 Duet asks before important actions. The launcher shows those notifications as
 cards. Scroll to review, press PTT to open or answer, double-press PTT to open
-the Claude app.
+Duet in the browser (ADR-0007).
 
 - **Acceptance:** with notification access granted, a new Duet notification
   appears as a card within 1 s; PTT triggers the notification's own action.
 - **Fallback:** if notifications carry no actionable content, the card shows an
   alert and PTT opens Duet.
-- **Open:** what Duet's notifications contain (needs a hardware test).
+- **Open:** whether Duet's web client sends push through IronFox and
+  UnifiedPush, and what the notifications contain (needs a hardware test).
 
 ## F6. Desk dock mode (P0)
 

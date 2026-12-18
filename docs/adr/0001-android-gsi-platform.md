@@ -1,6 +1,6 @@
 # ADR-0001: Run an Android GSI instead of rabbitOS
 
-- **Status:** Accepted
+- **Status:** Accepted; Google apps part superseded by [ADR-0006](0006-hardened-degoogled-os.md)
 - **Date:** 2026-12-17
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-0002: Use Duet through the official Claude app
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0007](0007-duet-via-web.md)
 - **Date:** 2026-12-17
 
 ## Context

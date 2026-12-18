@@ -6,13 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Changed
-
-- Diagrams in the README and ARD are now Mermaid charts that GitHub renders.
-
 ### Added
 
 - README, Unlicense, `.gitignore` that hides dot-directories.
 - Project documentation in `docs/`: PRD, ARD, ADRs 0001–0005, feature
   catalogue, roadmap, flashing runbook, configuration spec and contributing
   guide.
+- Security and hardening guide (`docs/security.md`) and ADRs 0006–0007.
+
+### Changed
+
+- The R1 now runs a vanilla, de-Googled LineageOS GSI instead of the Google
+  apps build (ADR-0006).
+- Duet now runs from its web client in IronFox instead of the official app
+  (ADR-0007), because the app needs Google Play services and is reported to
+  refuse sign-in on unlocked devices.
+- Diagrams in the README and ARD are now Mermaid charts that GitHub renders.

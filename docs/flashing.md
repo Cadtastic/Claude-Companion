@@ -1,7 +1,8 @@
 # Flashing runbook: Rabbit R1 to Android
 
-How to take a stock Rabbit R1 to an Android 14 GSI that can run the Claude app
-and the Companion launcher, and how to go back.
+How to take a stock Rabbit R1 to a de-Googled Android 14 GSI that runs the
+Companion launcher and Claude Duet on the web, and how to go back. The
+hardening steps that follow flashing are in [security.md](security.md).
 
 > ⚠️ **Read before you start.** Unlocking voids the R1 warranty permanently.
 > Flashing wipes the device. Rabbit's flash tool can restore stock rabbitOS,
@@ -16,9 +17,12 @@ and the Companion launcher, and how to go back.
 - A Linux, macOS or Windows computer with Android platform-tools (`adb`,
   `fastboot`), Python 3 and [mtkclient](https://github.com/bkerler/mtkclient).
 - A USB-C **data** cable.
-- A GSI image: Andy Yan's LineageOS 21 `arm64` build **with Google apps**
-  (`gsi_arm64_gN` variant). The Google apps build is needed because the Claude
-  app comes from the Play Store. Use the newest build from his download page.
+- A GSI image: Andy Yan's LineageOS 21 `arm64` **vanilla** build, with no
+  Google apps and no root (`gsi_arm64_vN` variant), from his
+  [SourceForge page](https://sourceforge.net/projects/andyyan-gsi/files). Use
+  the newest build and compare its checksum if one is published. Do not use the
+  `gN` (Google apps) build; see [ADR-0006](adr/0006-hardened-degoogled-os.md)
+  for why.
 
 ## 1. Back up the stock partitions
 
@@ -85,8 +89,6 @@ Known GSI issues:
 - Some builds lack `AppWidgetService`, which crashes widget-heavy apps.
 - If the camera stops working, community reports suggest reflashing the newest
   stock `boot.img`/`vendor.img`.
-- If Play Protect reports the device as uncertified, register its GSF ID at
-  `google.com/android/uncertified`.
 
 ## 5. Capture your hardware key codes
 
@@ -104,14 +106,26 @@ Typical input devices: `mtk-kpd`, `mtk-pmic-keys`, a scroll-wheel device and
 the touchscreen. If you find codes that differ from the defaults, please open
 an issue or PR so the defaults improve for everyone.
 
-## 6. Check the Claude app and Duet
+## 6. Harden the device
 
-1. Install **Claude** from the Play Store and sign in.
-2. Open Duet (needs an eligible plan and region) and check: readable at your
-   density, voice input works, notifications arrive, and Duet's browser view
-   is usable.
-3. Record findings in an issue. They decide how much of the Duet pager (F5)
+Work through the checklist in [security.md](security.md): passphrase, apps
+from F-Droid only, radios off, private DNS. Turn USB debugging off last,
+after you've captured key codes (section 5) and finished any other `adb` work.
+
+## 7. Check Duet in the browser
+
+1. Install **IronFox** and the **Sunup** UnifiedPush distributor from F-Droid.
+   Turn on UnifiedPush in IronFox's settings.
+2. Open `https://claude.ai/duet`, sign in, and allow notifications for
+   `claude.ai` when asked. Duet needs an eligible plan and region.
+3. Check: readable at your density, voice input works, Duet's browser view is
+   usable, and a Duet notification arrives with IronFox in the background.
+4. Record findings in an issue. They decide how much of the Duet pager (F5)
    is possible.
+
+Don't install the official Claude or Duet Android apps. They need Google Play
+services and are reported to refuse sign-in on devices with an unlocked
+bootloader.
 
 ## Revert to stock
 

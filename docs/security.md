@@ -1,0 +1,117 @@
+# Security and privacy hardening
+
+How the R1 is set up to be as close to a GrapheneOS-style, de-Googled device
+as its hardware allows, and where it falls short. The decision behind this is
+[ADR-0006](adr/0006-hardened-degoogled-os.md).
+
+## What you get, and what you don't
+
+GrapheneOS only supports Pixel phones, so it cannot be installed on the R1.
+This setup copies its spirit (no Google, minimal apps, no root, locked-down
+defaults), but the R1's MediaTek hardware sets hard limits.
+
+| Property | GrapheneOS on a Pixel | This setup on an R1 |
+|----------|-----------------------|---------------------|
+| No Google apps or services by default | Yes | Yes (vanilla GSI, no microG) |
+| Verified boot with a locked bootloader | Yes, with GrapheneOS keys | **No.** Bootloader stays unlocked and verified boot is disabled |
+| Hardware secure element for passcode limits | Yes (Titan M2) | **No** |
+| Firmware, kernel and vendor security patches | Monthly | **System only.** Vendor, kernel and firmware stay at Rabbit's last release |
+| Hardened memory allocator, exploit mitigations | Yes | Standard LineageOS |
+| Protection against someone holding the device | Strong | **Weak.** The MediaTek boot ROM lets anyone with USB access read and write flash |
+| Per-app network permission | Yes | Yes (LineageOS: app info → Mobile data and Wi-Fi → Network access) |
+| Sandboxed Google Play option | Yes | Not used |
+
+**Bottom line:** treat the R1 as a low-trust accessory. Keep high-value data
+off it, protect your Claude account and API key, and assume someone who steals
+it and has time can get at what's on it.
+
+## Threat model
+
+| Threat | Risk on the R1 | Main defenses |
+|--------|----------------|---------------|
+| Remote attack through a browser page or app | Medium | Few apps, hardened browser, current system patches |
+| Tracking and data collection by Google | Low | No Google apps, services or account |
+| A lost or stolen device | High | Strong passphrase, revocable API key, nothing valuable stored locally |
+| Tampering while you're not looking | High | Keep it with you; reflash if in doubt |
+| A malicious or modified system image | Medium | Download only from the builder's official page, check checksums when published |
+
+## Hardening checklist
+
+Do these after [flashing](flashing.md). Each one is optional, but the defaults
+in this repo assume all of them.
+
+### Image and apps
+
+- [ ] Use the **vanilla** build with no root (`gsi_arm64_vN`). Do not add
+      Google apps, microG or Magisk.
+- [ ] Download only from the builder's official download page, and compare
+      the SHA-256 checksum when one is published.
+- [ ] Install apps only from F-Droid or as signed APKs from the developer's own
+      release page. Keep the list short: launcher, browser, UnifiedPush
+      distributor, and anything a feature actually needs.
+- [ ] Disable bundled apps you don't use:
+      `adb shell pm disable-user --user 0 <package>`. Undo with
+      `adb shell pm enable <package>`.
+
+### Lock screen and data
+
+- [ ] Set a long **alphanumeric passphrase**, not a PIN. Without a secure
+      element, the passphrase is the main protection for your data at rest.
+- [ ] Set a short screen timeout (30 s fits a handheld).
+- [ ] If your build offers it (LineageOS **Trust** settings), restrict USB
+      while the screen is locked.
+
+### Debugging and radios
+
+- [ ] When setup is done, turn USB debugging off: **Settings → System →
+      Developer options → USB debugging**. Turn it back on only when you need
+      `adb`.
+- [ ] Turn off Wi-Fi and Bluetooth scanning: **Settings → Location → Location
+      services**.
+- [ ] Turn Bluetooth and location off unless a feature needs them (F11 needs
+      location).
+- [ ] Remove the SIM if you don't use mobile data (F7).
+
+### Network
+
+- [ ] Set **Private DNS** to an encrypted DNS provider you trust:
+      **Settings → Network and internet → Private DNS**.
+- [ ] Deny network access to any app that doesn't need it (app info →
+      **Mobile data and Wi-Fi → Network access**).
+
+### Browser for Duet
+
+- [ ] Install **IronFox** and a UnifiedPush distributor (Sunup is the one
+      reported to work) from F-Droid. Turn on UnifiedPush in IronFox's
+      settings, then allow notifications for `claude.ai` only. Some users
+      report notifications arriving only after IronFox is opened, so check
+      background delivery during the M1 test.
+      See [ADR-0007](adr/0007-duet-via-web.md).
+
+### Claude credentials
+
+- [ ] Use an API key dedicated to this device, in its own Anthropic Console
+      workspace with a monthly spend limit. Revoke it in the Console if the R1
+      is lost. The launcher stores it with the Android Keystore
+      ([ARD](ard.md#7-cross-cutting-concerns)).
+- [ ] Protect the email or single sign-on account you use to sign in to
+      Claude with two-step verification, since it controls the browser
+      session on the R1.
+
+### Updates
+
+- [ ] Check the builder's download page monthly. To update, flash only the
+      new `system` image (section 3 of [flashing.md](flashing.md) without
+      `fastboot -w`), which keeps your data. Back up anything important first.
+      Only do this within the same LineageOS version; moving to a new major
+      version needs a wipe.
+- [ ] Note the Android security patch level after each update
+      (**Settings → About → Android version**). Vendor and kernel patches will
+      not change.
+
+## If the device is lost or stolen
+
+1. Revoke the R1's API key in the Anthropic Console.
+2. Sign the R1 out of your Claude account from your account settings on
+   another device, if your settings offer it.
+3. Revoke any tokens the optional proxy (F10) issued to the device.

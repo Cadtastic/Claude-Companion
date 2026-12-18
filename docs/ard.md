@@ -15,13 +15,15 @@ flowchart LR
     HW -- "key events, frames" --> L["Companion launcher<br/>(this repo)"]
     L -- HTTPS --> API["Claude API"]
     L -. "HTTPS (optional)" .-> P["Self-hosted proxy<br/>tools / MCP"]
-    L -- "intents,<br/>notification access" --> CA["Official Claude app<br/>chat, Duet"]
-    CA -- HTTPS --> AC["Anthropic cloud"]
+    L -- "intents,<br/>notification access" --> BR["Hardened browser<br/>Duet web client"]
+    BR -- HTTPS --> AC["Anthropic cloud<br/>(Duet)"]
 ```
 
-The launcher owns everything hardware-facing. The Claude app owns Duet. The two
-interact only through public Android mechanisms: launch intents and
-notifications (ADR-0002).
+The launcher owns everything hardware-facing. Duet runs as Anthropic's web
+client in a hardened browser. The two interact only through public Android
+mechanisms: launch intents and notifications (ADR-0007). The OS is a vanilla,
+de-Googled GSI (ADR-0006), so nothing in the launcher may depend on Google
+Play services.
 
 ## 2. Architectural drivers
 
@@ -38,7 +40,9 @@ notifications (ADR-0002).
 - **Platform:** Android 14 (API 34) GSI on a MediaTek Helio P35, 4 GB RAM,
   2.88" touchscreen. `minSdk` 33, `targetSdk` 34.
 - **Language and UI:** Kotlin 2.x, Jetpack Compose (ADR-0003).
-- **Duet:** no public API; only intents and notifications (ADR-0002).
+- **No Google dependencies:** no Play services, Firebase, Google speech service
+  or other Google-only APIs (ADR-0006).
+- **Duet:** no public API; only intents and notifications (ADR-0007).
 - **License:** everything in the repo is public domain (Unlicense); dependencies
   must have permissive licenses compatible with redistribution.
 
@@ -129,12 +133,12 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant CA as Claude app (Duet)
+    participant CA as Browser (Duet web client)
     participant NL as NotificationListener
     participant VM as Pager ViewModel
     actor User
     CA->>NL: post notification
-    NL->>NL: filter by configured package
+    NL->>NL: filter by browser package and Duet origin
     NL->>VM: DuetNotification
     VM-->>User: show card
     User->>VM: wheel to card, press PTT
@@ -142,10 +146,10 @@ sequenceDiagram
 ```
 
 1. A `NotificationListenerService` in `:hardware` filters notifications by the
-   configured Claude app package.
+   configured browser package and Duet origin.
 2. They become `DuetNotification` entities and render as pager cards.
 3. PTT on a card fires the notification's own action or content intent. The
-   launcher never automates the Claude app's UI.
+   launcher never automates the browser or Duet's UI.
 
 ## 6. Quality attribute scenarios
 
@@ -153,7 +157,7 @@ sequenceDiagram
 |-----------|----------|----------|
 | Performance | PTT release on Wi-Fi | First token on screen ≤ 2 s; streaming, no blocking UI work. |
 | Modifiability | Port to another device | Replace `:hardware` key map and adapters only. |
-| Security | Device lost | API key unusable off-device (Keystore, non-exportable); revoke in console. |
+| Security | Device lost | API key not extractable by copying storage (Keystore, non-exportable); revoke in console if lost or tampering is suspected. Hardening baseline in [security.md](security.md). |
 | Availability | No network | Clear offline state; queued voice capture (P1). |
 | Testability | CI run | Domain and ViewModel tests run on JVM without a device. |
 
@@ -174,14 +178,14 @@ sequenceDiagram
 
 | Concern | Choice | Decision |
 |---------|--------|----------|
-| OS | LineageOS 21 GSI with Google apps | [ADR-0001](adr/0001-android-gsi-platform.md) |
-| Duet integration | Official app via intents and notifications | [ADR-0002](adr/0002-duet-via-official-app.md) |
+| OS | Vanilla LineageOS 21 GSI, no Google apps, hardened | [ADR-0001](adr/0001-android-gsi-platform.md), [ADR-0006](adr/0006-hardened-degoogled-os.md) |
+| Duet integration | Web client in IronFox via intents and notifications | [ADR-0007](adr/0007-duet-via-web.md) |
 | App architecture | Kotlin, Compose, Clean Architecture modules, Hilt | [ADR-0003](adr/0003-kotlin-clean-architecture.md) |
 | Claude access | Direct API from device, optional proxy later | [ADR-0004](adr/0004-direct-api-optional-proxy.md) |
 | Repo and license | Unlicense, docs in `docs/`, dot-dirs ignored | [ADR-0005](adr/0005-public-domain-and-repo-hygiene.md) |
 | Claude SDK | Official Anthropic Java SDK (version pinned at scaffold time) | ADR-0004 |
 | Persistence | Room (history), DataStore (settings) | ADR-0003 |
-| Speech | Android `SpeechRecognizer` and `TextToSpeech` | ADR-0003 |
+| Speech | `SpeechToText` port with a non-Google engine (on-device or via proxy, TBD); Android `TextToSpeech` | ADR-0003, ADR-0006 |
 | Camera | CameraX | ADR-0003 |
 
 ## 9. Deployment
@@ -197,3 +201,5 @@ sequenceDiagram
 2. PTT delivery: plain `KeyEvent` vs. accessibility service vs. root input
    reader. Decided after key-code capture on real hardware.
 3. Camera motor control requires root via sysfs; keep behind an optional port.
+   Root conflicts with the hardening baseline (ADR-0006), so it stays off by default.
+4. Speech-to-text engine without Google: on-device model vs. cloud via the proxy.
