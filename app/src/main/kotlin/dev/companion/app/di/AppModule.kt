@@ -17,12 +17,15 @@ import dev.companion.data.anthropic.AnthropicLlmGateway
 import dev.companion.data.config.LayeredSettingsRepository
 import dev.companion.data.config.SettingsOverrideStore
 import dev.companion.data.conversation.InMemoryConversationRepository
+import dev.companion.domain.duet.DuetPager
 import dev.companion.domain.hardware.GestureHardwareInput
 import dev.companion.domain.hardware.SimulatedButtonSource
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.port.CameraMotor
 import dev.companion.domain.port.CameraPort
 import dev.companion.domain.port.ConversationRepository
+import dev.companion.domain.port.DuetBridge
+import dev.companion.domain.port.DuetNotificationCenter
 import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.LlmGateway
 import dev.companion.domain.port.SecretStore
@@ -33,6 +36,8 @@ import dev.companion.feature.look.LookViewModel
 import dev.companion.hardware.AndroidKeyInputSource
 import dev.companion.hardware.camera.CameraXCameraPort
 import dev.companion.hardware.camera.SysfsCameraMotor
+import dev.companion.hardware.duet.AndroidDuetBridge
+import dev.companion.hardware.duet.AndroidDuetNotificationCenter
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -172,4 +177,23 @@ object AppModule {
         settings: SettingsRepository,
         describeImage: DescribeImage,
     ): LookViewModel = LookViewModel(camera, motor, hardware, settings, describeImage)
+
+    // Duet pager (F5, ADR-0007).
+    @Provides
+    @Singleton
+    fun duetBridge(@ApplicationContext context: Context, settings: SettingsRepository): DuetBridge =
+        AndroidDuetBridge(context, settings)
+
+    @Provides
+    @Singleton
+    fun duetNotificationCenter(
+        @ApplicationContext context: Context,
+        settings: SettingsRepository,
+        @ApplicationScope scope: CoroutineScope,
+    ): DuetNotificationCenter = AndroidDuetNotificationCenter(context, settings, scope)
+
+    // Unscoped: each pager screen's ViewModel owns its own pager state.
+    @Provides
+    fun duetPager(center: DuetNotificationCenter, bridge: DuetBridge, settings: SettingsRepository): DuetPager =
+        DuetPager(center, bridge, settings)
 }

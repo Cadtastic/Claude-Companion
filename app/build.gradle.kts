@@ -65,6 +65,7 @@ dependencies {
     implementation(project(":data"))
     implementation(project(":data-android"))
     implementation(project(":hardware"))
+    implementation(project(":feature-duet"))
     implementation(project(":feature-look"))
 
     implementation(libs.androidx.core.ktx)

@@ -36,7 +36,12 @@ import dev.companion.domain.model.ButtonInput
  * device). Physical buttons and the on-screen simulator feed the same pipeline.
  */
 @Composable
-fun DebugScreen(onReplaceKey: () -> Unit, onOpenLook: () -> Unit, viewModel: DebugViewModel = viewModel()) {
+fun DebugScreen(
+    onReplaceKey: () -> Unit,
+    onOpenDuetPager: () -> Unit,
+    onOpenLook: () -> Unit,
+    viewModel: DebugViewModel = viewModel(),
+) {
     val events by viewModel.events.collectAsStateWithLifecycle()
     val lastRawKey by viewModel.lastRawKey.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -54,6 +59,7 @@ fun DebugScreen(onReplaceKey: () -> Unit, onOpenLook: () -> Unit, viewModel: Deb
         Text("Companion · debug", style = MaterialTheme.typography.titleSmall)
 
         Section("Features") {
+            OutlinedButton(onClick = onOpenDuetPager) { Text("Duet pager") }
             OutlinedButton(onClick = onOpenLook) { Text("Look (camera)") }
         }
 

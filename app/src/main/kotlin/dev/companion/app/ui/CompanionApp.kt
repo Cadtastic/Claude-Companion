@@ -18,6 +18,7 @@ import dev.companion.app.ui.debug.DebugScreen
 import dev.companion.app.ui.look.LookRoute
 import dev.companion.app.ui.setup.ApiKeyScreen
 import dev.companion.app.ui.theme.CompanionTheme
+import dev.companion.feature.duet.DuetPagerScreen
 
 /** Root of the launcher UI: first-run API key setup, then the debug screen and feature cards. */
 @Composable
@@ -29,23 +30,29 @@ fun CompanionApp(viewModel: AppViewModel = viewModel()) {
                 AppViewModel.State.Loading ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 AppViewModel.State.NeedsApiKey -> ApiKeyScreen(onSaved = viewModel::refresh)
-                AppViewModel.State.Ready -> ReadyContent(onReplaceKey = viewModel::forgetKey)
+                AppViewModel.State.Ready -> ReadyScreens(onReplaceKey = viewModel::forgetKey)
             }
         }
     }
 }
 
-private enum class Screen { DEBUG, LOOK }
+private enum class Screen { Debug, DuetPager, Look }
 
-/** Minimal screen switch until the home card pager lands; Back returns to the debug screen. */
+// Minimal navigation until a home screen lands; each feature screen handles its own back.
 @Composable
-private fun ReadyContent(onReplaceKey: () -> Unit) {
-    var screen by rememberSaveable { mutableStateOf(Screen.DEBUG) }
+private fun ReadyScreens(onReplaceKey: () -> Unit) {
+    var screen by rememberSaveable { mutableStateOf(Screen.Debug) }
     when (screen) {
-        Screen.DEBUG -> DebugScreen(onReplaceKey = onReplaceKey, onOpenLook = { screen = Screen.LOOK })
-        Screen.LOOK -> {
-            BackHandler { screen = Screen.DEBUG }
-            LookRoute(onBack = { screen = Screen.DEBUG })
+        Screen.Debug ->
+            DebugScreen(
+                onReplaceKey = onReplaceKey,
+                onOpenDuetPager = { screen = Screen.DuetPager },
+                onOpenLook = { screen = Screen.Look },
+            )
+        Screen.DuetPager -> DuetPagerScreen(onBack = { screen = Screen.Debug })
+        Screen.Look -> {
+            BackHandler { screen = Screen.Debug }
+            LookRoute(onBack = { screen = Screen.Debug })
         }
     }
 }

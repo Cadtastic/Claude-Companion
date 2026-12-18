@@ -30,6 +30,8 @@ flowchart LR
     app --> look[":feature-look"]
     look --> domain
     app --> data[":data"]
+    app --> featureDuet[":feature-duet"]
+    featureDuet --> domain
     dataAndroid --> data
     data --> domain[":domain"]
     hardware --> domain
@@ -40,9 +42,10 @@ flowchart LR
 | `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, gesture detection, fakes in `testFixtures`. |
 | `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, in-memory history. |
 | `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store. |
-| `:hardware` | Android library | Key event mapping, CameraX camera adapter, camera motor. |
-| `:feature-look` | Android library | Look (F2) screen and ViewModel; depends on `:domain` only. |
-| `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, debug screen. |
+| `:hardware` | Android library | Key event mapping, CameraX camera adapter and camera motor, Duet notification listener and browser intents. |
+| `:feature-duet` | Android library | Duet approval pager screen and ViewModel (F5). |
+| `:feature-look` | Android library | Look (F2) screen and ViewModel. |
+| `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, debug screen, navigation. |
 
 Features arrive as `:feature-*` modules that depend on `:domain` only.
 `:app` builds their ViewModels from the Hilt graph and passes in any

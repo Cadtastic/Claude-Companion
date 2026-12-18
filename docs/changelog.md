@@ -14,6 +14,11 @@ All notable changes to this project are documented here. The format follows
   downscaling for Claude vision; optional motor control for the R1's rotating
   camera; `DescribeImage` use case; `config/camera.json` and
   `config/look.json` (ADR-0009).
+- Duet approval pager (F5): notification listener that keeps only the
+  configured browser's alerts for the Duet origin, wheel and PTT driven cards
+  that fire the notification's own intents, a `DuetBridge` that opens the Duet
+  URL, and fallbacks for missing access, browser or push
+  ([duet-pager.md](duet-pager.md)).
 - Launcher skeleton (M2): Gradle multi-module build (`:domain`, `:data`,
   `:data-android`, `:hardware`, `:app`), domain ports with fakes, gesture
   detection for PTT and wheel, layered settings from `config/*.json`,

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="duet_title">Duet</string>
+    <string name="duet_back">Back</string>
+    <string name="duet_open">Open</string>
+    <string name="duet_open_duet">Open Duet</string>
+    <string name="duet_grant_access">Allow access</string>
+    <string name="duet_no_access_title">Notification access needed</string>
+    <string name="duet_no_access_body">Allow Companion to read notifications so Duet requests appear here. Press PTT to open the setting.</string>
+    <string name="duet_connecting">Connecting to notifications…</string>
+    <string name="duet_empty_title">No Duet requests</string>
+    <string name="duet_empty_body">New requests from Duet show up here. Press PTT to open Duet.</string>
+    <string name="duet_hint">Wheel: move · Press: choose · PTT: go · 2×PTT: Duet · Hold: dismiss</string>
+    <string name="duet_notice_gone">That request is gone</string>
+    <string name="duet_notice_not_actionable">Nothing to do for that one</string>
+    <string name="duet_notice_browser_missing">Browser not installed. Check duetBrowserPackage.</string>
+    <string name="duet_notice_no_access">Notification access is off</string>
+    <string name="duet_notice_failed">That did not work, try again</string>
+</resources>

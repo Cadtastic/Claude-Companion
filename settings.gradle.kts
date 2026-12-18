@@ -37,5 +37,6 @@ include(":data-android")
 include(":hardware")
 include(":app")
 
-// Feature modules: Compose UI + ViewModel, depending on :domain only (ARD §4).
+// Feature modules (ARD §4): Compose screen + ViewModel, depend on :domain only.
+include(":feature-duet")
 include(":feature-look")
