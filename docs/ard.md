@@ -70,7 +70,7 @@ flowchart TB
 
 | Module | Responsibility | May depend on |
 |--------|----------------|---------------|
-| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `HandleDuetNotification`), port interfaces. | Kotlin stdlib, coroutines |
+| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `DuetPager`), port interfaces. | Kotlin stdlib, coroutines |
 | `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, conversation store (Room later). | `:domain` |
 | `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`. | `:data` |
 | `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, sensors, notification listener. Gesture detection itself lives in `:domain` (ADR-0008). | `:domain` |
@@ -89,7 +89,8 @@ interface MotionSensor      { val posture: Flow<Posture> }       // FaceDown, Pi
 interface ConversationRepository { /* history and memory */ }
 interface SettingsRepository     { val settings: Flow<CompanionSettings> }
 interface SecretStore       { suspend fun apiKey(): String? }
-interface DuetBridge        { fun open(); val notifications: Flow<DuetNotification> }
+interface DuetBridge        { suspend fun open(): DuetResult }
+interface DuetNotificationCenter { val inbox: Flow<DuetInbox>; suspend fun perform(key: String, target: DuetTarget): DuetResult; /* dismiss, requestAccess, refresh */ }
 ```
 
 Features depend only on these interfaces (Dependency Inversion). Each adapter
@@ -149,11 +150,14 @@ sequenceDiagram
     VM->>CA: fire the notification's own action or intent
 ```
 
-1. A `NotificationListenerService` in `:hardware` filters notifications by the
-   configured browser package and Duet origin.
-2. They become `DuetNotification` entities and render as pager cards.
-3. PTT on a card fires the notification's own action or content intent. The
-   launcher never automates the browser or Duet's UI.
+1. A `NotificationListenerService` in `:hardware` keeps notifications from the
+   configured browser package. `DuetNotificationFilter` in `:domain` keeps
+   only alerts whose sub-text (the host the browser reports) is the Duet origin.
+2. They become `DuetNotification` entities and render as pager cards
+   (`:feature-duet`).
+3. PTT on a card fires the notification's own action or content intent, after
+   re-checking the live notification. The launcher never automates the browser
+   or Duet's UI. Details and fallbacks: [duet-pager.md](duet-pager.md).
 
 ## 6. Quality attribute scenarios
 
