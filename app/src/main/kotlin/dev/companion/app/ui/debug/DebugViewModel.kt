@@ -10,7 +10,9 @@ import dev.companion.domain.model.ChatDelta
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.LlmError
 import dev.companion.domain.model.Message
+import dev.companion.domain.motion.MotionGestures
 import dev.companion.domain.port.HardwareInput
+import dev.companion.domain.port.NotificationSilencer
 import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.usecase.AskClaude
 import dev.companion.hardware.AndroidKeyInputSource
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -40,6 +43,8 @@ constructor(
     settings: SettingsRepository,
     private val simulator: SimulatedButtonSource,
     private val askClaude: AskClaude,
+    gestures: MotionGestures,
+    private val silencer: NotificationSilencer,
 ) : ViewModel() {
     private val mutableEvents = MutableStateFlow<List<String>>(emptyList())
     val events: StateFlow<List<String>> = mutableEvents.asStateFlow()
@@ -55,6 +60,14 @@ constructor(
     private val mutableClaude = MutableStateFlow(ClaudeCheck())
     val claude: StateFlow<ClaudeCheck> = mutableClaude.asStateFlow()
 
+    private val mutableDndAccess = MutableStateFlow(silencer.hasAccess())
+
+    /** Live motion gesture state (F4), for tuning config/gestures.json on the device. */
+    val motion: StateFlow<MotionStatus> =
+        combine(gestures.sensing, gestures.posture, gestures.quiet, mutableDndAccess) { sensing, posture, quiet, dnd ->
+            MotionStatus(sensing, posture?.name?.lowercase(), quiet, dnd)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), MotionStatus())
+
     private val conversationId = "debug-${UUID.randomUUID()}"
     private var claudeJob: Job? = null
 
@@ -69,7 +82,24 @@ constructor(
                 if (key.action == ButtonInput.Action.DOWN) mutableLastRawKey.value = "${key.name} (${key.code})"
             }
         }
+        viewModelScope.launch {
+            gestures.pickUps.collect { mutableEvents.update { (listOf("PickedUp") + it).take(MAX_EVENTS) } }
+        }
     }
+
+    fun requestDndAccess() = silencer.requestAccess()
+
+    /** Re-reads Do Not Disturb access, for example after returning from system settings. */
+    fun refreshDndAccess() {
+        mutableDndAccess.value = silencer.hasAccess()
+    }
+
+    data class MotionStatus(
+        val sensing: Boolean = false,
+        val posture: String? = null,
+        val quiet: Boolean = false,
+        val dndAccess: Boolean = false,
+    )
 
     fun press(button: Button, action: ButtonInput.Action) = simulator.press(button, action)
 

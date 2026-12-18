@@ -68,6 +68,8 @@ public class LayeredSettingsRepository(
                 "camera.json" to
                     { text -> SettingsLayer(camera = decode(CameraLayer.serializer(), text, "camera.json")) },
                 "look.json" to { text -> SettingsLayer(look = decode(LookLayer.serializer(), text, "look.json")) },
+                "gestures.json" to
+                    { text -> SettingsLayer(gestures = decode(GesturesLayer.serializer(), text, "gestures.json")) },
             )
 
         public val REPO_FILE_NAMES: List<String> = REPO_FILES.map { it.first }
