@@ -1,0 +1,22 @@
+{
+  "kinds": ["find_my", "find_hub", "smarttag", "tile", "dult"],
+  "includeNearOwner": false,
+  "scanPower": "low_power",
+  "scanWindowMs": 1500000,
+  "scanPauseMs": 0,
+  "saverScanWindowMs": 30000,
+  "saverScanPauseMs": 150000,
+  "reportDelayMs": 10000,
+  "minRssiDbm": -90,
+  "fixIntervalMs": 120000,
+  "maxFixAccuracyMeters": 100,
+  "maxFixAgeMs": 300000,
+  "placeSeparationMeters": 250,
+  "minPlaces": 3,
+  "minSpreadMeters": 500,
+  "minFollowMs": 1800000,
+  "forgetAfterMs": 7200000,
+  "linkGapMs": 60000,
+  "realertAfterMs": 21600000,
+  "maxTracked": 300
+}

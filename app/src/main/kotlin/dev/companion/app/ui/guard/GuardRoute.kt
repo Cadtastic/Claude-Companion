@@ -70,6 +70,8 @@ fun GuardRoute(onBack: () -> Unit) {
                     Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION,
                     Manifest.permission.BLUETOOTH_CONNECT,
+                    // The tracker watch (F14) listens for tracker adverts while the guard runs.
+                    Manifest.permission.BLUETOOTH_SCAN,
                     Manifest.permission.POST_NOTIFICATIONS,
                 ),
             )

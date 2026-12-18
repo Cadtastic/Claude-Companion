@@ -633,6 +633,61 @@ devices) are personal: they are set on the device and never belong here.
 | `awayGraceMs` | `120000` | How long home Wi-Fi or Bluetooth must stay gone before it no longer counts as home. |
 | `features` | `{}` | Per-feature switches by feature id, for example `{ "alpr": false }`. A feature not listed is on. |
 
+## Unknown trackers
+
+`config/trackers.json` tunes unknown tracker detection
+([ADR-0026](adr/0026-unknown-tracker-detection.md), [trackers.md](trackers.md)),
+a guarded feature with id `trackers` under the [security guard](#security-guard).
+Ignored tags are set on the device and never belong here.
+
+```json
+{
+  "kinds": ["find_my", "find_hub", "smarttag", "tile", "dult"],
+  "includeNearOwner": false,
+  "scanPower": "low_power",
+  "scanWindowMs": 1500000,
+  "scanPauseMs": 0,
+  "saverScanWindowMs": 30000,
+  "saverScanPauseMs": 150000,
+  "reportDelayMs": 10000,
+  "minRssiDbm": -90,
+  "fixIntervalMs": 120000,
+  "maxFixAccuracyMeters": 100,
+  "maxFixAgeMs": 300000,
+  "placeSeparationMeters": 250,
+  "minPlaces": 3,
+  "minSpreadMeters": 500,
+  "minFollowMs": 1800000,
+  "forgetAfterMs": 7200000,
+  "linkGapMs": 60000,
+  "realertAfterMs": 21600000,
+  "maxTracked": 300
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `kinds` | all five | Tag families to watch: `find_my`, `find_hub`, `smarttag`, `tile`, `dult`. A later layer replaces the whole list. |
+| `includeNearOwner` | `false` | Also follow tags that say their owner is nearby. |
+| `scanPower` | `low_power` | Scan mode in the normal power tier: `low_power` or `balanced`. |
+| `scanWindowMs` | `1500000` | How long one scan runs before it is restarted (Android weakens scans that run too long). At least 5000. |
+| `scanPauseMs` | `0` | Pause between scans in the normal tier. |
+| `saverScanWindowMs` | `30000` | Scan length in the saver and critical tiers. At least 5000. |
+| `saverScanPauseMs` | `150000` | Pause between those scans. |
+| `reportDelayMs` | `10000` | Let the radio batch results this long, where it can batch on its own. `0` delivers at once. |
+| `minRssiDbm` | `-90` | Weaker sightings are ignored (-127 to 0). |
+| `fixIntervalMs` | `120000` | Location fix interval while a tag is around (doubled, low-power, when saving battery). At least 10000. |
+| `maxFixAccuracyMeters` | `100` | Less accurate fixes never count as a new place. |
+| `maxFixAgeMs` | `300000` | A sighting and a fix further apart than this are not paired. Also how long after the last sighting fixes keep coming. |
+| `placeSeparationMeters` | `250` | A place is new when this far from every place the tag was heard before. |
+| `minPlaces` | `3` | Places needed before an alert (at least 2). |
+| `minSpreadMeters` | `500` | The places must spread at least this far. |
+| `minFollowMs` | `1800000` | Over at least this long. |
+| `forgetAfterMs` | `7200000` | A tag not heard for this long is forgotten. |
+| `linkGapMs` | `60000` | How close in time an address change must be to link two addresses of one tag. `0` never links. |
+| `realertAfterMs` | `21600000` | Alert again about a tag still with you after this long. |
+| `maxTracked` | `300` | Tags followed at once; the stalest are dropped first. |
+
 ## Your tools
 
 `config/tools.json` sets the policy for F10 ([tools.md](tools.md),

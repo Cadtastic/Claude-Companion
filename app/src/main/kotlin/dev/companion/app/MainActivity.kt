@@ -1,6 +1,7 @@
 package dev.companion.app
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -13,6 +14,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.companion.app.guard.GuardService
 import dev.companion.app.reminders.LocationReminderService
 import dev.companion.app.ui.CompanionApp
+import dev.companion.app.ui.ScreenRequests
 import dev.companion.domain.guard.GuardRuntime
 import dev.companion.domain.model.LocationStatus
 import dev.companion.domain.motion.MotionGestures
@@ -48,6 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ScreenRequests.post(intent)
         setContent { CompanionApp() }
         // Motion gestures (F4) watch the accelerometer only while the launcher is visible, so the
         // sensor is off whenever the screen is (ADR-0012).
@@ -75,6 +78,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // The launcher is singleTask: a notification tap while it runs arrives here.
+        ScreenRequests.post(intent)
     }
 
     // dispatchKeyEvent is public Activity API; androidx.core marks its own override restricted,

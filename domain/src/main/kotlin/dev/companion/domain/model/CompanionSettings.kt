@@ -21,6 +21,7 @@ public data class CompanionSettings(
     val guard: GuardSettings = GuardSettings(),
     val cameraReport: CameraReportSettings = CameraReportSettings(),
     val roomCheck: RoomCheckSettings = RoomCheckSettings(),
+    val trackers: TrackerSettings = TrackerSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }

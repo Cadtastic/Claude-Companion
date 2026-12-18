@@ -231,8 +231,27 @@ features, pausing them at home.
   place adds a low-power fix every 5 minutes only when needed. Features
   join by binding a `GuardedFeature`. Tuning in `config/guard.json`.
 - **Open:** device test of the Wi-Fi name, Bluetooth broadcasts and battery
-  cost; NFC is impossible on the R1 (no NFC chip). No guarded feature exists
-  yet: F13 and F14 are the first.
+  cost; NFC is impossible on the R1 (no NFC chip). F14 (unknown trackers)
+  is the first guarded feature.
+
+## F14. Unknown trackers (P3)
+
+Warn when someone else's Bluetooth tracker (AirTag, Find Hub, SmartTag,
+Tile, DULT tags) seems to be moving with you, as Android does only with
+Google Play services.
+
+- **Acceptance:** passive only (no connection unless the person asks a tag
+  to play its sound); a tag that stays put never alerts; tags near their
+  owner are skipped; location is used only while a tag is around; nothing
+  heard leaves the device; runs under the security guard and its battery
+  rules.
+- **Status:** implemented (ADR-0026, [trackers.md](trackers.md)). Runs as
+  the guarded feature `trackers`; alerts after 3 places, 500 m and 30
+  minutes; **⚙ Settings › Unknown trackers** shows suspects with play sound
+  (DULT tags) and ignore. Tuning in `config/trackers.json`.
+- **Open:** device test of screen-off scanning, controller batching and
+  battery cost on the R1; play sound on real tags; better linking of
+  SmartTag address changes.
 
 ## F15. Report a camera (P3)
 

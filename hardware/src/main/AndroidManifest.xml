@@ -14,6 +14,14 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
 
+    <!--
+        Unknown trackers (F14, ADR-0026): passive scan for tracker adverts, and connecting to a tag to play its
+        sound. Runtime permissions. No neverForLocation: that flag makes Android drop beacon-like adverts, which
+        would hide Find Hub tags, and the watch pairs sightings with location fixes anyway.
+    -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
     <application>
         <!--
             Reads Duet notifications for the pager (F5, ADR-0007). Only the system can bind it

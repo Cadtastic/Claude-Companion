@@ -18,6 +18,8 @@ Whatever the switch says, a nearly empty battery pauses the guard (see
 [battery.md](battery.md)). The top line of the screen and the guard's
 notification say what it is doing and why.
 
+Guarded features so far: [unknown trackers](trackers.md) (`trackers`).
+
 On-demand features (report a camera, photo redaction, the hotel check) and
 the panic button are not part of the switch: they work whenever you use them.
 
@@ -50,8 +52,10 @@ The guard asks for:
   only reveals the Wi-Fi name to apps with precise location. With
   approximate location only, the screen says so and Wi-Fi rules never match. Never background
   location: the guard runs as a foreground service with a notification.
-- **Nearby devices (Bluetooth connect):** to recognise home Bluetooth
-  devices. The guard itself never scans.
+- **Nearby devices (Bluetooth connect and scan):** to recognise home
+  Bluetooth devices, and for [unknown tracker](trackers.md) detection, which
+  listens for tracker broadcasts while the guard is active. Home detection
+  itself never scans.
 - **Notifications:** for the guard's ongoing notification.
 
 ## Tuning

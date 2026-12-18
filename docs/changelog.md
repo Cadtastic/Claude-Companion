@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Unknown trackers (F14, ADR-0026): a guarded feature that listens
+  passively for AirTag and Find My, Find Hub, SmartTag, Tile and DULT tags
+  and alerts when one has been with you at 3 places over 30 minutes.
+  Location is used only while a tag is around; the saver tier scans in
+  short windows. **⚙ Settings › Unknown trackers** lists suspects with play
+  sound (DULT tags) and ignore (sealed on the device). `config/trackers.json`
+  ([trackers.md](trackers.md)).
 - Security guard (F12, ADR-0020): one switch (off, on, auto) for the
   battery-heavy privacy and security features, under **⚙ Settings ›
   Security guard**. Auto pauses them at home, recognised by home Wi-Fi, a

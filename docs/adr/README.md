@@ -29,3 +29,4 @@ supersedes the old one.
 | [0020](0020-security-guard-master-switch.md) | A security guard master switch, off at home | Accepted |
 | [0021](0021-report-a-camera-to-openstreetmap.md) | Report a camera as an anonymous OpenStreetMap note, confirmed by the person | Accepted |
 | [0024](0024-hotel-room-check.md) | A passive hotel room check for cameras and look-alike Wi-Fi | Accepted |
+| [0026](0026-unknown-tracker-detection.md) | Unknown tracker detection from passive Bluetooth scans | Accepted |
