@@ -33,6 +33,12 @@ sealed interface ReportPhase {
     /** The draft note is shown, exactly as it would be posted. */
     data object Review : ReportPhase
 
+    /** A new location fix is being taken for the draft; the wheel goes back to it. */
+    data object Locating : ReportPhase
+
+    /** Open notes near the fix are being looked up before the question; the wheel goes back. */
+    data object Preparing : ReportPhase
+
     /** PTT is held: the person's own words are being recorded. */
     data object Listening : ReportPhase
 
@@ -80,7 +86,8 @@ fun ReportError.message(): String = when (this) {
         }
     is ReportError.Post ->
         when (error) {
-            MapNotesError.NETWORK -> "No connection: not posted. Try again."
+            MapNotesError.NETWORK ->
+                "Connection failed. The note may not have been posted: check the map before trying again."
             MapNotesError.RATE_LIMITED -> "Too many notes from this connection; try later."
             MapNotesError.BLOCKED ->
                 "OpenStreetMap won't take an anonymous note here. Post it from an account on openstreetmap.org."

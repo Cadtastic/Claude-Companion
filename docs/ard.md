@@ -434,23 +434,23 @@ sequenceDiagram
     end
     User->>VM: release PTT
     VM->>R: check(photo, location)
-    par
-        R->>Id: identify(photo)
-    and
-        R->>N: openNotesNear(fix)
-    end
-    R-->>VM: ReportDraft (exact text, blockers, nearby camera notes)
+    R->>Id: identify(photo), without waiting for the fix
+    R-->>VM: ReportDraft (exact text, blockers)
     opt unsure, or adding detail
         User->>VM: hold PTT and speak
         VM->>R: withComment(draft, words)
     end
-    User->>VM: wheel press, then PTT to confirm
+    User->>VM: wheel press
+    VM->>R: prepareToPost(draft)
+    R->>N: openNotesNear(fix)
+    User->>VM: PTT to confirm
     VM->>R: post(draft)
     R->>N: create(point, text)
 ```
 
-1. Claude gets the photo only; OpenStreetMap gets the position and text only
-   on confirm; nothing is stored (ADR-0021).
+1. Claude gets the photo only; OpenStreetMap gets an area around the fix
+   once the person moves to post, and the point and text only on confirm;
+   nothing is stored (ADR-0021).
 2. Claude's answer is read into closed sets and one cleaned line; OSM tags
    are built by `NoteComposer`, never copied from model output.
 3. Unsure or "not a camera" answers need the person's own words before a

@@ -38,12 +38,16 @@ class FakeMapNotes(
     val created = mutableListOf<MapNoteDraft>()
     val lookups = mutableListOf<Pair<GeoPoint, Int>>()
 
+    /** Complete this to let a pending [create] finish; null answers straight away. */
+    var createGate: CompletableDeferred<Unit>? = null
+
     override suspend fun openNotesNear(point: GeoPoint, radiusMeters: Int): MapNotesResult<List<NearbyNote>> {
         lookups += point to radiusMeters
         return nearby
     }
 
     override suspend fun create(note: MapNoteDraft): MapNotesResult<PostedNote> {
+        createGate?.await()
         createResult?.let { return it }
         created += note
         val id = created.size.toLong()

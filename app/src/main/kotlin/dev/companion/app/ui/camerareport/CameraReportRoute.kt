@@ -100,7 +100,7 @@ private fun PermissionNeeded(onAllow: () -> Unit, onBack: () -> Unit) {
     ) {
         Text("Reporting needs the camera and location", style = MaterialTheme.typography.titleMedium)
         Text(
-            "The photo goes only to Claude. Your location goes only to OpenStreetMap, and only when you post.",
+            "The photo goes only to Claude. Your location goes only to OpenStreetMap, and only once you choose to post.",
             style = MaterialTheme.typography.bodySmall,
         )
         OutlinedButton(onClick = onAllow) { Text("Allow") }

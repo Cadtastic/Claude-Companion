@@ -127,7 +127,11 @@ private fun Panel(state: CameraReportUiState, viewModel: CameraReportViewModel, 
         when (phase) {
             is ReportPhase.Posted -> {
                 Text("Posted to OpenStreetMap.", color = Color.White, style = MaterialTheme.typography.titleSmall)
-                Text(phase.note.url, color = Color.White, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    phase.note.url ?: "OpenStreetMap took the note but didn't say its number.",
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Text(
                     "Thank you. Mappers will review it.",
                     color = Color.White,
@@ -147,6 +151,8 @@ private fun Panel(state: CameraReportUiState, viewModel: CameraReportViewModel, 
                 }
             }
             ReportPhase.Posting -> Text("Posting…", color = Color.White)
+            ReportPhase.Locating -> Text("Finding your location… wheel goes back", color = Color.White)
+            ReportPhase.Preparing -> Text("Checking the map for notes nearby… wheel goes back", color = Color.White)
             ReportPhase.Listening ->
                 Text(
                     state.hearing.ifBlank { "Listening… say what you see" },
@@ -167,7 +173,6 @@ private fun Review(draft: ReportDraft, viewModel: CameraReportViewModel) {
         style = MaterialTheme.typography.titleSmall,
     )
     draft.blockers.forEach { Text(it.message(), color = MaterialTheme.colorScheme.error) }
-    NearbyWarning(draft)
     Text("This note would be posted publicly:", color = Color.White, style = MaterialTheme.typography.labelSmall)
     Text(draft.text, color = Color.White, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -252,6 +257,8 @@ private fun statusText(state: CameraReportUiState): String = when (state.phase) 
     ReportPhase.Listening -> "Listening…"
     ReportPhase.Confirming -> "PTT posts · wheel goes back"
     ReportPhase.Posting -> "Posting…"
+    ReportPhase.Locating -> "Finding location…"
+    ReportPhase.Preparing -> "Checking the map…"
     is ReportPhase.Posted -> "Posted · press to finish"
     is ReportPhase.Failed -> "Press to continue"
 }

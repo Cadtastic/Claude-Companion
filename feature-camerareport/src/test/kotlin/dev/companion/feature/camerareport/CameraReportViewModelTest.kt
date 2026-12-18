@@ -25,6 +25,7 @@ import dev.companion.domain.model.SurveillanceAssessment
 import dev.companion.domain.model.SurveillanceKind
 import dev.companion.domain.port.IdentifyResult
 import dev.companion.domain.speech.Dictation
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -104,8 +105,10 @@ class CameraReportViewModelTest {
         val draft = viewModel.state.value.draft!!
         assertTrue(draft.canPost)
 
+        assertTrue(notes.lookups.isEmpty()) // nothing goes to the map before the person moves to post
         press(HardwareEvent.WheelPress)
         assertEquals(ReportPhase.Confirming, phase)
+        assertEquals(1, notes.lookups.size)
         assertTrue(notes.created.isEmpty())
 
         press(HardwareEvent.PttDown)
@@ -155,6 +158,40 @@ class CameraReportViewModelTest {
 
         assertEquals(ReportPhase.Review, phase)
         assertTrue(viewModel.state.value.draft!!.canPost)
+    }
+
+    @Test
+    fun `the wheel during a location retry goes back to the draft and keeps the person's words`() =
+        runTest(dispatcher) {
+            location.current = fixAt(40.0, -75.0, accuracy = 90f)
+            photograph()
+            press(HardwareEvent.PttDown, HardwareEvent.PttUp)
+            val withWords = viewModel.state.value.draft!!
+            location.current = null
+
+            viewModel.next()
+            assertEquals(ReportPhase.Locating, phase)
+            viewModel.back()
+            runCurrent()
+
+            assertEquals(ReportPhase.Review, phase)
+            assertEquals(withWords, viewModel.state.value.draft)
+        }
+
+    @Test
+    fun `leaving while a post is in flight lets it finish and keeps the result`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        notes.createGate = gate
+        photograph()
+        press(HardwareEvent.WheelPress, HardwareEvent.PttDown)
+        assertEquals(ReportPhase.Posting, phase)
+
+        viewModel.stop()
+        gate.complete(Unit)
+        runCurrent()
+
+        assertIs<ReportPhase.Posted>(phase)
+        assertEquals(1, notes.created.size)
     }
 
     @Test

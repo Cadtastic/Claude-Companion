@@ -40,7 +40,8 @@ flowchart TD
     D --> F{Location good enough?}
     F -- "No" --> G[Press the wheel to retry]
     G --> F
-    F -- "Yes" --> H[Press the wheel: post publicly here?]
+    F -- "Yes" --> J[Press the wheel: look for notes nearby]
+    J --> H[Post publicly here?]
     H -- "PTT" --> I[Posted, link shown]
     H -- "Wheel or timeout" --> D
 ```
@@ -82,7 +83,7 @@ without a person checking them as spam, so:
 | What | Goes to | When |
 |------|---------|------|
 | The photo | Claude | When you release PTT. It is not uploaded to the map and not saved. |
-| Your location | OpenStreetMap | Only when you confirm a post. Claude never gets it. |
+| Your location | OpenStreetMap | When you press the wheel to post, an area of about 100 m around you, to find notes already there. The exact point only when you confirm. Claude never gets it. |
 | Your words | OpenStreetMap, in the note text | Only when you confirm a post. Speech is recognised on the device. |
 
 - A note is public and permanent. Its position shows that someone stood
@@ -99,7 +100,7 @@ without a person checking them as spam, so:
 |---------|------------|
 | OpenStreetMap won't take an anonymous note here | The spot is in a moderation zone, or the connection is blocked. Post the note from an account on openstreetmap.org. |
 | Too many notes from this connection | Wait a while. |
-| No connection: not posted | Nothing was sent. Press the wheel to go back to the note and try again. |
+| Connection failed | The note may or may not have been posted. Check the map (or for "Is it this camera?" on a new try) before posting again. |
 | Couldn't check for notes nearby | Posting still works; check the map for an existing note first if you can. |
 
 ## Settings

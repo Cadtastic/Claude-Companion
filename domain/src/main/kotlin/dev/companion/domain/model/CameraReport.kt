@@ -65,8 +65,11 @@ public data class MapNoteDraft(val point: GeoPoint, val text: String) {
     }
 }
 
-/** A note that was posted; [url] is where anyone can read it. */
-public data class PostedNote(val id: Long, val url: String)
+/**
+ * A note that was posted; [url] is where anyone can read it. Both are null
+ * when the service accepted the note but its answer could not be read.
+ */
+public data class PostedNote(val id: Long?, val url: String?)
 
 /** An open note already on the map near the report. */
 public data class NearbyNote(val id: Long, val point: GeoPoint, val text: String) {

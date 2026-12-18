@@ -33,7 +33,9 @@ public object NoteComposer {
             lines += "Reported from where I stood, within about ${it.roundToInt().coerceAtLeast(1)} m of this point."
         }
         if (ownWords.isNotEmpty()) lines += "In my words: $ownWords"
-        val description = clean(assessment.description, SurveillanceAssessment.MAX_DESCRIPTION_LENGTH)
+        // No "=" in model text, so nothing in it reads like an OSM tag.
+        val description =
+            clean(assessment.description.replace('=', ' '), SurveillanceAssessment.MAX_DESCRIPTION_LENGTH)
         if (description.isNotEmpty()) {
             lines += "AI description of my photo (${assessment.confidence.name.lowercase()} confidence): $description"
         }

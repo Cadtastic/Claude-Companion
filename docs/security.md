@@ -130,8 +130,9 @@ in this repo assume all of them.
 - A posted note is public and shows that someone stood there at that time.
   Nothing is posted without your confirmation of the exact text. See
   [camera-report.md](camera-report.md#privacy).
-- Claude sees the photo but not the location; OpenStreetMap gets the
-  position and text, and the device's IP address, but not the photo. Notes
+- Claude sees the photo but not the location; OpenStreetMap gets an area
+  around you when you move to post, then the point and text on confirm, and
+  the device's IP address, but not the photo. Notes
   are anonymous, and nothing is kept on the device
   ([ADR-0021](adr/0021-report-a-camera-to-openstreetmap.md)).
 

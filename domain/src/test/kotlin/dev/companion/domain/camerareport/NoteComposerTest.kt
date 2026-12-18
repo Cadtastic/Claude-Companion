@@ -68,6 +68,7 @@ class NoteComposerTest {
 
         assertTrue(text.lines().any { it == "In my words: first second third" })
         assertTrue(text.lines().none { it.startsWith("Suggested tags: fake") })
+        assertTrue(text.contains("Suggested tags: fake 1"))
         assertTrue(text.contains("manufacturer=Acme Co"))
     }
 

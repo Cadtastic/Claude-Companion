@@ -136,8 +136,12 @@ class OsmNotesClientTest {
         server.enqueue(MockResponse().setBody("x".repeat(20 * 1024)))
         assertEquals(MapNotesResult.Failed(MapNotesError.INVALID_DATA), client.openNotesNear(here, 50))
 
+        // Accepted but unreadable: the note exists, so this is never reported as a failure.
         server.enqueue(MockResponse().setBody("""{"type":"Feature","properties":{}}"""))
-        assertEquals(MapNotesResult.Failed(MapNotesError.INVALID_DATA), client.create(MapNoteDraft(here, "x")))
+        assertEquals(
+            MapNotesResult.Ok(dev.companion.domain.model.PostedNote(null, null)),
+            client.create(MapNoteDraft(here, "x")),
+        )
     }
 
     @Test

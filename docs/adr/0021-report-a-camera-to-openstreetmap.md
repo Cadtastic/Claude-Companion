@@ -36,9 +36,10 @@ Forces:
 
 1. **Flow.** On the **Report a camera** screen: hold PTT to take a photo and
    a location fix at the same moment; release to send the photo to Claude
-   while the open notes nearby are looked up. The draft note is shown
-   **exactly as it would be posted**. Hold PTT to add your own words. Press
-   the wheel to get a "post this publicly?" question, then PTT posts. The
+   (without waiting for the fix). The draft note is shown **exactly as it
+   would be posted**. Hold PTT to add your own words. Press the wheel to move
+   to posting: only then are open notes near the fix looked up, and the
+   "post this publicly?" question shows them. PTT posts. The
    wheel or a timeout backs out. Nothing is ever posted by leaving the
    screen, by a timeout, or without the confirmation press.
 
@@ -53,17 +54,15 @@ Forces:
        VM->>VM: photo + location fix
        P->>VM: release PTT
        VM->>R: check(photo, location)
-       par
-           R->>C: what is in this photo?
-       and
-           R->>O: open notes near the fix
-       end
-       R-->>VM: draft (kind, blockers, nearby notes, exact text)
+       R->>C: what is in this photo?
+       R-->>VM: draft (kind, blockers, exact text)
        opt own words
            P->>VM: hold PTT and speak
        end
        P->>VM: wheel press
-       VM-->>P: post publicly here?
+       VM->>R: prepareToPost(draft)
+       R->>O: open notes in a box around the fix
+       VM-->>P: post publicly here? (and any camera notes nearby)
        P->>VM: PTT
        VM->>R: post(draft)
        R->>O: POST notes (lat, lon, text)
@@ -100,7 +99,7 @@ Forces:
    | Data | Claude | OSM | Kept on the device |
    |------|--------|-----|--------------------|
    | Photo | Yes, to classify it | No | No (not in history) |
-   | Location | No | Only on post | No |
+   | Location | No | An area of about 100 m around it once you move to post (to find duplicates); the point only on confirm | No |
    | Your words | No (dictated on the device) | Only on post, in the text | No |
 
 6. **Location quality.** A fix rougher than `maxFixAccuracyMeters` (25 m by
@@ -124,7 +123,11 @@ Forces:
   step says so, and [camera-report.md](../camera-report.md#privacy) explains
   it.
 - No offline queue: a note is posted where it was made, while the person can
-  still check it. A failed post keeps the draft for another try.
+  still check it. A failed post keeps the draft for another try. A post
+  already sent finishes even if the person leaves the screen, so its result
+  is not lost; the HTTP client never retries a POST by itself, and an
+  accepted note whose answer can't be read still counts as posted, so the
+  same camera is not reported twice by accident.
 - The photo is not uploaded, so mappers have only the words and tags. Adding
   an image would need a separate host and would leak more.
 - Claude cannot see direction; mappers add `camera:direction` from the

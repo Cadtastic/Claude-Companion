@@ -57,6 +57,8 @@ public class OsmNotesClient(
             .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .followRedirects(false)
+            // A POST resent on a reset connection could create the same public note twice.
+            .retryOnConnectionFailure(false)
             .followSslRedirects(false)
             .build()
 
@@ -105,10 +107,11 @@ public class OsmNotesClient(
                 .build()
         return when (val result = execute(request(url).post(form).build())) {
             is MapNotesResult.Failed -> result
-            is MapNotesResult.Ok ->
-                parseId(result.value)
-                    ?.let { MapNotesResult.Ok(PostedNote(it, config.noteWebUrl.trimEnd('/') + "/" + it)) }
-                    ?: MapNotesResult.Failed(MapNotesError.INVALID_DATA)
+            // A 2xx means the note exists, even if its number can't be read: never report that as a failure.
+            is MapNotesResult.Ok -> {
+                val id = parseId(result.value)
+                MapNotesResult.Ok(PostedNote(id, id?.let { config.noteWebUrl.trimEnd('/') + "/" + it }))
+            }
         }
     }
 

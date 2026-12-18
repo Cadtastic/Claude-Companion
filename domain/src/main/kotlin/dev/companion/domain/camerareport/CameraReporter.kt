@@ -55,7 +55,10 @@ public enum class ReportBlocker {
 public data class ReportDraft(
     val assessment: SurveillanceAssessment,
     val location: ReportLocation,
-    /** Open notes nearby; `null` when they could not be looked up. */
+    /**
+     * Open notes nearby, looked up only once the person moves to post
+     * ([CameraReporter.prepareToPost]); `null` before that or when the lookup failed.
+     */
     val nearby: List<NearbyNote>?,
     /** The person's own words, from dictation. */
     val comment: String,
@@ -80,8 +83,8 @@ public sealed interface PostResult {
 
     public data class Failed(val error: MapNotesError) : PostResult
 
-    /** The draft changed state since it was shown, or was never postable. Nothing was sent. */
-    public data class Blocked(val blockers: Set<ReportBlocker>) : PostResult
+    /** Settings changed since the draft was shown, or it was never postable. Nothing was sent; [draft] is current. */
+    public data class Blocked(val draft: ReportDraft) : PostResult
 }
 
 /**
@@ -89,8 +92,9 @@ public sealed interface PostResult {
  * shows, and a public OpenStreetMap note at the person's location, posted only
  * when they confirm the exact text.
  *
- * - Claude gets the photo only. The location goes only to the notes service,
- *   and only on [post].
+ * - Claude gets the photo only. The location goes only to the notes service:
+ *   an area around it in [prepareToPost], once the person moves to post, and
+ *   the point itself in [post].
  * - The photo is never uploaded to the map and is not kept.
  * - When Claude is unsure, or thinks it is not a surveillance camera, the
  *   person's own words are required: the note must be their report.
@@ -109,27 +113,40 @@ public class CameraReporter(
         return ReportLocation(status, location.currentFix(timeout))
     }
 
-    /** Asks Claude about [photo] while looking up notes near [where]. */
-    public suspend fun check(photo: ImageBytes, where: ReportLocation): CheckResult = coroutineScope {
+    /**
+     * Asks Claude about [photo] while [where] is still being worked out, so a
+     * slow fix does not hold up the question. Nothing goes to the notes service.
+     */
+    public suspend fun check(photo: ImageBytes, where: suspend () -> ReportLocation): CheckResult = coroutineScope {
         val current = settings.settings.first()
         val config = current.cameraReport
         val mode = config.modeId?.let(current::mode) ?: current.defaultMode
-        val nearby = async { lookUpNearby(where, config) }
+        val location = async { where() }
         when (val result = identifier.identify(photo, mode, config.maxTokens)) {
             is IdentifyResult.Failed -> {
-                nearby.cancel()
+                location.cancel()
                 CheckResult.Failed(result.reason)
             }
             is IdentifyResult.Identified ->
-                CheckResult.Ready(draft(result.assessment, where, nearby.await(), comment = "", config))
+                CheckResult.Ready(draft(result.assessment, location.await(), nearby = null, comment = "", config))
         }
     }
 
     /** Takes a new fix for [draft], for when the first one was missing or too rough. */
     public suspend fun relocate(draft: ReportDraft): ReportDraft {
         val config = settings.settings.first().cameraReport
-        val where = locate()
-        return draft(draft.assessment, where, lookUpNearby(where, config), draft.comment, config)
+        return draft(draft.assessment, locate(), nearby = null, draft.comment, config)
+    }
+
+    /**
+     * The person moved to post: looks up open notes near the fix so a likely
+     * duplicate can be shown before they confirm. Only an area around the fix
+     * is sent. A failed lookup leaves [ReportDraft.nearby] null.
+     */
+    public suspend fun prepareToPost(draft: ReportDraft): ReportDraft {
+        if (!draft.canPost) return draft
+        val config = settings.settings.first().cameraReport
+        return draft.copy(nearby = lookUpNearby(draft.location, config))
     }
 
     /** Replaces the person's own words in [draft]. */
@@ -143,8 +160,8 @@ public class CameraReporter(
         val config = settings.settings.first().cameraReport
         // Re-checked here so a settings change between review and confirm still holds.
         val fresh = draft(draft.assessment, draft.location, draft.nearby, draft.comment, config)
-        if (!fresh.canPost || fresh.text != draft.text) return PostResult.Blocked(fresh.blockers)
-        val fix = draft.location.fix ?: return PostResult.Blocked(setOf(ReportBlocker.NO_FIX))
+        if (!fresh.canPost || fresh.text != draft.text) return PostResult.Blocked(fresh)
+        val fix = draft.location.fix ?: return PostResult.Blocked(fresh)
         return when (val result = notes.create(MapNoteDraft(fix.point, draft.text))) {
             is MapNotesResult.Ok -> PostResult.Posted(result.value)
             is MapNotesResult.Failed -> PostResult.Failed(result.error)

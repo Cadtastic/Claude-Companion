@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
  * - Aiming: hold PTT to take the photo (and a location fix); release to check.
  * - Review: the wheel scrolls; hold PTT to add your own words; press the
  *   wheel to post (or, when the location is missing or rough, to retry it).
+ *   Pressing it to post first checks the map for open notes nearby.
  * - Confirming: PTT posts; any wheel movement, or [confirmTimeout], goes back.
  * - Posted or failed: press the wheel or PTT to carry on.
  *
@@ -89,14 +90,20 @@ class CameraReportViewModel(
             }
     }
 
-    /** The screen is no longer visible: stop listening, close the camera and stow it. Nothing is ever posted here. */
+    /**
+     * The screen is no longer visible: stop listening, close the camera and
+     * stow it. Nothing is ever posted here. A post already sent is left to
+     * finish, so its result is shown on return instead of being lost (the note
+     * may already exist).
+     */
     fun stop() {
         sessionJob?.cancel()
         sessionJob = null
-        cancelWork()
+        val posting = mutableState.value.phase == ReportPhase.Posting
+        cancelWork(keepPost = posting)
         camera.release()
         // Leaving drops any unposted draft: a report is always made on the spot.
-        mutableState.value = CameraReportUiState()
+        if (!posting) mutableState.value = CameraReportUiState()
         viewModelScope.launch { motor.move(CameraPosition.STOWED) }
     }
 
@@ -117,7 +124,7 @@ class CameraReportViewModel(
     /** Back to the draft from the question, or to the draft after a failed post. */
     fun back() {
         when (mutableState.value.phase) {
-            ReportPhase.Confirming -> toReview()
+            ReportPhase.Confirming, ReportPhase.Locating, ReportPhase.Preparing -> toReview()
             is ReportPhase.Failed -> carryOn()
             else -> Unit
         }
@@ -149,13 +156,13 @@ class CameraReportViewModel(
             HardwareEvent.WheelUp, HardwareEvent.WheelDown ->
                 when (phase) {
                     ReportPhase.Review -> mutableScroll.tryEmit(if (event == HardwareEvent.WheelUp) -1 else +1)
-                    ReportPhase.Confirming -> toReview()
+                    ReportPhase.Confirming, ReportPhase.Locating, ReportPhase.Preparing -> toReview()
                     else -> Unit
                 }
             HardwareEvent.WheelPress ->
                 when (phase) {
                     ReportPhase.Review -> reviewNext()
-                    ReportPhase.Confirming -> toReview()
+                    ReportPhase.Confirming, ReportPhase.Locating, ReportPhase.Preparing -> toReview()
                     ReportPhase.Checking -> retake()
                     is ReportPhase.Posted, is ReportPhase.Failed -> carryOn()
                     else -> Unit
@@ -190,7 +197,8 @@ class CameraReportViewModel(
                         fail(ReportError.Camera(e.failure))
                         return@launch
                     }
-                when (val result = reporter.check(image, location.await())) {
+                // Claude is asked straight away; the fix may still be coming.
+                when (val result = reporter.check(image) { location.await() }) {
                     is CheckResult.Failed -> fail(ReportError.Identify(result.reason))
                     is CheckResult.Ready -> mutableState.update {
                         it.copy(phase = ReportPhase.Review, draft = result.draft)
@@ -202,24 +210,34 @@ class CameraReportViewModel(
     private fun reviewNext() {
         val draft = mutableState.value.draft ?: return
         when {
-            draft.canPost -> {
-                mutableState.update { it.copy(phase = ReportPhase.Confirming) }
+            draft.canPost -> prepare(draft)
+            draft.blockers.any { it in LOCATION_BLOCKERS } -> relocate(draft)
+            else -> Unit
+        }
+    }
+
+    /** Looks for open notes nearby, then asks "post this?". */
+    private fun prepare(draft: ReportDraft) {
+        mutableState.update { it.copy(phase = ReportPhase.Preparing) }
+        workJob =
+            viewModelScope.launch(crashGuard) {
+                val prepared = reporter.prepareToPost(draft)
+                if (mutableState.value.phase != ReportPhase.Preparing) return@launch
+                mutableState.update { it.copy(phase = ReportPhase.Confirming, draft = prepared) }
                 confirmTimer =
                     viewModelScope.launch {
                         delay(settings.settings.first().cameraReport.confirmTimeoutMs)
                         if (mutableState.value.phase == ReportPhase.Confirming) toReview()
                     }
             }
-            draft.blockers.any { it in LOCATION_BLOCKERS } -> relocate(draft)
-            else -> Unit
-        }
     }
 
     private fun relocate(draft: ReportDraft) {
-        mutableState.update { it.copy(phase = ReportPhase.Checking) }
+        mutableState.update { it.copy(phase = ReportPhase.Locating) }
         workJob =
             viewModelScope.launch(crashGuard) {
                 val updated = reporter.relocate(draft)
+                if (mutableState.value.phase != ReportPhase.Locating) return@launch
                 mutableState.update { it.copy(phase = ReportPhase.Review, draft = updated) }
             }
     }
@@ -258,14 +276,16 @@ class CameraReportViewModel(
                 when (val result = reporter.post(draft)) {
                     is PostResult.Posted -> mutableState.update { it.copy(phase = ReportPhase.Posted(result.note)) }
                     is PostResult.Failed -> fail(ReportError.Post(result.error))
-                    // Settings changed under the draft: show it again with the reason.
-                    is PostResult.Blocked -> mutableState.update { it.copy(phase = ReportPhase.Review) }
+                    // Settings changed under the draft: show the current draft with the reason.
+                    is PostResult.Blocked ->
+                        mutableState.update { it.copy(phase = ReportPhase.Review, draft = result.draft) }
                 }
             }
     }
 
     private fun toReview() {
         confirmTimer?.cancel()
+        if (mutableState.value.phase != ReportPhase.Confirming) workJob?.cancel()
         mutableState.update { if (it.draft != null) it.copy(phase = ReportPhase.Review) else it }
     }
 
@@ -285,7 +305,7 @@ class CameraReportViewModel(
         mutableState.update { it.copy(phase = ReportPhase.Failed(error), hearing = "") }
     }
 
-    private fun cancelWork() {
+    private fun cancelWork(keepPost: Boolean = false) {
         pendingPhoto?.cancel()
         pendingPhoto = null
         pendingLocation?.cancel()
@@ -294,8 +314,10 @@ class CameraReportViewModel(
         release = null
         confirmTimer?.cancel()
         confirmTimer = null
-        workJob?.cancel()
-        workJob = null
+        if (!keepPost) {
+            workJob?.cancel()
+            workJob = null
+        }
     }
 
     override fun onCleared() {
