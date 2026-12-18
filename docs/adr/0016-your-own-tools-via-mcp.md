@@ -40,9 +40,12 @@ prompt injected through a tool result, so actions must be confirmable.
    annotations such as `readOnlyHint` are untrusted by default; a forker can
    let read-only, non-destructive tools skip the question with
    `trustReadOnlyHints`.
-3. **Confirmation is a hardware gesture.** The walkie-talkie shows a card and
-   reads the question aloud: PTT allows, the wheel skips, silence declines
-   after `confirmTimeoutSeconds`. Look has nobody to ask, so it declines
+3. **Confirmation is a hardware gesture.** The walkie-talkie stops speaking,
+   shows a card listing every argument (flattened to name and value, nothing
+   ellipsized away) and reads the question with the first values aloud. PTT
+   allows only once the question has been read and the card has been up for
+   a moment, because PTT is also the interrupt gesture; the wheel skips at
+   any time; silence declines `confirmTimeoutSeconds` after the question. Look has nobody to ask, so it declines
    every tool that needs approval; the dock brief and voice capture offer no
    tools.
 4. **The loop lives in the domain** (`AskClaude`), bounded by
@@ -57,7 +60,11 @@ prompt injected through a tool result, so actions must be confirmable.
    `_meta`, `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`, mirrored
    `x-mcp-header` parameters) and falls back to the `initialize` handshake
    (2025-11-25) when a server answers without a modern MCP error, remembering
-   the era per URL. HTTPS only, redirects never followed, bodies capped.
+   the era per URL. HTTPS only, redirects never followed, bodies (including
+   SSE lines) capped, and calls cancelled at the socket when the answer is
+   abandoned. Listing waits at most a few seconds per server before a
+   question, and a failed server is skipped for a minute. A saved token is
+   only reused while the address keeps its scheme, host and port.
 7. **No proxy is built.** stdio servers can be bridged by any off-the-shelf
    stdio-to-Streamable-HTTP gateway the person already trusts; the optional
    API proxy of ADR-0004 stays a setting.

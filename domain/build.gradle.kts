@@ -15,6 +15,8 @@ kotlin {
 
 dependencies {
     api(libs.kotlinx.coroutines.core)
+    // JSON tree only (no compiler plugin): reads tool arguments for confirmations.
+    implementation(libs.kotlinx.serialization.json)
 
     testFixturesApi(libs.kotlinx.coroutines.core)
 

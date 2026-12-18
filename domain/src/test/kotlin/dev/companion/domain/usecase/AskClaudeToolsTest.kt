@@ -13,6 +13,7 @@ import dev.companion.domain.model.Message
 import dev.companion.domain.model.Role
 import dev.companion.domain.model.StopReason
 import dev.companion.domain.model.ToolApproval
+import dev.companion.domain.model.ToolArgument
 import dev.companion.domain.model.ToolCall
 import dev.companion.domain.model.ToolListing
 import dev.companion.domain.model.ToolPermission
@@ -103,7 +104,17 @@ class AskClaudeToolsTest {
 
         askClaude("c1", Message.user("light on"), approver = approver(true)).toList()
 
-        assertEquals(ToolApproval("home", "light_on", "Kitchen light on", """{"room":"kitchen"}"""), approvals.single())
+        assertEquals(
+            ToolApproval(
+                "home",
+                "light_on",
+                "Kitchen light on",
+                """{"room":"kitchen"}""",
+                details = listOf(ToolArgument("room", "kitchen")),
+                timeoutMillis = 20_000,
+            ),
+            approvals.single(),
+        )
         assertEquals("light_on", client.calls.single().second)
     }
 

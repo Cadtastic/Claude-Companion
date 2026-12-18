@@ -28,7 +28,11 @@ public interface ToolServerClient {
     public suspend fun callTool(server: ToolServer, tool: McpTool, argumentsJson: String): ToolResult
 }
 
-/** Asks the person whether a tool may run. Returns false for "no", for no answer, and when nobody can be asked. */
+/**
+ * Asks the person whether a tool may run. Returns false for "no", for no answer, and when nobody can be asked.
+ * An implementation declines once [ToolApproval.timeoutMillis] has passed after the question was fully
+ * presented; the caller only adds a generous outer guard.
+ */
 public fun interface ToolApprover {
     public suspend fun approve(approval: ToolApproval): Boolean
 

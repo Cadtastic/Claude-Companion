@@ -21,7 +21,7 @@ Each tool has a **permission**:
 
 | Permission | What happens |
 |------------|--------------|
-| **Ask** (default) | The R1 shows the action and reads it aloud. PTT (or **Allow**) runs it; the wheel (or **Skip**) declines; no answer declines after 20 seconds. |
+| **Ask** (default) | The R1 stops talking, shows the action with every argument, and reads it aloud. Once the question has been read, PTT (or **Allow**) runs it; a press while it is still being read is ignored, so an interrupting press never approves. The wheel (or **Skip**) declines at any time; no answer declines after 20 seconds. |
 | **Auto** | Runs without asking. Use it for read-only tools. |
 | **Off** | Claude never sees the tool. |
 
@@ -62,7 +62,13 @@ sequenceDiagram
 4. **Save**. The next question can use the tools.
 
 The server list shows each server with a switch to pause it without deleting
-it. Tap a server to change it; an empty token field keeps the saved token.
+it. Tap a server to change it; an empty token field keeps the saved token, but
+only while the address still points to the same host and port. Change the host
+and you type the token again, so it never goes to a server it was not meant for.
+
+A server that does not answer within 4 seconds is left out of that answer, and
+one that failed is skipped for a minute, so being away from home does not slow
+every question down.
 
 ### Home Assistant
 

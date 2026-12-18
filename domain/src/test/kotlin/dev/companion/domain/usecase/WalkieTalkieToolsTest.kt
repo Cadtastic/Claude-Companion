@@ -68,6 +68,7 @@ class WalkieTalkieToolsTest {
         assertEquals("Kitchen light on", talk.state.value.approval?.title)
         assertTrue(talk.isConfirming)
 
+        advanceTimeBy(WalkieTalkie.MIN_SHOW_MILLIS + 1)
         talk.pttDown()
         talk.pttUp()
         advanceUntilIdle()
@@ -77,7 +78,10 @@ class WalkieTalkieToolsTest {
         assertNull(talk.state.value.approval)
         assertEquals("The light is on.", talk.state.value.answer)
         assertEquals(ToolProgress("Kitchen light on", ToolStage.DONE), talk.state.value.tool)
-        assertTrue(tts.spoken.first().startsWith("Allow Kitchen light on?"))
+        assertEquals(
+            "Allow Kitchen light on, from home, room kitchen? Press to allow, or turn the wheel to skip.",
+            tts.spoken.first(),
+        )
         // The press answered the question; it did not start a second exchange.
         assertEquals(2, llm.requests.size)
     }
@@ -114,9 +118,47 @@ class WalkieTalkieToolsTest {
         val talk = walkieTalkie()
         askForTool(talk)
 
-        talk.answerTool(allow = true)
+        advanceTimeBy(WalkieTalkie.MIN_SHOW_MILLIS + 1)
+        assertTrue(talk.answerTool(allow = true))
         advanceUntilIdle()
 
         assertFalse(tts.spoken.any { it.startsWith("Allow") })
+        assertEquals(1, client.calls.size)
+    }
+
+    @Test
+    fun `a press before the question has been shown and spoken neither allows nor interrupts`() = runTest {
+        tts.blockUntilStopped = true
+        val talk = walkieTalkie()
+        askForTool(talk)
+
+        // The question is still being read: a press meant to interrupt must not approve.
+        advanceTimeBy(5_000)
+        talk.pttDown()
+        talk.pttUp()
+        runCurrent()
+
+        assertTrue(talk.isConfirming)
+        assertFalse(talk.answerTool(allow = true))
+        assertEquals(emptyList(), client.calls)
+        assertEquals(1, llm.requests.size)
+
+        // Skipping is always accepted, and stops the question.
+        assertTrue(talk.answerTool(allow = false))
+        advanceUntilIdle()
+        assertEquals(emptyList(), client.calls)
+        assertFalse(talk.isConfirming)
+    }
+
+    @Test
+    fun `the timeout starts only after the question has been spoken`() = runTest {
+        val talk = walkieTalkie()
+        askForTool(talk)
+
+        advanceTimeBy(WalkieTalkie.MIN_SHOW_MILLIS + 19_000)
+        assertTrue(talk.answerTool(allow = true))
+        advanceUntilIdle()
+
+        assertEquals(1, client.calls.size)
     }
 }

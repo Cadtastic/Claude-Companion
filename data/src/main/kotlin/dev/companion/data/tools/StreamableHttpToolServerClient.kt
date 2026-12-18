@@ -6,13 +6,9 @@ import dev.companion.domain.model.ToolListing
 import dev.companion.domain.model.ToolResult
 import dev.companion.domain.model.ToolServer
 import dev.companion.domain.port.ToolServerClient
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -26,6 +22,8 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -36,6 +34,7 @@ import java.net.URI
 import java.net.URISyntaxException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resume
 
 /**
  * MCP client for the Streamable HTTP transport (ADR-0016), written for the
@@ -56,7 +55,6 @@ public class StreamableHttpToolServerClient(
     client: OkHttpClient = OkHttpClient(),
     private val clientVersion: String = "1",
     private val maxBodyBytes: Long = DEFAULT_MAX_BODY_BYTES,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ToolServerClient {
     private val http: OkHttpClient =
         client
@@ -258,32 +256,49 @@ public class StreamableHttpToolServerClient(
         token: String?,
         body: JsonObject,
         headers: Map<String, String>,
-        onResponse: (Response) -> Unit = {},
-    ): Outcome = withContext(ioDispatcher) {
+        inspect: (Response) -> Unit = {},
+    ): Outcome {
         val builder =
             Request
                 .Builder()
                 .url(url)
                 .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
                 .header("Accept", "application/json, text/event-stream")
-        headers.forEach { (name, value) -> builder.header(name, value) }
-        token?.takeIf { it.isNotBlank() }?.let { builder.header("Authorization", "Bearer $it") }
         val call =
             try {
+                headers.forEach { (name, value) -> builder.header(name, value) }
+                token?.takeIf { it.isNotBlank() }?.let { builder.header("Authorization", "Bearer $it") }
                 http.newCall(builder.build())
             } catch (_: IllegalArgumentException) {
-                return@withContext Outcome.Failed(ToolError.PROTOCOL, "invalid header")
+                return Outcome.Failed(ToolError.PROTOCOL, "invalid header")
             }
-        val cancelOnCompletion = currentCoroutineContext()[Job]?.invokeOnCompletion { call.cancel() }
-        try {
-            call.execute().use { response ->
-                onResponse(response)
-                read(response, (body["id"] as? JsonPrimitive)?.contentOrNull)
-            }
-        } catch (_: IOException) {
-            Outcome.Failed(ToolError.NETWORK)
-        } finally {
-            cancelOnCompletion?.dispose()
+        val id = (body["id"] as? JsonPrimitive)?.contentOrNull
+        // enqueue + invokeOnCancellation: a new PTT press or a timeout aborts the socket at once,
+        // instead of waiting out a blocking execute() for up to the call timeout.
+        return suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(
+                object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        continuation.resume(Outcome.Failed(ToolError.NETWORK))
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        val outcome =
+                            try {
+                                response.use {
+                                    inspect(it)
+                                    read(it, id)
+                                }
+                            } catch (_: IOException) {
+                                Outcome.Failed(ToolError.NETWORK)
+                            } catch (e: RuntimeException) {
+                                Outcome.Failed(ToolError.PROTOCOL, e.javaClass.simpleName)
+                            }
+                        continuation.resume(outcome)
+                    }
+                },
+            )
         }
     }
 
@@ -298,7 +313,11 @@ public class StreamableHttpToolServerClient(
         val contentType = response.header("Content-Type").orEmpty().lowercase()
         val message =
             if (contentType.startsWith("text/event-stream")) {
-                readSse(source, id)
+                try {
+                    readSse(source, id)
+                } catch (_: ResponseTooLarge) {
+                    return Outcome.Failed(ToolError.PROTOCOL, "response too large")
+                }
             } else {
                 // request() returns true when more than the cap is available: the body is too big.
                 if (source.request(maxBodyBytes + 1)) return Outcome.Failed(ToolError.PROTOCOL, "response too large")
@@ -329,9 +348,23 @@ public class StreamableHttpToolServerClient(
         var read = 0L
         val data = StringBuilder()
         while (true) {
-            val line = source.readUtf8Line() ?: break
-            read += line.length + 1
-            if (read > maxBodyBytes) return null
+            if (source.exhausted()) break
+            // Look for the line end within what is left of the budget, so a stream with no
+            // newlines can never make us buffer more than the cap.
+            val budget = maxBodyBytes - read
+            val newline = source.indexOf(NEWLINE, 0, budget)
+            val line =
+                when {
+                    newline >= 0 -> {
+                        read += newline + 1
+                        source.readUtf8Line() ?: break
+                    }
+                    source.buffer.size >= budget -> throw ResponseTooLarge()
+                    else -> {
+                        read += source.buffer.size
+                        source.readUtf8()
+                    }
+                }
             when {
                 line.isEmpty() -> {
                     val event = parseObject(data.toString())
@@ -347,6 +380,8 @@ public class StreamableHttpToolServerClient(
         }
         return parseObject(data.toString())?.takeIf { it.isResponseTo(id) }
     }
+
+    private class ResponseTooLarge : IOException("response too large")
 
     private fun JsonObject.isResponseTo(id: String?): Boolean =
         ("result" in this || "error" in this) && (id == null || (this["id"] as? JsonPrimitive)?.contentOrNull == id)
@@ -438,6 +473,33 @@ public class StreamableHttpToolServerClient(
         private val FALLBACK_STATUSES = setOf(400, 404, 405)
         private const val SESSION_GONE = "session expired"
         private val JSON_MEDIA_TYPE = "application/json".toMediaType()
+        private const val NEWLINE: Byte = 0x0A
+
+        /** True when [a] and [b] are both secure and share scheme, host and port, so a saved token may follow. */
+        public fun sameOrigin(a: String, b: String): Boolean {
+            val first = origin(a) ?: return false
+            return first == origin(b)
+        }
+
+        private fun origin(url: String): Triple<String, String, Int>? = try {
+            secureUrl(url)?.let { URI(it.trim()) }?.let { uri ->
+                Triple(
+                    uri.scheme.lowercase(),
+                    uri.host.lowercase(),
+                    if (uri.port ==
+                        -1
+                    ) {
+                        DEFAULT_HTTPS_PORT
+                    } else {
+                        uri.port
+                    },
+                )
+            }
+        } catch (_: URISyntaxException) {
+            null
+        }
+
+        private const val DEFAULT_HTTPS_PORT = 443
 
         /** The URL when it is `https://` with a host, otherwise `null`. */
         public fun secureUrl(url: String): String? {

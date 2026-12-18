@@ -2,6 +2,7 @@ package dev.companion.domain.tools
 
 import dev.companion.domain.model.McpTool
 import dev.companion.domain.model.RemoteToolServer
+import dev.companion.domain.model.ToolError
 import dev.companion.domain.model.ToolListing
 import dev.companion.domain.model.ToolPermission
 import dev.companion.domain.model.ToolResult
@@ -17,6 +18,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** One tool Claude may use in this answer, and whether the person must approve each use. */
 public data class ToolEntry(val server: ToolServer, val tool: McpTool, val needsApproval: Boolean)
@@ -59,8 +61,12 @@ public class ToolCatalog(
     private val store: ToolServerStore,
     private val client: ToolServerClient,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Longest wait for one server's list before a question; a slow server is left out of that answer. */
+    private val listDeadlineMillis: Long = 4_000,
+    /** How long an unreachable server is skipped before it is tried again. */
+    private val failureCacheMillis: Long = 60_000,
 ) {
-    private class Cached(val server: ToolServer, val listing: ToolListing.Listed, val atMillis: Long)
+    private class Cached(val server: ToolServer, val listing: ToolListing, val atMillis: Long)
 
     private val mutex = Mutex()
     private val cache = mutableMapOf<String, Cached>()
@@ -97,18 +103,12 @@ public class ToolCatalog(
     /** Lists one server's tools now, bypassing the cache (the setup screen's "Load tools"). */
     public suspend fun list(server: ToolServer): ToolListing {
         val listing = client.listTools(server)
-        mutex.withLock {
-            if (listing is ToolListing.Listed) {
-                cache[server.id] = Cached(
-                    server,
-                    listing,
-                    clock(),
-                )
-            } else {
-                cache.remove(server.id)
-            }
-        }
+        remember(server, listing)
         return listing
+    }
+
+    private suspend fun remember(server: ToolServer, listing: ToolListing) {
+        mutex.withLock { cache[server.id] = Cached(server, listing, clock()) }
     }
 
     /** Forgets every cached list, for example after the servers changed. */
@@ -124,17 +124,29 @@ public class ToolCatalog(
                 servers
                     .mapNotNull { server ->
                         cache[server.id]
-                            ?.takeIf { it.server == server && now - it.atMillis < maxAgeMillis }
+                            ?.takeIf { it.server == server && now - it.atMillis < it.maxAge(maxAgeMillis) }
                             ?.let { server.id to it.listing }
                     }.toMap()
             }
         val stale = servers.filter { it.id !in fresh }
         val listed =
             coroutineScope {
-                stale.map { server -> async { server.id to list(server) } }.awaitAll()
+                stale
+                    .map { server ->
+                        async {
+                            val listing =
+                                withTimeoutOrNull(listDeadlineMillis) { client.listTools(server) }
+                                    ?: ToolListing.Failed(ToolError.NETWORK, "no answer in time")
+                            remember(server, listing)
+                            server.id to listing
+                        }
+                    }.awaitAll()
             }.toMap()
         return fresh + listed
     }
+
+    private fun Cached.maxAge(listedMaxAgeMillis: Long): Long =
+        if (listing is ToolListing.Listed) listedMaxAgeMillis else failureCacheMillis
 
     private fun addTools(
         server: ToolServer,

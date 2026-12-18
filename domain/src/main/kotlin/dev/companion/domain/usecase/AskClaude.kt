@@ -16,6 +16,7 @@ import dev.companion.domain.port.ConversationRepository
 import dev.companion.domain.port.LlmGateway
 import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.port.ToolApprover
+import dev.companion.domain.tools.ToolArguments
 import dev.companion.domain.tools.ToolCatalog
 import dev.companion.domain.tools.ToolEntry
 import dev.companion.domain.tools.ToolSet
@@ -176,10 +177,14 @@ public class AskClaude(
                     serverId = entry.server.id,
                     toolName = entry.tool.name,
                     title = entry.tool.displayName,
-                    arguments = call.inputJson.take(MAX_APPROVAL_ARGUMENT_CHARS),
+                    arguments = call.inputJson.take(ToolApproval.MAX_RAW_CHARS),
+                    details = ToolArguments.flatten(call.inputJson),
+                    timeoutMillis = toolSettings.confirmTimeoutSeconds * MILLIS_PER_SECOND,
                 )
-            val timeoutMillis = toolSettings.confirmTimeoutSeconds * MILLIS_PER_SECOND
-            return withTimeoutOrNull(timeoutMillis) { approver.approve(approval) } ?: false
+            // The approver owns the answer timeout, because it starts only once the question
+            // has been shown and spoken. This outer guard only stops a stuck approver.
+            val guard = approval.timeoutMillis + APPROVER_GUARD_MILLIS
+            return withTimeoutOrNull(guard) { approver.approve(approval) } ?: false
         }
 
         private fun cut(text: String): String {
@@ -227,7 +232,7 @@ public class AskClaude(
         internal const val UNKNOWN_TOOL: String = "No such tool is available."
         internal const val EMPTY_RESULT: String = "(the tool returned nothing)"
         internal const val TRUNCATED: String = "\n[result cut to fit]"
-        private const val MAX_APPROVAL_ARGUMENT_CHARS = 400
+        private const val APPROVER_GUARD_MILLIS = 60_000L
         private const val MILLIS_PER_SECOND = 1_000L
     }
 }

@@ -138,4 +138,28 @@ class ToolCatalogTest {
     fun `server tokens are not printed`() {
         assertFalse(home.toString().contains("secret"))
     }
+
+    @Test
+    fun `an unreachable server is skipped for a minute instead of slowing every question`() = runTest {
+        client.listings = mapOf("home" to ToolListing.Failed(ToolError.NETWORK))
+
+        assertEquals(listOf("home"), catalog.snapshot(on).unavailable)
+        now += 30_000
+        assertEquals(listOf("home"), catalog.snapshot(on).unavailable)
+        assertEquals(1, client.lists.size)
+
+        now += 31_000
+        catalog.snapshot(on)
+        assertEquals(2, client.lists.size)
+    }
+
+    @Test
+    fun `a slow server is left out of this answer once the deadline passes`() = runTest {
+        client.listDelayMillis = 10_000
+
+        val set = catalog.snapshot(on)
+
+        assertEquals(listOf("home"), set.unavailable)
+        assertTrue(set.specs.isEmpty())
+    }
 }

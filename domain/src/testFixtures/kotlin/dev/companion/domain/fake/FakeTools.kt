@@ -6,6 +6,7 @@ import dev.companion.domain.model.ToolResult
 import dev.companion.domain.model.ToolServer
 import dev.companion.domain.port.ToolServerClient
 import dev.companion.domain.port.ToolServerStore
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** In-memory [ToolServerStore]. */
@@ -25,8 +26,12 @@ class FakeToolServerClient(
     val lists = mutableListOf<String>()
     val calls = mutableListOf<Triple<String, String, String>>()
 
+    /** Simulated time each listing takes, for deadline tests. */
+    var listDelayMillis: Long = 0
+
     override suspend fun listTools(server: ToolServer): ToolListing {
         lists += server.id
+        if (listDelayMillis > 0) delay(listDelayMillis)
         return listings[server.id] ?: ToolListing.Listed(emptyList())
     }
 

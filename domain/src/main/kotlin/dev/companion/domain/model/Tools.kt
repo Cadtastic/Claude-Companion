@@ -191,9 +191,21 @@ public data class ToolApproval(
     val serverId: String,
     val toolName: String,
     val title: String,
-    /** The arguments as compact JSON, cut to fit the small screen. */
+    /** The arguments as compact JSON, cut to [ToolApproval.MAX_RAW_CHARS]. */
     val arguments: String,
-)
+    /** The arguments flattened to readable name and value pairs, every value shown. */
+    val details: List<ToolArgument> = emptyList(),
+    /** How long the person has to answer once the question has been shown and spoken. */
+    val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+) {
+    public companion object {
+        public const val MAX_RAW_CHARS: Int = 2_000
+        public const val DEFAULT_TIMEOUT_MILLIS: Long = 20_000
+    }
+}
+
+/** One argument of a tool call: a dotted path such as `target.entity_id` and its value as text. */
+public data class ToolArgument(val name: String, val value: String)
 
 /** Progress of one tool use, shown while Claude works. */
 public enum class ToolStage { WAITING_FOR_APPROVAL, RUNNING, DONE, FAILED, DECLINED }

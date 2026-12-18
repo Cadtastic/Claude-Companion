@@ -7,6 +7,8 @@ import dev.companion.domain.model.ToolResult
 import dev.companion.domain.model.ToolServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -20,15 +22,18 @@ import okhttp3.tls.HeldCertificate
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import java.net.InetAddress
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StreamableHttpToolServerClientTest {
     private lateinit var server: MockWebServer
     private lateinit var client: StreamableHttpToolServerClient
     private lateinit var tools: ToolServer
+    private lateinit var clientTls: HandshakeCertificates
 
     @BeforeEach
     fun setUp() {
@@ -36,13 +41,12 @@ class StreamableHttpToolServerClientTest {
         val localhost = InetAddress.getByName("localhost").canonicalHostName
         val certificate = HeldCertificate.Builder().addSubjectAlternativeName(localhost).build()
         val serverTls = HandshakeCertificates.Builder().heldCertificate(certificate).build()
-        val clientTls = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
+        clientTls = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
         server = MockWebServer().apply { useHttps(serverTls.sslSocketFactory(), false) }
         server.start()
         client =
             StreamableHttpToolServerClient(
                 OkHttpClient.Builder().sslSocketFactory(clientTls.sslSocketFactory(), clientTls.trustManager).build(),
-                ioDispatcher = Dispatchers.Unconfined,
             )
         tools = ToolServer("home", server.url("/api/mcp").toString(), token = "tok")
     }
@@ -186,6 +190,47 @@ class StreamableHttpToolServerClientTest {
 
         assertTrue(result.isError)
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `an event stream without line ends stops at the size cap`() = runTest {
+        val small =
+            StreamableHttpToolServerClient(
+                OkHttpClient.Builder().sslSocketFactory(clientTls.sslSocketFactory(), clientTls.trustManager).build(),
+                maxBodyBytes = 1_024,
+            )
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "text/event-stream").setBody(
+                "data: " + "x".repeat(10_000),
+            ),
+        )
+
+        val listing = small.listTools(tools)
+
+        assertEquals(ToolListing.Failed(ToolError.PROTOCOL, "response too large"), listing)
+    }
+
+    @Test
+    fun `a cancelled call gives up the socket at once`() = runTest {
+        server.enqueue(json("""{"jsonrpc":"2.0","id":1,"result":{"tools":[]}}""").setHeadersDelay(3, TimeUnit.SECONDS))
+
+        val started = System.nanoTime()
+        val outcome = withContext(Dispatchers.Default) { withTimeoutOrNull(300) { client.listTools(tools) } }
+
+        assertNull(outcome)
+        assertTrue(System.nanoTime() - started < TimeUnit.SECONDS.toNanos(2))
+    }
+
+    @Test
+    fun `saved tokens only follow the same scheme, host and port`() {
+        assertTrue(
+            StreamableHttpToolServerClient.sameOrigin("https://Home.example/api/mcp", "https://home.example:443/other"),
+        )
+        assertFalse(StreamableHttpToolServerClient.sameOrigin("https://home.example/mcp", "https://evil.example/mcp"))
+        assertFalse(
+            StreamableHttpToolServerClient.sameOrigin("https://home.example/mcp", "https://home.example:8443/mcp"),
+        )
+        assertFalse(StreamableHttpToolServerClient.sameOrigin("https://home.example/mcp", "http://home.example/mcp"))
     }
 
     private fun json(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)

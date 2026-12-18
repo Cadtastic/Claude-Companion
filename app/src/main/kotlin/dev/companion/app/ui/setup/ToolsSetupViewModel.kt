@@ -77,7 +77,7 @@ constructor(
     val state: StateFlow<State> = mutableState.asStateFlow()
 
     // Saved tokens stay in memory only while this screen is open, so editing a server need not re-enter them.
-    private var savedTokens: Map<String?, String?> = emptyMap()
+    private var savedServers: Map<String, ToolServer> = emptyMap()
 
     init {
         viewModelScope.launch { reload(message = null) }
@@ -192,8 +192,17 @@ constructor(
             fail("Use the server's https:// MCP address.")
             return null
         }
-        val savedToken = savedTokens[editing.originalId]
-        val token = typedToken.trim().ifEmpty { null } ?: savedToken.takeIf { editing.hasSavedToken }
+        val saved = editing.originalId?.let(savedServers::get)?.takeIf { editing.hasSavedToken }
+        val typed = typedToken.trim().ifEmpty { null }
+        // A saved token only ever goes back to the host it was typed for.
+        if (typed == null &&
+            saved?.token != null &&
+            !StreamableHttpToolServerClient.sameOrigin(saved.url, editing.url)
+        ) {
+            fail("The address points to another server now: type its token again, or forget the saved one.")
+            return null
+        }
+        val token = typed ?: saved?.token
         return ToolServer(
             id = id,
             url = editing.url.trim(),
@@ -205,7 +214,7 @@ constructor(
     }
 
     private suspend fun safeServers(): List<ToolServer> = try {
-        store.servers.first().also { list -> savedTokens = list.associate { it.id to it.token } }
+        store.servers.first().also { list -> savedServers = list.associateBy { it.id } }
     } catch (e: IOException) {
         emptyList()
     } catch (e: ProviderException) {

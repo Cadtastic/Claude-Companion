@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -146,12 +147,25 @@ private fun ToolConfirmCard(approval: ToolApproval, onAnswer: (Boolean) -> Unit)
             color = MaterialTheme.colorScheme.onTertiaryContainer,
         )
         Text(
-            "${approval.serverId} · ${approval.arguments}",
+            "${approval.serverId} · ${approval.toolName}",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onTertiaryContainer,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
         )
+        // Every value is listed and the list scrolls, so nothing the tool will act on is hidden.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 96.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            approval.details.forEach { argument ->
+                Text(
+                    "${argument.name}: ${argument.value}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(onClick = { onAnswer(true) }) { Text("Allow (PTT)") }
             TextButton(onClick = { onAnswer(false) }) { Text("Skip (wheel)") }
