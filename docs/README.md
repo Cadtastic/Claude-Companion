@@ -8,6 +8,7 @@
 | [features.md](features.md) | Feature catalogue with acceptance criteria. |
 | [roadmap.md](roadmap.md) | Milestones and exit criteria. |
 | [flashing.md](flashing.md) | Runbook: stock R1 to Android GSI, and back. |
+| [security.md](security.md) | Threat model and hardening checklist for a de-Googled R1. |
 | [configuration.md](configuration.md) | Everything a forker sets: secrets, key map, modes, integrations. |
 | [contributing.md](contributing.md) | Ground rules, doc conventions, PR process. |
 | [changelog.md](changelog.md) | What changed, release by release. |

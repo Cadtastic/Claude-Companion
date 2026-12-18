@@ -10,8 +10,8 @@
 ## 1. Summary
 
 Claude Companion turns a Rabbit R1 into a dedicated, hardware-first Claude
-device. The R1 runs a generic Android image, the official Claude app provides
-chat and Claude Duet, and a custom launcher maps Claude features onto the R1's
+device. The R1 runs a hardened, de-Googled Android image, Claude Duet runs in
+a hardened browser, and a custom launcher maps Claude features onto the R1's
 push-to-talk (PTT) button, scroll wheel, rotating camera and sensors.
 
 ## 2. Problem
@@ -28,7 +28,7 @@ push-to-talk (PTT) button, scroll wheel, rotating camera and sensors.
 | ID | Goal |
 |----|------|
 | G1 | One-handed, eyes-optional access to Claude through PTT and the wheel. |
-| G2 | Run the official Claude app and Duet on the R1 without modifying them. |
+| G2 | Run Claude Duet on the R1, unmodified, on a hardened OS with no Google apps or services. |
 | G3 | Make the R1 the fastest way to see and answer Duet approvals. |
 | G4 | Anyone with an R1 can fork, configure and install it without code changes. |
 | G5 | No personal data or secrets ever enter the repository. |
@@ -36,6 +36,7 @@ push-to-talk (PTT) button, scroll wheel, rotating camera and sensors.
 ## 4. Non-goals
 
 - Re-implementing or reverse-engineering Duet or the Claude app.
+- Bypassing Play Integrity or other app-attestation checks.
 - Supporting devices other than the R1 in v1 (the code should not prevent it).
 - Running a language model on the device.
 - Shipping a hosted backend that users must trust. Any proxy is self-hosted
@@ -83,7 +84,7 @@ Feature details and acceptance criteria are in [features.md](features.md).
 | FR-4 | Responses stream to screen as they arrive and are spoken via TTS; any PTT press interrupts speech. | F1 |
 | FR-5 | Conversation history persists locally and can be cleared from settings. | F1 |
 | FR-6 | The Look card captures a still image and sends it with the spoken question. | F2 |
-| FR-7 | A double-press of PTT (configurable) opens the Claude app / Duet. | F5 |
+| FR-7 | A double-press of PTT (configurable) opens Duet in the configured browser. | F5 |
 | FR-8 | With user-granted notification access, Duet notifications are shown as cards. | F5 |
 | FR-9 | Dock mode activates on charge (configurable) and shows time, next event and pending Duet items. | F6 |
 | FR-10 | Model IDs, personas and system prompts are configurable, not hard-coded. | F1, F3 |
@@ -98,7 +99,7 @@ Feature details and acceptance criteria are in [features.md](features.md).
 | NFR-2 | Usability | Every P0 flow works one-handed using only PTT and the wheel; touch is optional. |
 | NFR-3 | Readability | Layouts are legible on a 2.88" screen at the documented density. |
 | NFR-4 | Privacy | No telemetry. Audio and images are sent only to the configured Claude endpoint, only on explicit user action. |
-| NFR-5 | Security | Secrets never in source, logs or backups; Keystore-backed storage. |
+| NFR-5 | Security | Secrets never in source, logs or backups; Keystore-backed storage. The device follows the hardening baseline in [security.md](security.md); the launcher uses no Google services. |
 | NFR-6 | Portability | No R1-specific code outside the hardware adapter module. |
 | NFR-7 | Maintainability | Clean Architecture: domain module has no Android dependencies and is unit-tested. |
 | NFR-8 | Battery | Idle launcher holds no wake locks; sensors used only while a feature needs them. |
@@ -115,16 +116,17 @@ Personal-device project, so metrics are qualitative checks:
 ## 10. Assumptions and dependencies
 
 - The R1 bootloader can be unlocked through Rabbit's developer mode and an
-  Android 14 GSI with Google Play runs on it (community-reported).
-- The official Claude Android app installs from the Play Store and Duet is
-  available on the user's plan and country.
+  Android 14 GSI runs on it (community-reported).
+- Duet's web client works in IronFox on the R1 and Duet is available on the
+  user's plan and country.
 - Anthropic's Java SDK is usable from Kotlin on Android.
-- Android's on-device or Google speech recognition service is available on the GSI.
+- A speech-to-text engine that does not need Google is good enough for F1.
 
 ## 11. Risks
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
+| Duet web client sends no push without Google, or blocks the browser | F5 reduced to open Duet | Test in M1; fall back to "open Duet"; revisit if Anthropic changes its client. |
 | Duet UI unusable on 2.88" screen | F5/G2 weakened | Density tuning; fall back to a Claude API "Duet-lite" mode. |
 | Duet notifications lack actionable content | F5 reduced to alert + open | Ship the fallback; revisit if Duet gains an API. |
 | PTT not exposed as a key event on the GSI | F1 blocked | Key map discovery tool; accessibility-service or root fallback. |

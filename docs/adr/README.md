@@ -7,8 +7,10 @@ supersedes the old one.
 
 | # | Decision | Status |
 |---|----------|--------|
-| [0001](0001-android-gsi-platform.md) | Run an Android GSI instead of rabbitOS | Accepted |
-| [0002](0002-duet-via-official-app.md) | Use Duet through the official Claude app | Accepted |
+| [0001](0001-android-gsi-platform.md) | Run an Android GSI instead of rabbitOS | Accepted (Google apps part superseded by 0006) |
+| [0002](0002-duet-via-official-app.md) | Use Duet through the official Claude app | Superseded by 0007 |
 | [0003](0003-kotlin-clean-architecture.md) | Kotlin, Compose and Clean Architecture modules | Accepted |
 | [0004](0004-direct-api-optional-proxy.md) | Call the Claude API directly; proxy is optional | Proposed |
 | [0005](0005-public-domain-and-repo-hygiene.md) | Public domain license and repo hygiene rules | Accepted |
+| [0006](0006-hardened-degoogled-os.md) | Run a hardened, de-Googled GSI | Accepted |
+| [0007](0007-duet-via-web.md) | Use Duet through its web client in a hardened browser | Accepted |

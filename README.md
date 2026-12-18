@@ -1,7 +1,7 @@
 # Claude Companion for the Rabbit R1
 
 Turn a Rabbit R1 into a pocket Claude companion. The R1 is flashed to a
-standard Android image, runs the official Claude app (including Claude Duet),
+de-Googled, hardened Android image, runs Claude Duet in a hardened browser,
 and gets a custom home-screen launcher that puts Claude on the R1's own
 hardware: the push-to-talk button, the scroll wheel, the rotating camera and
 the motion sensors.
@@ -17,26 +17,28 @@ use without looking, a camera that flips around and a small desk-friendly
 shape. On its stock software it is mostly a chatbot in a box. This project
 keeps the hardware and swaps the brain for Claude:
 
-- **Claude Duet** comes from the official Claude Android app. Duet runs on
-  Anthropic's cloud, so the R1's modest chip is not a problem. Duet has no
+- **Claude Duet** runs from its web client in a hardened browser. Duet runs
+  on Anthropic's cloud, so the R1's modest chip is not a problem. Duet has no
   public API, so this project does not try to drive it; it opens it and, where
   possible, surfaces its notifications.
+- **No Google.** The R1 runs a vanilla LineageOS image with no Google apps,
+  Play services or root, hardened along the lines of GrapheneOS as far as the
+  hardware allows. See [docs/security.md](docs/security.md) for what that does
+  and doesn't protect against.
 - **Everything hardware-native** comes from our launcher, which calls the
   Claude API directly.
 
 ## How it fits together
 
-```
-┌──────────────────────── Rabbit R1 (Android 14 GSI) ─────────────────────────┐
-│                                                                             │
-│  Claude Companion launcher (this repo)        Official Claude app           │
-│  ┌──────────────────────────────────────┐     ┌──────────────────────────┐  │
-│  │ PTT / wheel / camera / sensors       │     │ Chat, Claude Duet        │  │
-│  │ Home cards, voice, vision            │────▶│ (opened via intent)      │  │
-│  └──────────────────┬───────────────────┘     └────────────┬─────────────┘  │
-└─────────────────────┼──────────────────────────────────────┼────────────────┘
-                      ▼                                      ▼
-               Claude API (your key)                 Anthropic cloud (Duet)
+```mermaid
+flowchart TB
+  subgraph R1["Rabbit R1: de-Googled Android 14 GSI"]
+    L["Claude Companion launcher (this repo)<br/>PTT, wheel, camera, sensors<br/>Home cards, voice, vision"]
+    B["Hardened browser (IronFox)<br/>Claude Duet at claude.ai/duet"]
+    L -- "opens via intent" --> B
+  end
+  L -- "HTTPS, your API key" --> API["Claude API"]
+  B -- "HTTPS" --> Cloud["Anthropic cloud (Duet)"]
 ```
 
 ## Planned features
@@ -60,13 +62,17 @@ Details and open questions for each are in [docs/features.md](docs/features.md).
 ## Getting started
 
 1. **Flash the R1.** Follow [docs/flashing.md](docs/flashing.md). It covers the
-   backup, the official bootloader unlock, flashing the Android GSI and how to
-   go back to stock. Flashing voids the warranty and wipes the device.
-2. **Check the hardware on your unit.** Capture your key codes and pick a
+   backup, the official bootloader unlock, flashing the de-Googled Android GSI
+   and how to go back to stock. Flashing voids the warranty and wipes the
+   device.
+2. **Harden it.** Work through the checklist in
+   [docs/security.md](docs/security.md).
+3. **Check the hardware on your unit.** Capture your key codes and pick a
    screen density, as described in [docs/configuration.md](docs/configuration.md).
-3. **Install the Claude app** from the Play Store and sign in if you want Duet.
-   Duet needs an eligible Claude plan and is not offered in every country.
-4. **Build and install the launcher.** Instructions will land with the first
+4. **Open Duet** at `claude.ai/duet` in IronFox and sign in, if you want
+   Duet. Duet needs an eligible Claude plan and is not offered in every
+   country.
+5. **Build and install the launcher.** Instructions will land with the first
    launcher release.
 
 ### What you need
@@ -95,6 +101,7 @@ All maintained documentation lives in [docs/](docs/README.md):
 - [Features](docs/features.md)
 - [Roadmap](docs/roadmap.md)
 - [Flashing runbook](docs/flashing.md)
+- [Security and hardening](docs/security.md)
 - [Configuration](docs/configuration.md)
 - [Contributing and repo conventions](docs/contributing.md)
 - [Changelog](docs/changelog.md)

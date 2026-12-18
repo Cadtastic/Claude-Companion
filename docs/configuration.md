@@ -77,7 +77,9 @@ are plain strings, so new Claude models need no code change.
 
 | Setting | Default | Notes |
 |---------|---------|-------|
-| Claude app package | official Claude app package | Used for Duet handoff and notification filtering (F5). |
+| Duet browser package | IronFox's package name | Browser that opens Duet and whose notifications the pager reads (F5, ADR-0007). |
+| Duet URL | `https://claude.ai/duet` | Opened by the Duet handoff. |
+| Duet notification origin | `claude.ai` | Only browser notifications from this site become pager cards. |
 | Proxy base URL | empty (direct API) | F10, see ADR-0004. |
 | Voice capture target | none | F9 |
 | Calendar source | device calendar | F6 |
