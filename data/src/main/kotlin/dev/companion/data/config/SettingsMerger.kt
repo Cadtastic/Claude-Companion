@@ -6,6 +6,7 @@ import dev.companion.domain.model.CalendarSettings
 import dev.companion.domain.model.CalendarSourceType
 import dev.companion.domain.model.CameraLens
 import dev.companion.domain.model.CameraMotorSettings
+import dev.companion.domain.model.CameraReportSettings
 import dev.companion.domain.model.CameraSettings
 import dev.companion.domain.model.CaptureSettings
 import dev.companion.domain.model.CompanionSettings
@@ -90,8 +91,47 @@ public object SettingsMerger {
         reminders = overlayReminders(base.reminders, top.reminders),
         tools = overlayTools(base.tools, top.tools),
         power = overlayPower(base.power, top.power),
+        cameraReport = overlayCameraReport(base.cameraReport, top.cameraReport),
         panic = overlayPanic(base.panic, top.panic),
     )
+
+    private fun overlayCameraReport(base: CameraReportLayer?, top: CameraReportLayer?): CameraReportLayer? {
+        if (base == null || top == null) return top ?: base
+        return CameraReportLayer(
+            enabled = top.enabled ?: base.enabled,
+            modeId = top.modeId ?: base.modeId,
+            apiBaseUrl = top.apiBaseUrl ?: base.apiBaseUrl,
+            noteWebUrl = top.noteWebUrl ?: base.noteWebUrl,
+            maxFixAccuracyMeters = top.maxFixAccuracyMeters ?: base.maxFixAccuracyMeters,
+            fixTimeoutMs = top.fixTimeoutMs ?: base.fixTimeoutMs,
+            nearbyRadiusMeters = top.nearbyRadiusMeters ?: base.nearbyRadiusMeters,
+            maxTokens = top.maxTokens ?: base.maxTokens,
+            maxListenMs = top.maxListenMs ?: base.maxListenMs,
+            confirmTimeoutMs = top.confirmTimeoutMs ?: base.confirmTimeoutMs,
+            disclosure = top.disclosure ?: base.disclosure,
+            hashtags = top.hashtags ?: base.hashtags,
+        )
+    }
+
+    private fun CameraReportLayer.toCameraReportSettings(): CameraReportSettings {
+        val defaults = CameraReportSettings()
+        return CameraReportSettings(
+            enabled = enabled ?: defaults.enabled,
+            modeId = modeId?.trim()?.takeIf { it.isNotEmpty() },
+            apiBaseUrl =
+            apiBaseUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { if (it.endsWith("/")) it else "$it/" }
+                ?: defaults.apiBaseUrl,
+            noteWebUrl = noteWebUrl?.trim()?.takeIf { it.isNotEmpty() } ?: defaults.noteWebUrl,
+            maxFixAccuracyMeters = maxFixAccuracyMeters ?: defaults.maxFixAccuracyMeters,
+            fixTimeoutMs = fixTimeoutMs ?: defaults.fixTimeoutMs,
+            nearbyRadiusMeters = nearbyRadiusMeters ?: defaults.nearbyRadiusMeters,
+            maxTokens = maxTokens ?: defaults.maxTokens,
+            maxListenMs = maxListenMs ?: defaults.maxListenMs,
+            confirmTimeoutMs = confirmTimeoutMs ?: defaults.confirmTimeoutMs,
+            disclosure = disclosure?.trim() ?: defaults.disclosure,
+            hashtags = hashtags?.trim() ?: defaults.hashtags,
+        )
+    }
 
     private fun overlayPower(base: PowerLayer?, top: PowerLayer?): PowerLayer? {
         if (base == null || top == null) return top ?: base
@@ -422,6 +462,7 @@ public object SettingsMerger {
             reminders = (reminders ?: ReminderLayer()).toReminderSettings(),
             tools = (tools ?: ToolsLayer()).toToolSettings(),
             power = (power ?: PowerLayer()).toPowerSettings(),
+            cameraReport = (cameraReport ?: CameraReportLayer()).toCameraReportSettings(),
             panic = panic.toPanicSettings(),
         )
     }

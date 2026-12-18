@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Report a camera (F15, ADR-0021): `:feature-camerareport` screen
+  (**⚙ Settings › Report a camera**). Photograph a surveillance camera or
+  ALPR; Claude classifies the photo into closed sets; the draft OpenStreetMap
+  note is shown exactly as it would be posted, with suggested tags, open
+  camera notes nearby and a disclosure line. Unsure answers need the
+  person's own words; a rough fix blocks posting; posting needs a wheel press
+  and a PTT confirmation. Anonymous notes, no photo upload, Claude never gets
+  the location. `config/camerareport.json`
+  ([camera-report.md](camera-report.md)).
+
 - Panic and duress button (F17, ADR-0023, [panic.md](panic.md)): five quick
   PTT presses on any screen start a five-second countdown (wheel, Cancel or
   Back stops it), then an alert with your message, location, a map link and

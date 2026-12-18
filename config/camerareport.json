@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "modeId": "",
+  "apiBaseUrl": "https://api.openstreetmap.org/api/0.6/",
+  "noteWebUrl": "https://www.openstreetmap.org/note/",
+  "maxFixAccuracyMeters": 25,
+  "fixTimeoutMs": 30000,
+  "nearbyRadiusMeters": 50,
+  "maxTokens": 1024,
+  "maxListenMs": 20000,
+  "confirmTimeoutMs": 30000,
+  "disclosure": "Seen in person. The photo was checked with an AI assistant, and I read this note before posting it.",
+  "hashtags": "#surveillance"
+}

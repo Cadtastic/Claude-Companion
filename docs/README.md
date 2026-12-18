@@ -15,6 +15,7 @@
 | [tools.md](tools.md) | Your own tools: adding MCP servers, permissions, confirmations, privacy. |
 | [panic.md](panic.md) | Panic and duress button: contacts, PINs, what contacts receive, limits. It never calls 911. |
 | [battery.md](battery.md) | Battery life: settings after flashing, measuring standby drain, what the launcher does. |
+| [camera-report.md](camera-report.md) | Report a camera: photograph an ALPR or CCTV camera and post an OpenStreetMap note. |
 | [cellular.md](cellular.md) | Away from Wi-Fi: SIM and APN setup, data saver, offline queue, troubleshooting. |
 | [configuration.md](configuration.md) | Everything a forker sets: secrets, key map, modes, integrations. |
 | [development.md](development.md) | Build, test and run the launcher; module map. |

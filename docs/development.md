@@ -39,6 +39,8 @@ flowchart LR
     capture --> domain
     app --> devpager[":feature-devpager"]
     devpager --> domain
+    app --> camerareport[":feature-camerareport"]
+    camerareport --> domain
     dataAndroid --> data
     data --> domain[":domain"]
     hardware --> domain
@@ -55,6 +57,7 @@ flowchart LR
 | `:feature-capture` | Android library | Voice capture (F9) screen, setup page and ViewModels. |
 | `:feature-dock` | Android library | Desk dock (F6) screen and ViewModel ([dock.md](dock.md)). |
 | `:feature-devpager` | Android library | Dev pager (F8) screen and ViewModel ([dev-pager.md](dev-pager.md)). |
+| `:feature-camerareport` | Android library | Report a camera (F15) screen and ViewModel ([camera-report.md](camera-report.md)). |
 | `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, walkie-talkie screen with the mode dial, settings screen, debug screen, navigation. |
 
 Features arrive as `:feature-*` modules that depend on `:domain` only.
