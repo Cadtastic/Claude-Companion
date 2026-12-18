@@ -23,6 +23,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!--
+        Security guard (F12, ADR-0020): home Bluetooth devices are matched on connect. Runtime permission,
+        asked on the guard screen. No scanning permission: the guard itself never scans.
+    -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
     <uses-feature
         android:name="android.hardware.location.gps"
         android:required="false" />
@@ -70,6 +76,11 @@
 
         <service
             android:name=".reminders.LocationReminderService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <service
+            android:name=".guard.GuardService"
             android:exported="false"
             android:foregroundServiceType="location" />
     </application>

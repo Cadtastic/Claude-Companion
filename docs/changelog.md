@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Security guard (F12, ADR-0020): one switch (off, on, auto) for the
+  battery-heavy privacy and security features, under **⚙ Settings ›
+  Security guard**. Auto pauses them at home, recognised by home Wi-Fi, a
+  home Bluetooth device or a marked place, all sealed on the device. The
+  critical battery tier pauses the guard. Features join through
+  `GuardedFeature`; `config/guard.json` tunes timings and per-feature
+  switches ([guard.md](guard.md)).
 - Report a camera (F15, ADR-0021): `:feature-camerareport` screen
   (**⚙ Settings › Report a camera**). Photograph a surveillance camera or
   ALPR; Claude classifies the photo into closed sets; the draft OpenStreetMap

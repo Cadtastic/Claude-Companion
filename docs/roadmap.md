@@ -12,5 +12,6 @@ Milestones are ordered; each ends with something usable on a real R1.
 | **M5. Desk dock (F6)** | Dock dashboard while charging. | v1 feature set (F1, F2, F5, F6) complete and tested on device. |
 | **M6. v2 first wave (F3, F4, F9)** | Mode dial with a settings screen, gestures, voice capture to configured targets. | Each feature passes its acceptance criteria on device. |
 | **M7. v2 second wave (F7, F8, F10, F11)** | Cellular and offline queue, dev pager, your own tools over MCP, location reminders. | Each feature passes its acceptance criteria on device. |
+| **M8. Privacy and security (F12 to F18)** | Security guard master switch, plate-reader camera alerts, tracker detection, report a camera, photo privacy, panic button, hotel check. | Each feature passes its acceptance criteria on device; the guard's battery cost is measured. |
 
 See [changelog.md](changelog.md) for what has shipped.
