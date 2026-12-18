@@ -58,6 +58,7 @@ flowchart TB
 | 9 | Voice capture | Ramble into PTT and get tasks or notes filed where you keep them |
 | 10 | Your own tools | Claude uses your own MCP servers, asking before actions |
 | 11 | Location reminders | GPS-triggered reminders |
+| 16 | Photo privacy guard | Faces and plates hidden on the device before photos leave; camera off in places you mark |
 
 Details and open questions for each are in [docs/features.md](docs/features.md).
 

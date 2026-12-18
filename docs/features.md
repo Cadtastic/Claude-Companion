@@ -216,3 +216,22 @@ on the device.
 - **Open:** device test of providers, time to first fix and battery drain;
   a shortcut from the walkie-talkie screen; editing a place's radius on the
   device.
+
+## F16. Photo privacy guard (P2)
+
+Faces and number plates are hidden on the device before a photo leaves it,
+and the camera stays off in saved places marked sensitive.
+
+- **Acceptance:** no Look photo reaches Claude, the offline queue or history
+  without passing detection; a photo that cannot be checked is dropped;
+  detection uses no Google services; inside a marked place the camera does
+  not open; nothing runs in the background.
+- **Status:** implemented (ADR-0022, [privacy.md](privacy.md)). YuNet face
+  and LPD-YuNet plate models from the OpenCV model zoo run with ONNX Runtime
+  on the CPU, downloaded on first use and pinned by SHA-256. Places saved for
+  reminders are marked under **⚙ Settings › Privacy guard**; the camera (and
+  optionally the microphone) refuses to start inside them. Tuning in
+  `config/privacy.json`.
+- **Open:** device test of detection speed and accuracy on the R1 camera;
+  US plates (the plate model was trained on Chinese plates); screens and
+  documents; marking a place without saving a reminder place first.

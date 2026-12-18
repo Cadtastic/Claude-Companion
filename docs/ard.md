@@ -116,6 +116,10 @@ interface ReminderAlerts    { suspend fun alert(reminder: LocationReminder, plac
 interface ToolServerStore   { val servers: Flow<List<ToolServer>>; suspend fun save(servers: List<ToolServer>) }  // F10, sealed
 interface ToolServerClient  { suspend fun listTools(server: ToolServer): ToolListing; suspend fun callTool(server: ToolServer, tool: McpTool, argumentsJson: String): ToolResult }
 fun interface ToolApprover  { suspend fun approve(approval: ToolApproval): Boolean }  // PTT allows, wheel or timeout declines
+interface ImageCodec        { suspend fun decode(image: ImageBytes): PixelImage; suspend fun encode(image: PixelImage, jpegQuality: Int): ImageBytes }  // F16
+interface SensitiveRegionDetector { val state: StateFlow<GuardModelState>; suspend fun prepare(): GuardModelState; suspend fun detect(image: PixelImage, kinds: Set<RegionKind>): List<SensitiveRegion> }
+interface SensitivePlaceMarks { val marked: Flow<Set<String>>; suspend fun mark(placeId: String, sensitive: Boolean); suspend fun clearAll() }
+interface TensorSessionFactory { fun open(model: File): TensorSession }  // ONNX Runtime in :hardware (ADR-0022)
 ```
 
 Features depend only on these interfaces (Dependency Inversion). Each adapter
@@ -410,6 +414,40 @@ sequenceDiagram
    the launcher is visible, runs `GeofenceMonitor` until no reminder waits.
    `LocationPolicy` asks for rarer, cheaper fixes the farther the nearest
    place is, and on low battery.
+
+**Photo privacy guard (F16)**
+
+```mermaid
+sequenceDiagram
+    participant Feat as Look (any CameraPort user)
+    participant G as GuardedCameraPort
+    participant P as SensitivePlaceCheck
+    participant Cam as CameraXCameraPort
+    participant R as PhotoRedactor
+    participant D as SensitiveRegionDetector
+    Feat->>G: capture()
+    G->>P: check(CAMERA)
+    alt inside a marked place
+        P-->>G: Blocked
+        G-->>Feat: CameraException(BLOCKED_HERE)
+    else allowed
+        G->>Cam: capture()
+        Cam-->>G: photo
+        G->>R: redact(photo)
+        R->>D: detect(pixels, faces and plates)
+        D-->>R: regions
+        R-->>G: redacted photo, or PrivacyGuardException
+        G-->>Feat: redacted photo, or CameraException(PRIVACY_GUARD_NOT_READY)
+    end
+```
+
+1. The composition root binds `CameraPort` and `SpeechToText` to the
+   guarded decorators, so every feature is covered (ADR-0022).
+2. Detection runs YuNet and LPD-YuNet with ONNX Runtime on the CPU; models
+   are downloaded on first use and pinned by SHA-256. The guard fails
+   closed.
+3. `SensitivePlaceCheck` reads one location fix on demand, only when a
+   saved place is marked sensitive; there is no watcher.
 
 ## 6. Quality attribute scenarios
 

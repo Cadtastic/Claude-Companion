@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Photo privacy guard (F16, ADR-0022, [privacy.md](privacy.md)): faces and
+  number plates are covered on the device before a Look photo is sent,
+  queued or saved, using the OpenCV zoo's YuNet and LPD-YuNet models on ONNX
+  Runtime (downloaded on first use, pinned by SHA-256). A photo that cannot
+  be checked is dropped. Saved places can be marked sensitive under
+  **Settings › Privacy guard**; inside them the camera (and optionally the
+  microphone) stays off. `config/privacy.json`.
 - Power policy (ADR-0019): one battery tier (normal, saver, critical) for
   every feature, from the battery level, the system battery saver and
   `config/power.json`. Gestures pause below 30%; location fixes get rarer
