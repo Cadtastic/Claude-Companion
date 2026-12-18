@@ -44,6 +44,7 @@ fun SettingsScreen(
     onOpenReminders: () -> Unit,
     onOpenTools: () -> Unit,
     onOpenCameraReport: () -> Unit,
+    onOpenRoomCheck: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val dial by viewModel.dial.collectAsStateWithLifecycle()
@@ -80,6 +81,14 @@ fun SettingsScreen(
 
         Section("Location reminders") {
             TextButton(onClick = onOpenReminders) { Text("Places and reminders") }
+        }
+
+        Section("Room check") {
+            Text(
+                "Look for hidden cameras and fake Wi-Fi in a hotel room or rental.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenRoomCheck) { Text("Check this room") }
         }
 
         Section("Your tools") {
