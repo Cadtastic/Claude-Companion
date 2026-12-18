@@ -109,13 +109,13 @@ an issue or PR so the defaults improve for everyone.
 ## 6. Harden the device
 
 Work through the checklist in [security.md](security.md): passphrase, apps
-from F-Droid only, radios and USB debugging off when you're done, private DNS.
-Leave USB debugging on until you finish section 7.
+from F-Droid only, radios off, private DNS. Turn USB debugging off last,
+after you've captured key codes (section 5) and finished any other `adb` work.
 
 ## 7. Check Duet in the browser
 
 1. Install **IronFox** and the **Sunup** UnifiedPush distributor from F-Droid.
-   In IronFox, turn on **Settings → Miscellaneous → Use UnifiedPush**.
+   Turn on UnifiedPush in IronFox's settings.
 2. Open `https://claude.ai/duet`, sign in, and allow notifications for
    `claude.ai` when asked. Duet needs an eligible plan and region.
 3. Check: readable at your density, voice input works, Duet's browser view is

@@ -117,7 +117,7 @@ has a fake in a shared test-fixtures source set.
 |-----------|----------|----------|
 | Performance | PTT release on Wi-Fi | First token on screen ≤ 2 s; streaming, no blocking UI work. |
 | Modifiability | Port to another device | Replace `:hardware` key map and adapters only. |
-| Security | Device lost | API key unusable off-device (Keystore, non-exportable); revoke in console. Hardening baseline in [security.md](security.md). |
+| Security | Device lost | API key not extractable by copying storage (Keystore, non-exportable); revoke in console if lost or tampering is suspected. Hardening baseline in [security.md](security.md). |
 | Availability | No network | Clear offline state; queued voice capture (P1). |
 | Testability | CI run | Domain and ViewModel tests run on JVM without a device. |
 

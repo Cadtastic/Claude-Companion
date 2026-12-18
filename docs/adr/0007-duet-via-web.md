@@ -27,7 +27,7 @@ has no public API.
 
 - Duet works as Anthropic ships it on the web, without Play Integrity checks
   that an unlocked device cannot pass.
-- Push needs a UnifiedPush distributor app (IronFox recommends Sunup) and site
+- Push needs a UnifiedPush distributor app (Sunup is reported to work) and site
   notifications must be allowed for `claude.ai`. Whether Duet's web client
   sends web push at all is unverified and is part of the M1 device test. If it
   does not, F5 falls back to "open Duet" with no alerts.

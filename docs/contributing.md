@@ -20,7 +20,7 @@ public domain under the [Unlicense](../LICENSE).
 - All maintained documentation lives in `docs/`. The README in the repo root is
   the only exception.
 - File names are lowercase kebab-case: `docs/flashing.md`,
-  `docs/adr/0006-short-title.md`.
+  `docs/adr/0008-short-title.md`.
 - Tools and agents sometimes write documents into dot-directories (for example
   `.superpowers/`, `.claude/`). Those directories are git-ignored. If such a
   document needs to be kept, move it into `docs/`, rename it to the convention

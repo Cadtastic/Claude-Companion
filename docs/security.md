@@ -81,9 +81,11 @@ in this repo assume all of them.
 
 ### Browser for Duet
 
-- [ ] Install **IronFox** and a UnifiedPush distributor (IronFox recommends
-      Sunup) from F-Droid. In IronFox, turn on **Settings → Miscellaneous →
-      Use UnifiedPush**, then allow notifications for `claude.ai` only.
+- [ ] Install **IronFox** and a UnifiedPush distributor (Sunup is the one
+      reported to work) from F-Droid. Turn on UnifiedPush in IronFox's
+      settings, then allow notifications for `claude.ai` only. Some users
+      report notifications arriving only after IronFox is opened, so check
+      background delivery during the M1 test.
       See [ADR-0007](adr/0007-duet-via-web.md).
 
 ### Claude credentials
@@ -101,6 +103,8 @@ in this repo assume all of them.
 - [ ] Check the builder's download page monthly. To update, flash only the
       new `system` image (section 3 of [flashing.md](flashing.md) without
       `fastboot -w`), which keeps your data. Back up anything important first.
+      Only do this within the same LineageOS version; moving to a new major
+      version needs a wipe.
 - [ ] Note the Android security patch level after each update
       (**Settings → About → Android version**). Vendor and kernel patches will
       not change.
