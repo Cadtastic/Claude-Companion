@@ -49,8 +49,9 @@ Questions to settle:
 - **Schemas are exported and committed** to `data-android/schemas/`.
   Each version bump needs a `Migration` in `HistoryMigrations`.
   `HistoryDatabaseMigrationTest` (Robolectric) checks that the committed
-  schema matches the code and that every older version migrates. Only a
-  downgrade (side-loading an older build) may drop history.
+  schema matches the code and that every older version migrates, and CI
+  fails if a build changes the committed schema. Only a downgrade
+  (side-loading an older build) may drop history.
 
 ```mermaid
 flowchart LR
@@ -88,7 +89,12 @@ sequenceDiagram
   Keystore will decrypt for the app. Short retention is the main defence
   there, which is why the defaults are small.
 - Conversation IDs and message times are visible in the database file. They
-  are needed to apply retention without the key.
+  are needed to apply retention without the key. Timestamps more than a day
+  in the future (a wrong clock) are treated as expired.
+- History never breaks a conversation: Keystore or database failures are
+  reported (without content) and the message is simply not saved.
+- `AskClaude` saves a turn and its answer in two calls; if `persist` flips
+  between them, they can land in different stores. Harmless, and accepted.
 - Each read decrypts through the Keystore. An in-memory cache of 256 opened
   messages keeps observing a conversation cheap.
 - Room 3 and Robolectric come from Google Maven, so `:data-android` builds

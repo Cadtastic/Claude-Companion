@@ -31,6 +31,17 @@ jobs:
       - name: Build
         run: ./gradlew build --stacktrace
 
+      # Room regenerates exported schemas on every build. A change here means the
+      # database schema changed without a committed schema and migration (ADR-0011).
+      - name: Check Room schemas are committed
+        run: |
+          if [ -n "$(git status --porcelain -- data-android/schemas)" ]; then
+            git status --porcelain -- data-android/schemas
+            git diff -- data-android/schemas
+            echo "::error::Room schema changed. Bump HistoryDatabase.VERSION, add a migration and commit data-android/schemas."
+            exit 1
+          fi
+
       - name: Show lint findings
         if: failure()
         run: find . -path '*/build/reports/*' -name 'lint-results-*.txt' -exec cat {} + || true
@@ -42,11 +53,6 @@ jobs:
           name: reports
           path: '**/build/reports/'
           retention-days: 7
-
-      # TEMP: print the generated Room schema so it can be committed. Remove before merge.
-      - name: Print Room schemas
-        if: always()
-        run: find data-android/schemas -type f -print -exec sh -c 'echo "BEGIN-SCHEMA $1"; base64 -w0 "$1"; echo; echo END-SCHEMA' _ {} \;
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v6
