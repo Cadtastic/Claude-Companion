@@ -20,7 +20,12 @@ public class DescribeImage(private val askClaude: AskClaude) {
         modeId: String? = null,
     ): Flow<ChatDelta> {
         require(question.isNotBlank()) { "question must not be blank" }
-        val message = Message(Role.USER, listOf(ContentPart.Image(image), ContentPart.Text(question.trim())))
-        return askClaude(conversationId, message, modeId)
+        return askClaude(conversationId, message(image, question), modeId)
+    }
+
+    public companion object {
+        /** The user turn sent for [image] and [question]; also what the offline queue keeps (F7). */
+        public fun message(image: ImageBytes, question: String): Message =
+            Message(Role.USER, listOf(ContentPart.Image(image), ContentPart.Text(question.trim())))
     }
 }

@@ -16,6 +16,7 @@ import dev.companion.data.android.KeystoreSecretStore
 import dev.companion.data.android.capture.CaptureStorage
 import dev.companion.data.android.capture.KeystoreCaptureDestinationStore
 import dev.companion.data.android.history.HistoryStorage
+import dev.companion.data.android.network.OutboxStorage
 import dev.companion.data.android.secretsDataStore
 import dev.companion.data.android.settingsDataStore
 import dev.companion.data.anthropic.AnthropicLlmGateway
@@ -39,6 +40,10 @@ import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.PowerStatus
 import dev.companion.domain.motion.MotionGestures
 import dev.companion.domain.motion.QuietAwareTextToSpeech
+import dev.companion.domain.network.DataSaverSettingsRepository
+import dev.companion.domain.network.NetworkPolicy
+import dev.companion.domain.network.OfflineQueue
+import dev.companion.domain.network.OutboxDrainer
 import dev.companion.domain.port.Accelerometer
 import dev.companion.domain.port.BatterySaver
 import dev.companion.domain.port.CalendarAccountStore
@@ -48,6 +53,7 @@ import dev.companion.domain.port.CameraPort
 import dev.companion.domain.port.CaptureDestinationStore
 import dev.companion.domain.port.CaptureInbox
 import dev.companion.domain.port.CaptureOrganizer
+import dev.companion.domain.port.ConnectivityMonitor
 import dev.companion.domain.port.ConversationRepository
 import dev.companion.domain.port.DuetBridge
 import dev.companion.domain.port.DuetNotificationCenter
@@ -55,6 +61,7 @@ import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.LlmGateway
 import dev.companion.domain.port.ModeSelectionStore
 import dev.companion.domain.port.NotificationSilencer
+import dev.companion.domain.port.Outbox
 import dev.companion.domain.port.PowerMonitor
 import dev.companion.domain.port.SecretStore
 import dev.companion.domain.port.SettingsRepository
@@ -77,6 +84,7 @@ import dev.companion.hardware.duet.AndroidDuetNotificationCenter
 import dev.companion.hardware.motion.AndroidAccelerometer
 import dev.companion.hardware.motion.AndroidBatterySaver
 import dev.companion.hardware.motion.AndroidNotificationSilencer
+import dev.companion.hardware.network.AndroidConnectivityMonitor
 import dev.companion.hardware.power.AndroidPowerMonitor
 import dev.companion.hardware.speech.AndroidTextToSpeech
 import dev.companion.hardware.speech.AudioRecordPcmSource
@@ -126,11 +134,24 @@ object AppModule {
     fun settingsOverrideStore(@ApplicationContext context: Context): SettingsOverrideStore =
         DataStoreSettingsOverrideStore(context.settingsDataStore)
 
+    // Away from Wi-Fi (F7, ADR-0018): one network callback for the whole app.
+    @Provides
+    @Singleton
+    fun connectivityMonitor(
+        @ApplicationContext context: Context,
+        @ApplicationScope scope: CoroutineScope,
+    ): ConnectivityMonitor = AndroidConnectivityMonitor(context, scope)
+
+    /**
+     * Settings as they apply now: the layered configuration, adjusted by the
+     * data saver while on mobile data (smaller photos, optional saver mode).
+     */
     @Provides
     @Singleton
     fun settingsRepository(
         @ApplicationContext context: Context,
         overrides: SettingsOverrideStore,
+        connectivity: ConnectivityMonitor,
         @ApplicationScope scope: CoroutineScope,
     ): SettingsRepository {
         val layered =
@@ -145,8 +166,14 @@ object AppModule {
             layered.settings
                 .catch { e -> Log.e(TAG, "Could not load settings", e) }
                 .shareIn(scope, SharingStarted.Eagerly, replay = 1)
+        val configured =
+            object : SettingsRepository {
+                override val settings: Flow<CompanionSettings> = shared
+            }
+        val effective = DataSaverSettingsRepository(configured, connectivity).settings
         return object : SettingsRepository {
-            override val settings: Flow<CompanionSettings> = shared
+            override val settings: Flow<CompanionSettings> =
+                effective.shareIn(scope, SharingStarted.Eagerly, replay = 1)
         }
     }
 
@@ -193,7 +220,42 @@ object AppModule {
         AskClaude(llm, conversations, settings)
 
     @Provides
-    fun clearHistory(conversations: ConversationRepository): ClearHistory = ClearHistory(conversations)
+    fun clearHistory(conversations: ConversationRepository, outbox: Outbox): ClearHistory =
+        ClearHistory(conversations, outbox)
+
+    // Offline queue (F7, ADR-0018): encrypted like history, with its own key.
+    @Provides
+    @Singleton
+    fun outbox(@ApplicationContext context: Context): Outbox =
+        // Never log queued content; the exception type is enough to diagnose key problems.
+        OutboxStorage.create(context) { Log.w(TAG, "Offline queue unreadable: ${it.javaClass.simpleName}") }
+
+    @Provides
+    @Singleton
+    fun offlineQueue(outbox: Outbox, connectivity: ConnectivityMonitor, settings: SettingsRepository): OfflineQueue =
+        OfflineQueue(outbox, connectivity, settings)
+
+    /** Started once by [dev.companion.app.CompanionApplication]; sends the queue whenever the device is online. */
+    @Provides
+    @Singleton
+    fun outboxDrainer(
+        outbox: Outbox,
+        connectivity: ConnectivityMonitor,
+        settings: SettingsRepository,
+        askClaude: AskClaude,
+        organizer: CaptureOrganizer,
+        inbox: CaptureInbox,
+        destinations: CaptureDestinationStore,
+    ): OutboxDrainer = OutboxDrainer(
+        outbox = outbox,
+        monitor = connectivity,
+        settings = settings,
+        askClaude = askClaude,
+        organizer = organizer,
+        // Only webhooks are retried: the local list is written at once and email needs the user.
+        sinks = listOf(WebhookCaptureSink(destinations, settings)),
+        inbox = inbox,
+    )
 
     // Mode dial (F3): the selection shares the non-secret settings DataStore.
     @Provides
@@ -237,8 +299,15 @@ object AppModule {
     fun speechModelRepository(
         @ApplicationContext context: Context,
         settings: SettingsRepository,
-    ): SpeechModelRepository =
-        DownloadingSpeechModelRepository(settings, File(context.noBackupFilesDir, "speech-models"))
+        connectivity: ConnectivityMonitor,
+    ): SpeechModelRepository = DownloadingSpeechModelRepository(
+        settings = settings,
+        modelsDir = File(context.noBackupFilesDir, "speech-models"),
+        // Tens of megabytes: wait for Wi-Fi unless network.saver.downloadSpeechModel allows mobile data (F7).
+        downloadAllowed = {
+            NetworkPolicy.allowsLargeDownload(connectivity.connectivity.value, settings.settings.first().network)
+        },
+    )
 
     @Provides
     @Singleton
@@ -309,7 +378,8 @@ object AppModule {
         settings: SettingsRepository,
         modeDial: ModeDial,
         describeImage: DescribeImage,
-    ): LookViewModel = LookViewModel(camera, motor, hardware, settings, modeDial, describeImage)
+        queue: OfflineQueue,
+    ): LookViewModel = LookViewModel(camera, motor, hardware, settings, modeDial, describeImage, queue)
 
     // Duet pager (F5, ADR-0007).
     @Provides
@@ -356,6 +426,7 @@ object AppModule {
         inbox: CaptureInbox,
         destinations: CaptureDestinationStore,
         settings: SettingsRepository,
+        queue: OfflineQueue,
     ): CaptureViewModel = CaptureViewModel(hardware, inbox, simulated) { scope ->
         VoiceCapture(
             dictation = Dictation(speechToText),
@@ -369,6 +440,7 @@ object AppModule {
             inbox = inbox,
             settings = settings,
             scope = scope,
+            queue = queue,
         )
     }
 

@@ -14,6 +14,7 @@ import dev.companion.domain.model.KeyMap
 import dev.companion.domain.model.LookSettings
 import dev.companion.domain.model.Message
 import dev.companion.domain.model.Mode
+import dev.companion.domain.model.NetworkSettings
 import dev.companion.domain.model.NotificationAccess
 import dev.companion.domain.port.ConversationRepository
 import dev.companion.domain.port.DuetBridge
@@ -113,6 +114,7 @@ fun testSettings(
     look: LookSettings = LookSettings(),
     dock: DockSettings = DockSettings(),
     capture: CaptureSettings = CaptureSettings(),
+    network: NetworkSettings = NetworkSettings(),
 ): CompanionSettings = CompanionSettings(
     keyMap =
     KeyMap(
@@ -135,6 +137,7 @@ fun testSettings(
     look = look,
     dock = dock,
     capture = capture,
+    network = network,
 )
 
 /** In-memory [ModeSelectionStore]; [selections] records every write. */

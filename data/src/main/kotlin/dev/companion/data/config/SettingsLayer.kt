@@ -21,6 +21,7 @@ public data class SettingsLayer(
     val dock: DockLayer? = null,
     val gestures: GesturesLayer? = null,
     val capture: CaptureLayer? = null,
+    val network: NetworkLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -196,4 +197,38 @@ public data class CaptureLayer(
     val includeTranscript: Boolean? = null,
     val maxTokens: Long? = null,
     val maxListenMs: Long? = null,
+)
+
+/**
+ * `config/network.json` (docs/configuration.md#network). [dataSaver] is
+ * `auto`, `always` or `never`. Nested sections override field by field.
+ */
+@Serializable
+public data class NetworkLayer(
+    val dataSaver: String? = null,
+    val requireValidated: Boolean? = null,
+    val saver: NetworkSaverLayer? = null,
+    val outbox: NetworkOutboxLayer? = null,
+)
+
+/** An empty [modeId] keeps the default mode while saving data. */
+@Serializable
+public data class NetworkSaverLayer(
+    val maxLongEdgePx: Int? = null,
+    val jpegQuality: Int? = null,
+    val modeId: String? = null,
+    val downloadSpeechModel: Boolean? = null,
+)
+
+@Serializable
+public data class NetworkOutboxLayer(
+    val queueQuestions: Boolean? = null,
+    val queueLook: Boolean? = null,
+    val retryCaptures: Boolean? = null,
+    val maxItems: Int? = null,
+    val maxPhotos: Int? = null,
+    val maxAgeHours: Int? = null,
+    val maxAttempts: Int? = null,
+    val retryDelayMs: Long? = null,
+    val maxRetryDelayMs: Long? = null,
 )

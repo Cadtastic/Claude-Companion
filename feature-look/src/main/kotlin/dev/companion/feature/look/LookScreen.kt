@@ -81,7 +81,8 @@ fun LookScreen(viewModel: LookViewModel, viewfinder: @Composable (Modifier) -> U
 
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                 val failed = state.phase as? LookPhase.Failed
-                if (state.answer.isNotEmpty() || failed != null) {
+                val queued = state.phase == LookPhase.Queued
+                if (state.answer.isNotEmpty() || failed != null || queued) {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -96,6 +97,9 @@ fun LookScreen(viewModel: LookViewModel, viewfinder: @Composable (Modifier) -> U
                         }
                         failed?.let {
                             Text(it.error.message(), color = MaterialTheme.colorScheme.error)
+                        }
+                        if (queued) {
+                            Text(QUEUED_MESSAGE, color = Color.White, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -158,7 +162,12 @@ private fun statusText(phase: LookPhase): String = when (phase) {
     LookPhase.Thinking -> "Thinking…"
     LookPhase.Answered -> "Wheel scrolls · press to aim"
     is LookPhase.Failed -> "Press PTT to retry"
+    LookPhase.Queued -> "Saved · press to aim"
 }
+
+/** F7: the answer to a queued photo shows on the walkie-talkie screen once it arrives. */
+private const val QUEUED_MESSAGE =
+    "No connection. Saved; I'll ask when you're back online and show the answer on the talk screen."
 
 private val SCROLL_STEP = 48.dp
 private val ANSWER_MAX_HEIGHT = 260.dp

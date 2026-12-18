@@ -82,6 +82,12 @@ public sealed interface SpeechModelState {
     /** Not installed and no install is running. */
     public data object Missing : SpeechModelState
 
+    /**
+     * Not installed, and the download waits for Wi-Fi (or any unmetered
+     * network) because the device is offline or saving data (F7).
+     */
+    public data object WaitingForWifi : SpeechModelState
+
     /** Downloading; [percent] is null while the size is unknown. */
     public data class Downloading(val percent: Int?) : SpeechModelState
 

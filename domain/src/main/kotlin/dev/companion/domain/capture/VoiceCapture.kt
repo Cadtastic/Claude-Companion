@@ -8,11 +8,13 @@ import dev.companion.domain.model.CapturePhase
 import dev.companion.domain.model.CaptureSettings
 import dev.companion.domain.model.CaptureState
 import dev.companion.domain.model.CompanionSettings
+import dev.companion.domain.model.LlmError
 import dev.companion.domain.model.OrganizeFailure
 import dev.companion.domain.model.SinkOutcome
 import dev.companion.domain.model.SinkReport
 import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechError
+import dev.companion.domain.network.OfflineQueue
 import dev.companion.domain.port.CaptureInbox
 import dev.companion.domain.port.CaptureOrganizer
 import dev.companion.domain.port.CaptureSink
@@ -42,6 +44,10 @@ import kotlinx.coroutines.launch
  * - unless the local list or a webhook took the capture, it stays in the local
  *   list (an email draft can still be discarded, so it doesn't count).
  *
+ * With a [queue] (F7, ADR-0018), a capture made offline is kept as one note
+ * and organised once back online, and a webhook that could not be reached is
+ * retried; the local list is updated in place when that happens.
+ *
  * After release, presses and [cancel] are ignored until the capture is done,
  * so nothing can cancel it. [cancel] only aborts a capture whose PTT is held.
  *
@@ -57,6 +63,7 @@ public class VoiceCapture(
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { java.util.UUID.randomUUID().toString() },
+    private val queue: OfflineQueue? = null,
 ) {
     init {
         require(sinks.map { it.type }.toSet().size == sinks.size) { "one sink per type" }
@@ -139,7 +146,15 @@ public class VoiceCapture(
         // Save the raw words first, so a process death while organising or sending loses nothing.
         // Later writes reuse the id and replace this draft.
         val draftSaved = keepLocally(fallback(id, now, transcript), config) == SinkOutcome.Delivered
-        val (capture, warning) = organize(id, now, transcript, current)
+        val offline = queue != null && !queue.isOnline()
+        // Offline, Claude can't be reached: keep the words as one note now and organise them later.
+        val (capture, warning) =
+            if (offline) {
+                fallback(id, now, transcript) to null
+            } else {
+                organize(id, now, transcript, current)
+            }
+        val reorganize = offline || warning.isConnectionFailure()
 
         mutableState.update { it.copy(phase = CapturePhase.SENDING, capture = capture) }
         val reports = deliver(capture, config)
@@ -156,8 +171,13 @@ public class VoiceCapture(
                 else -> reports + SinkReport(SinkType.LOCAL, keepLocally(capture, config))
             }
         val keptOnDevice = finalReports.any { it.sink == SinkType.LOCAL && it.outcome == SinkOutcome.Delivered }
+        val unreached = reports.filter { it.outcome is SinkOutcome.Failed }.map { it.sink }
+        val queued =
+            (reorganize || unreached.isNotEmpty()) &&
+                queue?.offerCapture(capture, unreached, reorganize, keptOnDevice) == true
         val error =
             when {
+                queued -> CaptureError.Queued
                 delivered -> warning
                 keptOnDevice -> CaptureError.KeptOnDevice
                 else -> CaptureError.NotDelivered
@@ -243,6 +263,9 @@ public class VoiceCapture(
         val phase = if (capture == null) CapturePhase.IDLE else CapturePhase.DONE
         mutableState.update { it.copy(phase = phase, capture = capture, reports = reports, error = error) }
     }
+
+    private fun CaptureError?.isConnectionFailure(): Boolean =
+        this is CaptureError.NotOrganized && reason == OrganizeFailure.Llm(LlmError.Network)
 
     private fun CapturePhase.isProcessing(): Boolean = this == CapturePhase.ORGANIZING || this == CapturePhase.SENDING
 

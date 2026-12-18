@@ -10,9 +10,20 @@ import dev.companion.domain.mode.ModeDial
 import dev.companion.domain.model.Button
 import dev.companion.domain.model.ButtonInput
 import dev.companion.domain.model.HardwareEvent
+import dev.companion.domain.model.NetworkStatus
+import dev.companion.domain.model.OutboxEvent
+import dev.companion.domain.model.OutboxPayload
+import dev.companion.domain.model.QuestionOrigin
 import dev.companion.domain.model.SpeechModelState
+import dev.companion.domain.model.TalkPhase
 import dev.companion.domain.model.TalkState
+import dev.companion.domain.network.NetworkPolicy
+import dev.companion.domain.network.OfflineQueue
+import dev.companion.domain.network.OutboxDrainer
+import dev.companion.domain.network.networkStatus
+import dev.companion.domain.port.ConnectivityMonitor
 import dev.companion.domain.port.HardwareInput
+import dev.companion.domain.port.Outbox
 import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.port.SpeechModelRepository
 import dev.companion.domain.port.SpeechToText
@@ -24,6 +35,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -40,6 +53,11 @@ private const val TAG = "Companion"
  *
  * The scroll wheel turns the mode dial (F3): wheel down picks the next mode,
  * wheel up the previous one, and the next PTT press uses the mode shown.
+ *
+ * Away from Wi-Fi (F7, ADR-0018) the header shows the connection and the
+ * offline queue, questions asked offline are queued, and their answers (and
+ * those to queued Look photos) show here once they arrive. The speech model
+ * download waits for Wi-Fi and starts by itself when Wi-Fi comes back.
  */
 @HiltViewModel
 class TalkViewModel
@@ -53,11 +71,26 @@ constructor(
     private val textToSpeech: TextToSpeech,
     private val simulator: SimulatedButtonSource,
     private val modeDial: ModeDial,
+    connectivity: ConnectivityMonitor,
+    outbox: Outbox,
+    queue: OfflineQueue,
+    private val drainer: OutboxDrainer,
 ) : ViewModel() {
-    private val talk = WalkieTalkie(speechToText, textToSpeech, askClaude, settings, viewModelScope)
+    private val talk = WalkieTalkie(speechToText, textToSpeech, askClaude, settings, viewModelScope, queue = queue)
 
     val state: StateFlow<TalkState> = talk.state
     val model: StateFlow<SpeechModelState> = models.state
+
+    /** Connection, data saver and queue length for the header; `null` until known. */
+    val network: StateFlow<NetworkStatus?> =
+        networkStatus(settings, connectivity, outbox).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Answers to queued questions not shown yet. */
+    val waitingAnswers: StateFlow<Int> =
+        drainer.answers.map { it.size }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    /** Queued answers on screen now, so a later one is added to them rather than replacing them. */
+    private var shownQueued: List<Pair<String, String>> = emptyList()
 
     /** The mode the next PTT press uses; `null` until settings have loaded. */
     val dial: StateFlow<DialPosition?> = modeDial.position.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -89,13 +122,48 @@ constructor(
                 }
             }
         }
+        viewModelScope.launch { drainer.answers.collect { showQueuedAnswers(force = false) } }
+        // The speech model waits for Wi-Fi (F7): start it as soon as a download is allowed.
+        viewModelScope.launch {
+            combine(settings.settings, connectivity.connectivity, models.state) { current, network, model ->
+                model == SpeechModelState.WaitingForWifi &&
+                    NetworkPolicy.allowsLargeDownload(network, current.network)
+            }.collect { ready -> if (ready) prepareSpeech() }
+        }
         prepareSpeech()
     }
 
     /** Called by the screen as it appears and disappears. Leaving the screen stops any exchange. */
     fun setVisible(isVisible: Boolean) {
         visible = isVisible
-        if (!isVisible) talk.cancel()
+        if (!isVisible) talk.cancel() else showQueuedAnswers(force = false)
+    }
+
+    /**
+     * Shows answers to questions queued while offline (F7). On its own this
+     * only happens while the screen is empty or already showing queued
+     * answers, so it never replaces an answer the user is reading; [force]
+     * (the header's "answers" button) shows them anyway.
+     */
+    fun showQueuedAnswers(force: Boolean = true) {
+        val answers = drainer.answers.value
+        if (answers.isEmpty() || !visible) return
+        val current = talk.state.value
+        val blank = current.phase == TalkPhase.IDLE && current.transcript.isEmpty() && current.answer.isEmpty()
+        if (!force && !blank && !current.fromQueue) return
+        val all = (if (current.fromQueue) shownQueued else emptyList()) + answers.map { it.question() to it.answer }
+        val (question, answer) =
+            all.singleOrNull()
+                ?: ("Answers to earlier questions" to all.joinToString("\n\n") { (q, a) -> "› $q\n$a" })
+        if (talk.showQueuedAnswer(question, answer)) {
+            shownQueued = all
+            answers.forEach { drainer.acknowledge(it.entry.id) }
+        }
+    }
+
+    private fun OutboxEvent.Answered.question(): String {
+        val origin = (entry.payload as? OutboxPayload.Question)?.origin
+        return if (origin == QuestionOrigin.LOOK) "Look: $question" else question
     }
 
     /** Downloads (on first run) and loads the speech model. Safe to call again to retry. */

@@ -1,10 +1,12 @@
 package dev.companion.domain.usecase
 
 import dev.companion.domain.fake.InMemoryConversationRepositoryFake
+import dev.companion.domain.fake.InMemoryOutbox
 import dev.companion.domain.model.Message
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ClearHistoryTest {
     @Test
@@ -17,5 +19,14 @@ class ClearHistoryTest {
 
         assertNull(conversations.get("walkie-talkie"))
         assertNull(conversations.get("look-1"))
+    }
+
+    @Test
+    fun `also empties the offline queue`() = runTest {
+        val outbox = InMemoryOutbox()
+
+        ClearHistory(InMemoryConversationRepositoryFake(), outbox)()
+
+        assertTrue(outbox.cleared)
     }
 }
