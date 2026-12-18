@@ -71,8 +71,8 @@ flowchart TB
 | Module | Responsibility | May depend on |
 |--------|----------------|---------------|
 | `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `HandleDuetNotification`), port interfaces. | Kotlin stdlib, coroutines |
-| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, conversation store (Room later). | `:domain` |
-| `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`. | `:data` |
+| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0009). | `:domain` |
+| `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, Room 3 history database and Keystore history key. | `:data` |
 | `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, sensors, notification listener. Gesture detection itself lives in `:domain` (ADR-0008). | `:domain` |
 | `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases. | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
@@ -131,7 +131,8 @@ sequenceDiagram
    `Mode` (model ID, system prompt) and recent history.
 4. `LlmGateway.stream()` emits deltas; the UI renders them; complete sentences
    go to `TextToSpeech`.
-5. The exchange is saved through `ConversationRepository`.
+5. The exchange is saved through `ConversationRepository`: encrypted on the
+   device and kept only as long as `config/history.json` allows (ADR-0009).
 
 **Duet pager (F5)**
 
@@ -188,7 +189,7 @@ sequenceDiagram
 | Claude access | Direct API from device, optional proxy later | [ADR-0004](adr/0004-direct-api-optional-proxy.md) |
 | Repo and license | Unlicense, docs in `docs/`, dot-dirs ignored | [ADR-0005](adr/0005-public-domain-and-repo-hygiene.md) |
 | Claude SDK | Official Anthropic Java SDK (version pinned at scaffold time) | ADR-0004 |
-| Persistence | Room (history), DataStore (settings) | ADR-0003 |
+| Persistence | Room 3 (history, per-message AES-GCM with a Keystore key, short retention), DataStore (settings) | ADR-0003, [ADR-0009](adr/0009-encrypted-conversation-history.md) |
 | Speech | `SpeechToText` port with a non-Google engine (on-device or via proxy, TBD); Android `TextToSpeech` | ADR-0003, ADR-0006 |
 | Camera | CameraX | ADR-0003 |
 

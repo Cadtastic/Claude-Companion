@@ -51,7 +51,7 @@ class HistoryDatabaseMigrationTest {
     }
 
     @Test
-    fun everyOlderVersionMigratesToTheCurrentOne() {
+    fun everyOlderVersionMigratesToTheCurrentOne() = runBlocking {
         for (version in 1 until HistoryDatabase.VERSION) {
             file.delete()
             helper.createDatabase(version).close()

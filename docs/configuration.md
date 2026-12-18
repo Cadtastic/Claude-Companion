@@ -87,6 +87,32 @@ are plain strings, so new Claude models need no code change.
 A layer that lists `modes` replaces the whole list, so your fork's modes are
 exactly the ones you wrote.
 
+## History
+
+`config/history.json` controls how much conversation history the launcher
+keeps. The R1 is a low-trust device ([security.md](security.md)), so the
+defaults keep little. History is encrypted on the device with a Keystore key
+and never leaves it ([ADR-0009](adr/0009-encrypted-conversation-history.md)).
+
+```json
+{
+  "persist": true,
+  "retentionDays": 7,
+  "maxMessagesPerConversation": 100,
+  "storeImages": false
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `persist` | `true` | Save history to the device. `false` keeps it in memory only, so it is gone when the launcher restarts, and deletes what was saved. |
+| `retentionDays` | `7` | Messages older than this are deleted (1 to 365). |
+| `maxMessagesPerConversation` | `100` | Older messages beyond this count are deleted (2 to 10000). |
+| `storeImages` | `false` | Save camera images with the history. When off, a saved message shows `[image not saved]` in place of the picture. |
+
+Changes take effect at once, including on-device overrides. Clearing history
+deletes every message and destroys the encryption key.
+
 ## Display
 
 | Setting | Default | Notes |

@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Conversation history that survives restarts (F1, PRD FR-5): Room 3 database,
+  each message sealed with AES-256-GCM under a Keystore key, 7-day and
+  100-message retention by default, images not saved unless enabled,
+  configurable in `config/history.json`, exported schemas with migration
+  tests (ADR-0009).
 - Launcher skeleton (M2): Gradle multi-module build (`:domain`, `:data`,
   `:data-android`, `:hardware`, `:app`), domain ports with fakes, gesture
   detection for PTT and wheel, layered settings from `config/*.json`,

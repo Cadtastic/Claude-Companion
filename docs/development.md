@@ -16,6 +16,7 @@ How to build, test and run the launcher. For repo rules see
 |------|---------|
 | Everything CI runs (build, ktlint, Android lint, tests) | `./gradlew build` |
 | Fast JVM tests only | `./gradlew :domain:test :data:test` |
+| History database and migration tests (Robolectric) | `./gradlew :data-android:testDebugUnitTest` |
 | Fix formatting | `./gradlew ktlintFormat` |
 | Debug APK | `./gradlew :app:assembleDebug` |
 | Install on a connected R1 or emulator | `./gradlew :app:installDebug` |
@@ -36,8 +37,8 @@ flowchart LR
 | Module | Type | What lives there |
 |--------|------|------------------|
 | `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, gesture detection, fakes in `testFixtures`. |
-| `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, in-memory history. |
-| `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store. |
+| `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, encrypted history logic and retention. |
+| `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store, Room 3 history database (Robolectric tests). |
 | `:hardware` | Android library | Key event mapping, placeholder camera. |
 | `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, debug screen. |
 
