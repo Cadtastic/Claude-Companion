@@ -110,6 +110,15 @@ in this repo assume all of them.
   capture screen deletes the list and its key
   ([ADR-0013](adr/0013-voice-capture-and-sinks.md)).
 
+### Location reminders
+
+- [ ] Grant location **while using the app** only; the watcher never needs
+      background location. Turn location off when no reminder is waiting if
+      you prefer. See [reminders.md](reminders.md#privacy).
+- Places, reminders and presence are sealed with their own Keystore key and
+  are not in backups. Claude sees place names, never coordinates, and no
+  geocoding service is used ([ADR-0017](adr/0017-location-reminders.md)).
+
 ### Your tools
 
 - [ ] Give each tool server a token of its own, with the least access your

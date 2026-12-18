@@ -13,6 +13,20 @@
         </intent>
     </queries>
 
+    <!--
+        Location reminders (F11, ADR-0017): location while in use only. The watcher is a foreground
+        service started from the visible launcher, so ACCESS_BACKGROUND_LOCATION is never requested.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
+
     <!-- Look (F2). Requested at runtime the first time the Look card opens. -->
     <uses-permission android:name="android.permission.CAMERA" />
 
@@ -45,5 +59,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".reminders.LocationReminderService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
     </application>
 </manifest>

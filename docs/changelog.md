@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Location reminders (F11): `:feature-reminders` screen (**⚙ Settings ›
+  Places and reminders**). Say "remember this place as the gym", "when I get
+  to the gym, remind me to stretch" or "when I leave here, remind me to take
+  my keys". Claude reads the request from the words and place names only;
+  places are saved from a local fix, sealed with their own Keystore key, and
+  watched by a foreground service over the platform `LocationManager` with a
+  battery-aware polling policy, hysteresis and no Google services.
+  `config/reminders.json` (ADR-0017, [reminders.md](reminders.md)).
+
 - Your own tools (F10): Claude can use your MCP servers. Add a server under
   **⚙ Settings › Set up tools**, load its tools and set each to Ask, Auto or
   Off. Servers on the device route are reached directly by the R1 (MCP

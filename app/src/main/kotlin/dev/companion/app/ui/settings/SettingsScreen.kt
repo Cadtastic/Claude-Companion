@@ -41,6 +41,7 @@ import dev.companion.domain.model.HistorySettings
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenDebug: () -> Unit,
+    onOpenReminders: () -> Unit,
     onOpenTools: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
@@ -74,6 +75,10 @@ fun SettingsScreen(
                 Text("Clear history")
             }
             clearing.message()?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+
+        Section("Location reminders") {
+            TextButton(onClick = onOpenReminders) { Text("Places and reminders") }
         }
 
         Section("Your tools") {

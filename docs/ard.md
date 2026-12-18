@@ -103,6 +103,10 @@ interface CaptureDestinationStore { val destinations: Flow<CaptureDestinations>;
 interface PowerMonitor      { val status: Flow<PowerStatus> }      // charging, battery percent (F6)
 interface CalendarSource    { suspend fun upcoming(from: Instant, until: Instant): CalendarResult }
 interface CalendarAccountStore { suspend fun get(): CalendarAccount?; suspend fun set(account: CalendarAccount); suspend fun clear() }
+interface LocationSource    { fun status(): LocationStatus; fun fixes(request: FixRequest): Flow<LocationFix>; suspend fun currentFix(timeoutMs: Long): LocationFix? }
+interface LocationReminderStore { val book: Flow<ReminderBook>; suspend fun update(change: (ReminderBook) -> ReminderBook): ReminderBook; suspend fun clearAll() }
+interface ReminderInterpreter { suspend fun interpret(transcript: String, placeNames: List<String>, mode: Mode, maxTokens: Long): InterpretResult }
+interface ReminderAlerts    { suspend fun alert(reminder: LocationReminder, place: Place) }   // notification (F11)
 interface ToolServerStore   { val servers: Flow<List<ToolServer>>; suspend fun save(servers: List<ToolServer>) }  // F10, sealed
 interface ToolServerClient  { suspend fun listTools(server: ToolServer): ToolListing; suspend fun callTool(server: ToolServer, tool: McpTool, argumentsJson: String): ToolResult }
 fun interface ToolApprover  { suspend fun approve(approval: ToolApproval): Boolean }  // PTT allows, wheel or timeout declines
@@ -359,6 +363,47 @@ sequenceDiagram
    webhook and email-to-self. Their destinations live only on the device
    (ADR-0013). Nothing said is lost: a failed organise keeps the transcript
    as a note, and an undelivered capture stays on the device.
+
+**Location reminders (F11)**
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant RV as ReminderVoice
+    participant Int as ReminderInterpreter
+    participant H as HandleReminderCommand
+    participant Loc as LocationSource
+    participant Store as LocationReminderStore
+    participant Mon as GeofenceMonitor
+    participant Al as ReminderAlerts
+    User->>RV: hold PTT, "when I get to the gym, remind me to stretch"
+    RV->>Int: interpret(transcript, saved place names)
+    Int-->>RV: remind(gym, arrive, "stretch")
+    RV->>H: handle(command)
+    opt save place or "here"
+        H->>Loc: currentFix()
+    end
+    H->>Store: update(add reminder)
+    Store-->>Mon: book changed, watcher needed
+    loop while reminders wait
+        Mon->>Loc: fixes(request from LocationPolicy)
+        Loc-->>Mon: fix
+        Mon->>Mon: GeofenceEvaluator (accuracy, hysteresis)
+        opt crossed a circle
+            Mon->>Al: alert(reminder, place)
+            Mon->>Store: update(remove fired, record presence)
+        end
+    end
+```
+
+1. `ClaudeReminderInterpreter` sends the transcript and saved place names,
+   never coordinates, and parses one JSON command.
+2. Places are saved from a local fix, never geocoded. Places, reminders and
+   presence are one sealed blob on the device (ADR-0017).
+3. `LocationReminderService`, a `location` foreground service started while
+   the launcher is visible, runs `GeofenceMonitor` until no reminder waits.
+   `LocationPolicy` asks for rarer, cheaper fixes the farther the nearest
+   place is, and on low battery.
 
 ## 6. Quality attribute scenarios
 
