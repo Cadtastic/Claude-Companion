@@ -3,8 +3,9 @@
 Everything specific to a person or a device is configuration. Nothing in
 source code should need editing to run Companion on your own R1.
 
-> **Status:** specification. The launcher implementing it lands in milestone
-> M2 ([roadmap](roadmap.md)). Names below are the intended contract.
+> **Status:** implemented by the launcher skeleton (M2). Keys, modes and
+> integrations load from `config/*.json`; the on-device settings screen that
+> edits layer 3 arrives with the features that need it.
 
 ## Layers
 
@@ -50,6 +51,11 @@ device in Settings → Hardware, which includes a "press a button" capture tool.
 Community reports say the wheel arrives as volume keys on the GSI; PTT is
 unconfirmed.
 
+`KEYCODE_TBD` (or an empty string) means "not mapped yet". A key code can be
+given by name (`KEYCODE_CAMERA`) or by number (`27`). To find a button's code,
+open the launcher's debug screen and press the button: **Last key** shows its
+name and number.
+
 ## Modes and models
 
 `config/modes.json` defines the modes shown on the mode dial (F3). Model IDs
@@ -65,6 +71,19 @@ are plain strings, so new Claude models need no code change.
 }
 ```
 
+| Field | Required | Meaning |
+|-------|----------|---------|
+| `id`, `name` | yes | Stable ID and the label on the dial. |
+| `model` | yes | Any Claude model ID. |
+| `systemPrompt` | no | Empty means none. |
+| `speak` | no | Read answers aloud (default `true`). |
+| `effort` | no | `low`, `medium`, `high`, `xhigh` or `max`; omitted uses the model's default. |
+| `maxTokens` | no | Answer length cap (default 64000). |
+| `refusalFallback` | no | Retry a refused request on a fallback model server-side (default `true`). Set `false` for models without fallback support. |
+
+A layer that lists `modes` replaces the whole list, so your fork's modes are
+exactly the ones you wrote.
+
 ## Display
 
 | Setting | Default | Notes |
@@ -74,6 +93,9 @@ are plain strings, so new Claude models need no code change.
 | Dock dim schedule | off | F6 |
 
 ## Integrations
+
+Set in `config/integrations.json` (`duetBrowserPackage`, `duetUrl`,
+`duetNotificationOrigin`, `proxyBaseUrl`).
 
 | Setting | Default | Notes |
 |---------|---------|-------|

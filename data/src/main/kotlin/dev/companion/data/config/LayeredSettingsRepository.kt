@@ -1,0 +1,70 @@
+package dev.companion.data.config
+
+import dev.companion.domain.model.CompanionSettings
+import dev.companion.domain.port.SettingsRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+
+/** Reads the committed repo defaults (layer 2), for example from Android assets. */
+public fun interface ConfigSource {
+    /** Contents of `config/<fileName>`, or null when the file does not exist. */
+    public suspend fun read(fileName: String): String?
+}
+
+/** On-device overrides (layer 3), stored as one [SettingsLayer] JSON document. */
+public interface SettingsOverrideStore {
+    public val overrides: Flow<String?>
+
+    public suspend fun save(json: String)
+}
+
+/**
+ * Resolves [CompanionSettings] from built-in defaults, repo defaults and on-device
+ * overrides. A broken on-device override is ignored rather than allowed to brick
+ * the launcher; a broken repo default is a build problem and fails loudly.
+ */
+public class LayeredSettingsRepository(
+    private val source: ConfigSource,
+    private val overrideStore: SettingsOverrideStore,
+    private val onInvalidOverride: (ConfigException) -> Unit = {},
+) : SettingsRepository {
+    override val settings: Flow<CompanionSettings> =
+        overrideStore.overrides.map { overrideJson ->
+            val base = listOf(BuiltInDefaults.layer) + repoLayers()
+            try {
+                SettingsMerger.merge(base + SettingsMerger.parse(overrideJson))
+            } catch (e: ConfigException) {
+                onInvalidOverride(e)
+                SettingsMerger.merge(base)
+            }
+        }
+
+    private suspend fun repoLayers(): List<SettingsLayer> = REPO_FILES.mapNotNull { (file, wrap) ->
+        source.read(file)?.let(wrap)
+    }
+
+    public companion object {
+        /** Repo default files and how each maps onto a [SettingsLayer]. */
+        private val REPO_FILES: List<Pair<String, (String) -> SettingsLayer>> =
+            listOf(
+                "keymap.json" to
+                    { text -> SettingsLayer(keyMap = decode(KeyMapLayer.serializer(), text, "keymap.json")) },
+                "modes.json" to { text -> SettingsLayer(modes = decode(ModesLayer.serializer(), text, "modes.json")) },
+                "integrations.json" to { text ->
+                    SettingsLayer(integrations = decode(IntegrationsLayer.serializer(), text, "integrations.json"))
+                },
+            )
+
+        public val REPO_FILE_NAMES: List<String> = REPO_FILES.map { it.first }
+
+        private fun <T> decode(serializer: KSerializer<T>, text: String, file: String): T = try {
+            SettingsMerger.json.decodeFromString(serializer, text)
+        } catch (e: SerializationException) {
+            throw ConfigException("config/$file is invalid: ${e.message}", e)
+        } catch (e: IllegalArgumentException) {
+            throw ConfigException("config/$file is invalid: ${e.message}", e)
+        }
+    }
+}

@@ -10,5 +10,6 @@
 | [flashing.md](flashing.md) | Runbook: stock R1 to Android GSI, and back. |
 | [security.md](security.md) | Threat model and hardening checklist for a de-Googled R1. |
 | [configuration.md](configuration.md) | Everything a forker sets: secrets, key map, modes, integrations. |
+| [development.md](development.md) | Build, test and run the launcher; module map. |
 | [contributing.md](contributing.md) | Ground rules, doc conventions, PR process. |
 | [changelog.md](changelog.md) | What changed, release by release. |

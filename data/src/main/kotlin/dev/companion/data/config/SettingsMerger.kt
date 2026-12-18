@@ -1,0 +1,134 @@
+package dev.companion.data.config
+
+import dev.companion.domain.model.Button
+import dev.companion.domain.model.CompanionSettings
+import dev.companion.domain.model.Effort
+import dev.companion.domain.model.Integrations
+import dev.companion.domain.model.KeyMap
+import dev.companion.domain.model.Mode
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+/**
+ * Merges configuration layers in order; later layers win
+ * (docs/configuration.md#layers). Scalars override field by field; a mode list
+ * replaces the previous list as a whole so forkers get exactly the modes they
+ * wrote.
+ */
+public object SettingsMerger {
+    internal val json: Json =
+        Json {
+            ignoreUnknownKeys = true
+            isLenient = false
+        }
+
+    /** Parses one layer. Blank input is an empty layer. */
+    public fun parse(text: String?): SettingsLayer {
+        if (text.isNullOrBlank()) return SettingsLayer()
+        return try {
+            json.decodeFromString(SettingsLayer.serializer(), text)
+        } catch (e: SerializationException) {
+            throw ConfigException("Invalid settings JSON: ${e.message}", e)
+        } catch (e: IllegalArgumentException) {
+            throw ConfigException("Invalid settings JSON: ${e.message}", e)
+        }
+    }
+
+    /** Serialises a layer, for storing on-device overrides. */
+    public fun encode(layer: SettingsLayer): String = json.encodeToString(SettingsLayer.serializer(), layer)
+
+    public fun merge(layers: List<SettingsLayer>): CompanionSettings {
+        val merged = layers.fold(SettingsLayer(), ::overlay)
+        return try {
+            merged.toSettings()
+        } catch (e: IllegalArgumentException) {
+            throw ConfigException("Invalid configuration: ${e.message}", e)
+        }
+    }
+
+    private fun overlay(base: SettingsLayer, top: SettingsLayer): SettingsLayer = SettingsLayer(
+        keyMap = overlayKeyMap(base.keyMap, top.keyMap),
+        modes = overlayModes(base.modes, top.modes),
+        integrations = overlayIntegrations(base.integrations, top.integrations),
+    )
+
+    private fun overlayKeyMap(base: KeyMapLayer?, top: KeyMapLayer?): KeyMapLayer? {
+        if (base == null || top == null) return top ?: base
+        return KeyMapLayer(
+            ptt = top.ptt ?: base.ptt,
+            wheelUp = top.wheelUp ?: base.wheelUp,
+            wheelDown = top.wheelDown ?: base.wheelDown,
+            wheelPress = top.wheelPress ?: base.wheelPress,
+            doublePressWindowMs = top.doublePressWindowMs ?: base.doublePressWindowMs,
+            longPressMs = top.longPressMs ?: base.longPressMs,
+        )
+    }
+
+    private fun overlayModes(base: ModesLayer?, top: ModesLayer?): ModesLayer? {
+        if (base == null || top == null) return top ?: base
+        return ModesLayer(
+            defaultMode = top.defaultMode ?: base.defaultMode,
+            modes = top.modes ?: base.modes,
+        )
+    }
+
+    private fun overlayIntegrations(base: IntegrationsLayer?, top: IntegrationsLayer?): IntegrationsLayer? {
+        if (base == null || top == null) return top ?: base
+        return IntegrationsLayer(
+            duetBrowserPackage = top.duetBrowserPackage ?: base.duetBrowserPackage,
+            duetUrl = top.duetUrl ?: base.duetUrl,
+            duetNotificationOrigin = top.duetNotificationOrigin ?: base.duetNotificationOrigin,
+            proxyBaseUrl = top.proxyBaseUrl ?: base.proxyBaseUrl,
+        )
+    }
+
+    private fun SettingsLayer.toSettings(): CompanionSettings {
+        val keyMapLayer = keyMap ?: KeyMapLayer()
+        val modeConfigs = modes?.modes.orEmpty()
+        require(modeConfigs.isNotEmpty()) { "no modes are configured" }
+        val integrationsLayer = integrations ?: IntegrationsLayer()
+        return CompanionSettings(
+            keyMap =
+            KeyMap(
+                bindings =
+                mapOf(
+                    Button.PTT to keyMapLayer.ptt.keyCodeOrNull(),
+                    Button.WHEEL_UP to keyMapLayer.wheelUp.keyCodeOrNull(),
+                    Button.WHEEL_DOWN to keyMapLayer.wheelDown.keyCodeOrNull(),
+                    Button.WHEEL_PRESS to keyMapLayer.wheelPress.keyCodeOrNull(),
+                ),
+                doublePressWindowMs = keyMapLayer.doublePressWindowMs ?: KeyMap.DEFAULT_DOUBLE_PRESS_WINDOW_MS,
+                longPressMs = keyMapLayer.longPressMs ?: KeyMap.DEFAULT_LONG_PRESS_MS,
+            ),
+            modes = modeConfigs.map { it.toMode() },
+            defaultModeId = modes?.defaultMode ?: modeConfigs.first().id,
+            integrations =
+            Integrations(
+                duetBrowserPackage = integrationsLayer.duetBrowserPackage.orEmpty(),
+                duetUrl = integrationsLayer.duetUrl.orEmpty(),
+                duetNotificationOrigin = integrationsLayer.duetNotificationOrigin.orEmpty(),
+                proxyBaseUrl = integrationsLayer.proxyBaseUrl?.takeIf { it.isNotBlank() },
+            ),
+        )
+    }
+
+    private fun KeyBinding?.keyCodeOrNull(): String? =
+        this?.keyCode?.trim()?.takeUnless { it.isEmpty() || it == KeyMapLayer.UNMAPPED }
+
+    private fun ModeConfig.toMode(): Mode = Mode(
+        id = id,
+        name = name,
+        model = model,
+        systemPrompt = systemPrompt,
+        speak = speak,
+        effort = effort?.let(::parseEffort),
+        maxTokens = maxTokens ?: Mode.DEFAULT_MAX_TOKENS,
+        refusalFallback = refusalFallback,
+    )
+
+    private fun parseEffort(value: String): Effort =
+        Effort.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+            ?: throw IllegalArgumentException(
+                "unknown effort '$value' (expected one of ${Effort.entries.joinToString { it.name.lowercase() }})",
+            )
+}

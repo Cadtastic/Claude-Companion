@@ -1,0 +1,29 @@
+package dev.companion.domain.port
+
+import dev.companion.domain.model.CompanionSettings
+import dev.companion.domain.model.Conversation
+import dev.companion.domain.model.Message
+import kotlinx.coroutines.flow.Flow
+
+/** Conversation history and memory. */
+public interface ConversationRepository {
+    public suspend fun get(id: String): Conversation?
+
+    public suspend fun append(conversationId: String, message: Message): Conversation
+
+    public fun observe(id: String): Flow<Conversation?>
+}
+
+/** The resolved, layered configuration (docs/configuration.md#layers). */
+public interface SettingsRepository {
+    public val settings: Flow<CompanionSettings>
+}
+
+/** Device-local secret storage. Values never leave the device. */
+public interface SecretStore {
+    public suspend fun apiKey(): String?
+
+    public suspend fun setApiKey(value: String)
+
+    public suspend fun clearApiKey()
+}

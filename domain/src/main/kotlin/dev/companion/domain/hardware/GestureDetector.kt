@@ -1,0 +1,84 @@
+package dev.companion.domain.hardware
+
+import dev.companion.domain.model.Button
+import dev.companion.domain.model.ButtonInput
+import dev.companion.domain.model.HardwareEvent
+import dev.companion.domain.model.KeyMap
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Turns raw [ButtonInput]s into [HardwareEvent]s, adding gestures (long press,
+ * double press) on top of the plain presses. Device-independent, so it is unit
+ * tested here and reused by every hardware adapter.
+ *
+ * - PTT emits [HardwareEvent.PttDown] immediately (walkie-talkie needs zero
+ *   latency), [HardwareEvent.PttLongPress] once it has been held for
+ *   [KeyMap.longPressMs], and [HardwareEvent.DoublePtt] right after the
+ *   [HardwareEvent.PttDown] of a second press that starts within
+ *   [KeyMap.doublePressWindowMs] of the previous release.
+ * - Wheel buttons emit one event per press.
+ * - Repeated DOWNs without an UP (key auto-repeat) and stray UPs are ignored.
+ */
+public fun Flow<ButtonInput>.toHardwareEvents(keyMap: KeyMap): Flow<HardwareEvent> = channelFlow {
+    var pttDown = false
+    // Release time of the last press that can still become the first half of a double press.
+    var armedReleaseMs: Long? = null
+    var currentPressIsDouble = false
+    var longPressJob: Job? = null
+    val held = mutableSetOf<Button>()
+
+    collect { input ->
+        when (input.button) {
+            Button.PTT ->
+                when (input.action) {
+                    ButtonInput.Action.DOWN -> {
+                        if (pttDown) return@collect
+                        pttDown = true
+                        send(HardwareEvent.PttDown)
+                        val armed = armedReleaseMs
+                        currentPressIsDouble =
+                            armed != null &&
+                            input.timestampMs - armed <= keyMap.doublePressWindowMs
+                        armedReleaseMs = null
+                        if (currentPressIsDouble) send(HardwareEvent.DoublePtt)
+                        longPressJob =
+                            launch {
+                                delay(keyMap.longPressMs)
+                                send(HardwareEvent.PttLongPress)
+                            }
+                    }
+
+                    ButtonInput.Action.UP -> {
+                        if (!pttDown) return@collect
+                        pttDown = false
+                        longPressJob?.cancel()
+                        longPressJob = null
+                        send(HardwareEvent.PttUp)
+                        // The second half of a double does not arm another double (no triple counting).
+                        armedReleaseMs = if (currentPressIsDouble) null else input.timestampMs
+                    }
+                }
+
+            Button.WHEEL_UP, Button.WHEEL_DOWN, Button.WHEEL_PRESS ->
+                when (input.action) {
+                    ButtonInput.Action.DOWN -> {
+                        if (!held.add(input.button)) return@collect
+                        send(input.button.toWheelEvent())
+                    }
+
+                    ButtonInput.Action.UP -> held.remove(input.button)
+                }
+        }
+    }
+}
+
+private fun Button.toWheelEvent(): HardwareEvent = when (this) {
+    Button.WHEEL_UP -> HardwareEvent.WheelUp
+    Button.WHEEL_DOWN -> HardwareEvent.WheelDown
+    Button.WHEEL_PRESS -> HardwareEvent.WheelPress
+    Button.PTT -> error("PTT is not a wheel button")
+}

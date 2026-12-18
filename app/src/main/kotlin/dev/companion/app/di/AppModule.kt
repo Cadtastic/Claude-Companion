@@ -1,0 +1,149 @@
+package dev.companion.app.di
+
+import android.content.Context
+import android.os.SystemClock
+import android.util.Log
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import dev.companion.data.android.AssetConfigSource
+import dev.companion.data.android.DataStoreSettingsOverrideStore
+import dev.companion.data.android.KeystoreSecretStore
+import dev.companion.data.android.secretsDataStore
+import dev.companion.data.android.settingsDataStore
+import dev.companion.data.anthropic.AnthropicLlmGateway
+import dev.companion.data.config.LayeredSettingsRepository
+import dev.companion.data.config.SettingsOverrideStore
+import dev.companion.data.conversation.InMemoryConversationRepository
+import dev.companion.domain.hardware.GestureHardwareInput
+import dev.companion.domain.hardware.SimulatedButtonSource
+import dev.companion.domain.model.CompanionSettings
+import dev.companion.domain.port.CameraPort
+import dev.companion.domain.port.ConversationRepository
+import dev.companion.domain.port.HardwareInput
+import dev.companion.domain.port.LlmGateway
+import dev.companion.domain.port.SecretStore
+import dev.companion.domain.port.SettingsRepository
+import dev.companion.domain.usecase.AskClaude
+import dev.companion.hardware.AndroidKeyInputSource
+import dev.companion.hardware.PlaceholderCameraPort
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.launch
+import javax.inject.Qualifier
+import javax.inject.Singleton
+
+/** Process-wide scope for long-lived flows (settings, hardware). */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ApplicationScope
+
+/**
+ * Composition root (ARD §4). The only place that knows which adapter backs each
+ * domain port; swap a binding here to port to another device or to test a fake.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+object AppModule {
+    private const val TAG = "Companion"
+
+    @Provides
+    @Singleton
+    @ApplicationScope
+    fun applicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @Provides
+    @Singleton
+    fun settingsOverrideStore(
+        @ApplicationContext context: Context,
+    ): SettingsOverrideStore = DataStoreSettingsOverrideStore(context.settingsDataStore)
+
+    @Provides
+    @Singleton
+    fun settingsRepository(
+        @ApplicationContext context: Context,
+        overrides: SettingsOverrideStore,
+        @ApplicationScope scope: CoroutineScope,
+    ): SettingsRepository {
+        val layered =
+            LayeredSettingsRepository(
+                source = AssetConfigSource(context.assets),
+                overrideStore = overrides,
+                onInvalidOverride = { Log.w(TAG, "Ignoring invalid on-device settings: ${it.message}") },
+            )
+        val shared = layered.settings.shareIn(scope, SharingStarted.Eagerly, replay = 1)
+        return object : SettingsRepository {
+            override val settings: Flow<CompanionSettings> = shared
+        }
+    }
+
+    @Provides
+    @Singleton
+    fun secretStore(
+        @ApplicationContext context: Context,
+    ): SecretStore = KeystoreSecretStore(context.secretsDataStore)
+
+    @Provides
+    @Singleton
+    fun llmGateway(
+        secrets: SecretStore,
+        settings: SettingsRepository,
+    ): LlmGateway =
+        AnthropicLlmGateway(
+            secrets = secrets,
+            baseUrl = { settings.settings.first().integrations.proxyBaseUrl },
+        )
+
+    // Process-lifetime history until Room-backed persistence lands with F1 (M3).
+    @Provides
+    @Singleton
+    fun conversationRepository(): ConversationRepository = InMemoryConversationRepository()
+
+    @Provides
+    fun askClaude(
+        llm: LlmGateway,
+        conversations: ConversationRepository,
+        settings: SettingsRepository,
+    ): AskClaude = AskClaude(llm, conversations, settings)
+
+    @Provides
+    @Singleton
+    fun androidKeyInputSource(
+        settings: SettingsRepository,
+        @ApplicationScope scope: CoroutineScope,
+    ): AndroidKeyInputSource =
+        AndroidKeyInputSource().also { source ->
+            scope.launch { settings.settings.collect { source.updateKeyMap(it.keyMap) } }
+        }
+
+    @Provides
+    @Singleton
+    fun simulatedButtonSource(): SimulatedButtonSource = SimulatedButtonSource(clock = SystemClock::uptimeMillis)
+
+    @Provides
+    @Singleton
+    fun hardwareInput(
+        keys: AndroidKeyInputSource,
+        simulated: SimulatedButtonSource,
+        settings: SettingsRepository,
+        @ApplicationScope scope: CoroutineScope,
+    ): HardwareInput =
+        GestureHardwareInput(
+            sources = listOf(keys.buttons, simulated.buttons),
+            keyMap = settings.settings.map { it.keyMap },
+            scope = scope,
+        )
+
+    // Placeholder until the CameraX adapter lands with F2 (M4).
+    @Provides
+    @Singleton
+    fun cameraPort(): CameraPort = PlaceholderCameraPort()
+}
