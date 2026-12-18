@@ -183,12 +183,22 @@ class TerminalConsole:
             self._log_path = None
 
 
+class _HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """Refuses a redirect to anything but https before any request is sent there."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        if not newurl.lower().startswith("https://"):
+            raise urllib.error.URLError(f"refusing a redirect to a non-HTTPS address: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 class HttpsDownloader:
     """Streams a file to disk through `<name>.part`, resuming with a Range request."""
 
     def __init__(self, reporter: Reporter, user_agent: str = "r1-setup") -> None:
         self._reporter = reporter
         self._user_agent = user_agent
+        self._opener = urllib.request.build_opener(_HttpsOnlyRedirects())
 
     def fetch(self, url: str, destination: Path) -> None:
         if not url.startswith("https://"):
@@ -199,10 +209,13 @@ class HttpsDownloader:
         if offset:
             request.add_header("Range", f"bytes={offset}-")
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                if not response.geturl().startswith("https://"):
-                    raise SetupError(f"Download was redirected off HTTPS: {response.geturl()}")
+            with self._opener.open(request, timeout=60) as response:
                 resumed = offset > 0 and response.status == 206
+                if resumed and not response.headers.get("Content-Range", "").startswith(
+                    f"bytes {offset}-"
+                ):
+                    part.unlink(missing_ok=True)
+                    raise OSError("the server resumed at the wrong position")
                 if not resumed:
                     offset = 0
                 length = response.headers.get("Content-Length")

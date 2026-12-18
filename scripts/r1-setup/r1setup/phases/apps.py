@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from r1setup.artifacts import file_digests
 from r1setup.context import Context
 from r1setup.errors import SetupError
 from r1setup.phases.base import artifact_store, require_adb
 
 _LAUNCHER_KEY = "launcher.apk"
+_LAUNCHER_HASH_KEY = "launcher.sha256"
 _FDROID_STEPS = (
     "Finish the apps on the R1:\n"
     "  1. Open F-Droid and let it update its repositories.\n"
@@ -57,14 +59,29 @@ class Apps:
 
     @staticmethod
     def _launcher_apk(ctx: Context) -> Path | None:
-        chosen = ctx.options.launcher_apk or ctx.config.launcher_apk or ctx.state.get(_LAUNCHER_KEY)
+        """The launcher APK you named now, or the one from an earlier run if it is unchanged.
+
+        A path you give is trusted as yours: it is your own build or CI download. Its
+        SHA-256 is recorded so that a later run cannot silently install a different file.
+        """
+        given = ctx.options.launcher_apk or ctx.config.launcher_apk
+        chosen = given or ctx.state.get(_LAUNCHER_KEY)
         if not chosen:
             return None
         apk = Path(chosen).expanduser().resolve()
-        if not ctx.dry_run:
-            if not apk.is_file():
-                raise SetupError(f"Launcher APK not found: {apk}")
-            ctx.state.set(_LAUNCHER_KEY, str(apk))
+        if ctx.dry_run:
+            return apk
+        if not apk.is_file():
+            raise SetupError(f"Launcher APK not found: {apk}")
+        digest = file_digests(apk)["sha256"]
+        if not given and digest != ctx.state.get(_LAUNCHER_HASH_KEY):
+            raise SetupError(
+                f"{apk} changed since it was last installed. Pass --launcher-apk again to "
+                "confirm this is the file you want."
+            )
+        ctx.state.set(_LAUNCHER_KEY, str(apk))
+        ctx.state.set(_LAUNCHER_HASH_KEY, digest)
+        ctx.console.info(f"Launcher APK SHA-256 {digest}")
         return apk
 
     @staticmethod

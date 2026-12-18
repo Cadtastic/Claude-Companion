@@ -122,6 +122,11 @@ fastboot reboot
 - **First boot can take about 15 minutes.** Don't reflash during that time.
 - If `fastboot` hangs (USB ID `0e8d:201c`), see the `pyusb_fastboot.py`
   workaround in [frogmoses/rabbit-r1](https://github.com/frogmoses/rabbit-r1).
+- If `fastboot flash system` fails with *Not enough space to resize
+  partition*, the GSI is larger than the stock system. AOSP's GSI
+  instructions free space with `fastboot delete-logical-partition product_a`
+  (run in fastbootd), then flash `system` again. This has not been confirmed
+  on an R1; your backup holds the original `super` partition.
 - To recover from a boot loop, write a known-good `boot_a` with mtkclient:
   `python mtk.py w boot_a r1-stock-backup/boot_a.bin`.
 

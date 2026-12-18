@@ -16,8 +16,18 @@ SETUP_JSON = Path(__file__).resolve().parent.parent / "setup.json"
 Responder = Callable[[list[str]], "CommandResult | None"]
 
 
+def unpinned(command: Sequence[str]) -> list[str]:
+    """The command without `-s <serial>`, so tests can match it either way."""
+    args = [str(part) for part in command]
+    return [args[0], *args[3:]] if len(args) > 2 and args[1] == "-s" else args
+
+
 class FakeRunner:
-    """Records commands. Responders are tried in order; the first non-None answer wins."""
+    """Records commands. Responders are tried in order; the first non-None answer wins.
+
+    Responders and the `ran`/`index_of` helpers see commands without `-s <serial>`;
+    `commands` keeps them exactly as issued.
+    """
 
     def __init__(self, *responders: Responder, dry_run: bool = False) -> None:
         self.dry_run = dry_run
@@ -28,19 +38,23 @@ class FakeRunner:
         args = [str(part) for part in argv]
         self.commands.append(args)
         for responder in self._responders:
-            answer = responder(args)
+            answer = responder(unpinned(args))
             if answer is not None:
                 return answer
         return CommandResult(0)
 
     def ran(self, *prefix: str) -> bool:
-        return any(command[: len(prefix)] == list(prefix) for command in self.commands)
+        return any(unpinned(c)[: len(prefix)] == list(prefix) for c in self.commands)
 
     def index_of(self, *prefix: str) -> int:
         for index, command in enumerate(self.commands):
-            if command[: len(prefix)] == list(prefix):
+            if unpinned(command)[: len(prefix)] == list(prefix):
                 return index
         raise AssertionError(f"{prefix} was never run; ran {self.commands}")
+
+    def issued(self, *prefix: str) -> list[str]:
+        """The command exactly as issued, including any `-s <serial>`."""
+        return self.commands[self.index_of(*prefix)]
 
 
 def answers(prefix: Sequence[str], stdout: str = "", stderr: str = "", code: int = 0) -> Responder:
@@ -52,10 +66,34 @@ def answers(prefix: Sequence[str], stdout: str = "", stderr: str = "", code: int
     return responder
 
 
+def sequence(prefix: Sequence[str], *results: CommandResult) -> Responder:
+    """Answers the command with each result in turn, repeating the last one."""
+    remaining = list(results)
+
+    def responder(args: list[str]) -> CommandResult | None:
+        if args[: len(prefix)] != list(prefix):
+            return None
+        return remaining.pop(0) if len(remaining) > 1 else remaining[0]
+
+    return responder
+
+
+def getvar(name: str, *values: str) -> Responder:
+    return sequence(
+        ["fastboot", "getvar", name],
+        *(CommandResult(0, "", f"{name}: {value}\nFinished.\n") for value in values),
+    )
+
+
 ADB_READY = answers(["adb", "devices"], "List of devices attached\nR1SERIAL\tdevice\n")
+ADB_NONE = answers(["adb", "devices"], "List of devices attached\n")
+ADB_MODEL = answers(["adb", "shell", "getprop", "ro.product.model"], "R1\n")
 FASTBOOT_READY = answers(["fastboot", "devices"], "R1SERIAL\tfastboot\n")
-UNLOCKED = answers(["fastboot", "getvar", "unlocked"], stderr="unlocked: yes\nFinished.\n")
-LOCKED = answers(["fastboot", "getvar", "unlocked"], stderr="unlocked: no\nFinished.\n")
+FASTBOOT_NONE = answers(["fastboot", "devices"], "")
+PRODUCT = getvar("product", "r1")
+UNLOCKED = getvar("unlocked", "yes")
+LOCKED = getvar("unlocked", "no")
+BOOTLOADER = getvar("is-userspace", "no")
 
 
 class FakeConsole:
@@ -63,6 +101,7 @@ class FakeConsole:
         self.messages: list[str] = []
         self.pauses: list[str] = []
         self.typed_prompts: list[tuple[str, str]] = []
+        self.confirms: list[str] = []
         self._typed = list(typed)
         self._confirm = confirm
         self._asked = asked
@@ -83,6 +122,7 @@ class FakeConsole:
         self.pauses.append(message)
 
     def confirm(self, message: str) -> bool:
+        self.confirms.append(message)
         return self._confirm
 
     def confirm_typed(self, message: str, word: str) -> bool:

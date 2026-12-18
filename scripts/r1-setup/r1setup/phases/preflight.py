@@ -35,6 +35,12 @@ _LINUX_UDEV = (
 )
 
 
+_MACOS_USB = (
+    "macOS: mtkclient needs libusb, and macFUSE for some features: "
+    "brew install libusb openssl macfuse"
+)
+
+
 class Preflight:
     name = "preflight"
     title = "Check tools and prepare mtkclient"
@@ -58,6 +64,8 @@ class Preflight:
             ctx.console.pause(_WINDOWS_DRIVERS + "\nInstall any you are missing.")
         elif ctx.host_os == "linux":
             ctx.console.info(_LINUX_UDEV)
+        elif ctx.host_os == "darwin":
+            ctx.console.info(_MACOS_USB)
 
     def _prepare_mtkclient(self, ctx: Context) -> None:
         mtk = ctx.mtk

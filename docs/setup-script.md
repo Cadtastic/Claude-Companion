@@ -35,9 +35,9 @@ flowchart TD
 | `preflight` | Checks `adb`, `fastboot`, `git`; clones mtkclient at a pinned commit into its own virtual environment | Install anything missing; on Windows, the three USB drivers |
 | `downloads` | Downloads the system image and apps, checks their checksums, unpacks the image | Compare a checksum with the publisher's page when none is pinned; download files that have no direct address |
 | `backup` | Reads every partition except `userdata` with mtkclient; checks `vbmeta_a.bin` and `boot_a.bin` exist; writes a SHA-256 manifest | Power the R1 off and plug it in when asked |
-| `unlock` | `fastboot flashing unlock`, then checks `unlocked: yes` | Turn on Developer mode on the R1; enter fastboot with the Flash Tool; type `UNLOCK` |
-| `flash` | `fastboot -w`, flashes `vbmeta` with verification disabled, switches to fastbootd, flashes `system`, reboots | Type `WIPE` |
-| `firstboot` | Waits for Android, sets the screen density | Turn on USB debugging and allow the computer |
+| `unlock` | Shows which device is in fastboot mode, `fastboot flashing unlock`, then checks `unlocked: yes` | Turn on Developer mode on the R1; enter fastboot with the Flash Tool; check the device shown and type `UNLOCK`; confirm on the R1 if it asks |
+| `flash` | Re-checks the image and `vbmeta`, shows the device, `fastboot -w`, flashes `vbmeta` with verification disabled, switches to fastbootd, flashes `system`, reboots | Check the device shown and type `WIPE` |
+| `firstboot` | Waits for Android, sets the screen density | Turn on USB debugging and allow the computer; confirm the device adb shows is your R1 |
 | `harden` | Applies the settings in `hardening.settings`, private DNS, Bluetooth off, disables listed packages | Give a private DNS host name, or skip |
 | `apps` | Installs the verified APKs and the launcher, makes the launcher the home screen | Install Sunup and a text-to-speech engine from F-Droid; sign in to Duet in IronFox |
 | `keycodes` | Records 20 seconds of `getevent -lt` to `keycodes.txt` | Press the button and the wheel |
@@ -97,7 +97,8 @@ read again, an unlocked bootloader is left alone, a setting that already has
 the right value is not written, and a partial download continues.
 
 A full wipe marks `firstboot`, `harden`, `apps`, `keycodes` and `finish` as
-not done, because the wipe undid them.
+not done, because the wipe undid them. This is recorded just before the
+wipe, so it holds even if the flash then fails part-way.
 
 Monthly update, keeping your data (after putting the new image's address
 and file name in `setup.local.json`):
@@ -115,25 +116,56 @@ number, so read it before sharing.
 - **Nothing is erased without a typed word.** `unlock` needs `UNLOCK` and
   `flash` needs `WIPE` (`FLASH` with `--keep-data`). `y` or Enter is not
   enough, and no option skips it. With no terminal attached the script stops.
-- **No flash without a backup.** `unlock` and `flash` refuse to run until
-  the backup has `vbmeta_a.bin` and `boot_a.bin`.
+- **You see the device before it is changed.** The typed prompt shows the
+  product name and serial number that the device in fastboot mode reports,
+  and says so if the serial differs from the one this work folder was used
+  with before. Every fastboot command after that is pinned to that serial
+  (`-s`). The first time adb reaches a device, the script shows its model
+  and serial and asks whether it is your R1 before it reboots it or changes
+  a setting; the answer is remembered per serial and asked again after a wipe.
+  Nobody has recorded the R1's fastboot product name yet. Once you know it,
+  set `device.fastbootProducts` and any other product is refused outright.
 - **One device only.** If `adb` or `fastboot` sees more than one device, the
-  script stops, so a phone on the same computer cannot be flashed by mistake.
-- **Verified files only.** See below. The system image is hashed again
-  immediately before it is flashed, and each APK before it is installed.
-- **HTTPS only**, including after redirects.
+  script stops. Unplug other phones anyway.
+- **No unlock or flash without a sound backup.** Both refuse to run until
+  the backup has `boot_a.bin` and a `vbmeta_a.bin` that starts with the
+  verified-boot header. `vbmeta_a.bin` is compared with the backup's
+  checksum manifest again immediately before it is flashed. This also
+  applies with `--keep-data`: the backup is the way back if an update does
+  not boot.
+- **Verified files only.** See below. The system image and each downloaded
+  APK are hashed again immediately before use. The launcher APK is the one
+  exception: a path you pass is trusted as your own build or CI download.
+  Its SHA-256 is printed and recorded, and a later run refuses to reuse the
+  path if the file changed.
+- **HTTPS only.** A redirect to a non-HTTPS address is refused before any
+  request is sent there.
 
 ## Checksums
 
 | Situation | What happens |
 |-----------|--------------|
-| `sha256` or `sha1` is set in the configuration | The file must match, or it is renamed to `<name>.rejected` and the run stops. |
-| Neither is set | The script prints the file's SHA-256 and SHA-1 and the publisher's page. You compare them and type `matches`. The accepted SHA-256 is remembered in `state.json` and enforced from then on. |
+| `sha256`, `sha1` or `signingCertSha256` is set in the configuration | Each one that is set must match, or the file is renamed to `<name>.rejected` and the run stops. |
+| None is set | The script prints the file's SHA-256 and SHA-1, and for an APK the SHA-256 fingerprint of its signing certificate, with the publisher's page. You compare and type `matches`. The accepted SHA-256 is remembered in `state.json`. |
+| A file differs from the one you accepted before | The prompt says so and you must compare and type `matches` again. Expected after a publisher's update; suspicious otherwise. |
 
-The shipped `setup.json` pins no file checksums, because the publishers
-replace these files often and the maintainers could not fetch them to hash
-when this was written. mtkclient is pinned to a commit. If you verify a
-file, please open a PR that adds its `sha256`.
+What to compare depends on the publisher. SourceForge shows a file SHA-1
+for the system image. App publishers usually publish the fingerprint of
+their signing certificate instead of a file checksum (F-Droid lists its
+keys in its documentation; IronFox shows its fingerprint on its download
+page), so for APKs compare the signing certificate line.
+
+`signingCertSha256` survives app updates, so it is the better value to pin
+for an APK. The script reads the certificate from the APK's v2/v3 signature
+block and requires every signature scheme in the file to name the same
+single certificate. It does not check the signature itself: Android does
+that when the APK is installed and refuses a file whose signature does not
+match its certificate.
+
+The shipped `setup.json` pins no checksums or fingerprints, because the
+maintainers could not reach the publishers' pages to confirm them when
+this was written. mtkclient is pinned to a commit. If you verify a value,
+please open a PR that adds it.
 
 ## Configuration
 
@@ -154,10 +186,11 @@ Objects merge key by key; lists are replaced whole.
 | Key | Meaning |
 |-----|---------|
 | `device.density` | Screen density for `wm density`. Try 160 to 200. |
-| `device.bootTimeoutMinutes` | How long to wait for the first boot. |
+| `device.bootTimeoutMinutes` | How long to wait for the first boot and for adb. |
+| `device.fastbootProducts[]` | Product names (`fastboot getvar product`) the script may unlock or flash. Empty means any, after you confirm the device shown. |
 | `mtkclient.repo`, `mtkclient.ref` | Where mtkclient comes from, and the commit or tag to check out. |
 | `gsi` | The system image: `url`, `fileName`, `unpack` (`gz` or `none`), `sha256`, `sha1`, `sourcePage`. |
-| `apps[]` | APKs to install, same fields as `gsi`. An empty `url` means "I will download it myself": the script waits for the file in the downloads folder, then verifies it. |
+| `apps[]` | APKs to install, same fields as `gsi` plus `signingCertSha256` (colons and capitals are accepted). An empty `url` means "I will download it myself": the script waits for the file in the downloads folder, then verifies it. |
 | `launcher.package` | The launcher's application id, if you built it with your own. |
 | `launcher.apk` | Path to the launcher APK, instead of `--launcher-apk`. |
 | `hardening.settings[]` | `namespace` (`global`, `secure`, `system`), `key`, `value`, `why`. Applied with `settings put` and read back. |

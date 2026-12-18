@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import platform
+import sys
 import time
 from pathlib import Path
 from typing import Sequence
@@ -58,6 +59,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    # Device output can hold bytes the terminal's encoding cannot print (Windows code pages).
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     workspace = Workspace(args.workdir.expanduser().resolve())
     pipeline = Pipeline(all_phases())
     writes = not args.dry_run and not args.list

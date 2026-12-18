@@ -6,9 +6,11 @@ from typing import Protocol
 
 from r1setup.artifacts import ArtifactStore
 from r1setup.context import Context
-from r1setup.errors import SetupError
+from r1setup.errors import Aborted, SetupError
 
 FLASH_TOOL_URL = "https://rabbit-hmi-oss.github.io/flashing"
+FASTBOOT_SERIAL_KEY = "device.fastbootSerial"
+ADB_SERIAL_KEY = "device.adbSerial"
 
 
 class Phase(Protocol):
@@ -26,11 +28,72 @@ def artifact_store(ctx: Context) -> ArtifactStore:
     )
 
 
+def confirm_adb_target(ctx: Context) -> None:
+    """Make sure the device adb talks to is the R1, then pin every adb command to it.
+
+    The person is asked once per device; the answer is remembered by serial number.
+    """
+    identity = ctx.adb.identify()
+    if identity is None:
+        if ctx.dry_run:
+            ctx.console.info("[dry-run] would show the connected device and ask if it is the R1.")
+            return
+        raise SetupError("adb does not see an authorised device.")
+    if ctx.state.get(ADB_SERIAL_KEY) != identity.serial:
+        if not ctx.console.confirm(
+            f"adb is connected to {identity.describe()}. Is this your R1?"
+        ):
+            raise Aborted("Unplug every device except the R1, then run again.")
+        ctx.state.set(ADB_SERIAL_KEY, identity.serial)
+    ctx.adb.select(identity.serial)
+
+
+def confirm_fastboot_target(ctx: Context, warning: str, word: str) -> None:
+    """Show which device is in fastboot mode and require a typed word before changing it.
+
+    Afterwards every fastboot command is pinned to that device's serial number.
+    """
+    identity = ctx.fastboot.identify()
+    lines = [warning]
+    if identity is None:
+        if not ctx.dry_run:
+            raise SetupError("fastboot does not see a device.")
+        lines.append("Target device: shown here on a real run (product and serial number).")
+    else:
+        allowed = ctx.config.fastboot_products
+        if allowed and identity.product not in allowed:
+            raise SetupError(
+                f"The device in fastboot mode reports product '{identity.product}', which is "
+                f"not in device.fastbootProducts ({', '.join(allowed)}). Refusing to touch it."
+            )
+        lines.append(f"Target device: {identity.describe()}.")
+        known = ctx.state.get(FASTBOOT_SERIAL_KEY)
+        if known and known != identity.serial:
+            lines.append(
+                f"NOTE: this is NOT the device this work folder was used with before "
+                f"(serial {known})."
+            )
+        lines.append("Check that this is your R1 before you continue.")
+    if not ctx.console.confirm_typed("\n".join(lines), word):
+        raise Aborted("Cancelled. Nothing was changed.")
+    if identity is not None:
+        ctx.state.set(FASTBOOT_SERIAL_KEY, identity.serial)
+        ctx.fastboot.select(identity.serial)
+
+
 def enter_fastboot(ctx: Context) -> None:
     """Get the R1 into fastboot from wherever it is, asking for help only if needed."""
-    if not ctx.dry_run and ctx.fastboot.is_connected():
+    if ctx.dry_run:
+        ctx.console.info(
+            "[dry-run] would put the R1 into fastboot mode: with the command below if adb "
+            "is on, otherwise by asking you to use the Flash Tool."
+        )
+        ctx.adb.reboot_bootloader()
         return
-    if ctx.dry_run or ctx.adb.is_ready():
+    if ctx.fastboot.is_connected():
+        return
+    if ctx.adb.is_ready():
+        confirm_adb_target(ctx)
         ctx.adb.reboot_bootloader()
     else:
         ctx.console.pause(
@@ -48,15 +111,53 @@ def enter_fastboot(ctx: Context) -> None:
         )
 
 
-def require_adb(ctx: Context) -> None:
-    if ctx.dry_run or ctx.adb.is_ready():
+def enter_bootloader(ctx: Context) -> None:
+    """Like enter_fastboot, but leaves userspace fastbootd for the real bootloader."""
+    enter_fastboot(ctx)
+    if ctx.dry_run or not ctx.fastboot.is_userspace():
         return
-    hint = (
-        "The R1 is waiting for you to allow USB debugging: unlock the screen and tap Allow."
-        if ctx.adb.is_unauthorized()
-        else "Turn on USB debugging: Settings > About > tap Build number 7 times, then "
-        "Settings > System > Developer options > USB debugging."
-    )
-    ctx.console.pause(f"adb cannot talk to the R1 yet.\n{hint}")
-    if not ctx.adb.wait_until_ready(120):
-        raise SetupError("adb still does not see an authorised device. Run again when it does.")
+    ctx.fastboot.run("reboot", "bootloader")
+    await_fastboot(ctx)
+
+
+def await_fastboot(ctx: Context) -> None:
+    """Wait for the device to come back in fastboot mode after a reboot we asked for."""
+    if ctx.dry_run:
+        return
+    ctx.sleep(5)
+    if not ctx.fastboot.wait_until_connected(180):
+        raise SetupError("The R1 did not come back in fastboot mode. Run again to retry.")
+    identity = ctx.fastboot.identify()
+    previous = ctx.fastboot.selected
+    if identity is not None and previous is not None and identity.serial != previous:
+        # Some bootloaders report a different serial in fastbootd. Exactly one device is
+        # attached (checked on every poll) and it is the one we just rebooted, so follow it.
+        ctx.console.info(
+            f"Note: the device now reports serial {identity.serial} (was {previous})."
+        )
+        ctx.fastboot.select(identity.serial)
+
+
+def require_adb(ctx: Context) -> None:
+    """adb must reach an authorised device, and the person must have confirmed it is the R1."""
+    if ctx.dry_run:
+        return
+    if not ctx.adb.is_ready():
+        hint = (
+            "The R1 is waiting for you to allow USB debugging: unlock the screen and tap Allow."
+            if ctx.adb.is_unauthorized()
+            else USB_DEBUGGING_STEPS
+        )
+        ctx.console.pause(f"adb cannot talk to the R1 yet.\n{hint}")
+        if not ctx.adb.wait_until_ready(120):
+            raise SetupError(
+                "adb still does not see an authorised device. Run again when it does."
+            )
+    confirm_adb_target(ctx)
+
+
+USB_DEBUGGING_STEPS = (
+    "Turn on USB debugging on the R1: Settings > About phone > tap Build number 7 times,\n"
+    "then Settings > System > Developer options > USB debugging. When the R1 asks whether\n"
+    "to allow this computer, tick 'Always allow' and tap Allow."
+)

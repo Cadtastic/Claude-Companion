@@ -30,10 +30,19 @@ person to allow USB debugging.
   bootloader unlocked, setting already correct) so repeating one is safe.
 - **Destructive steps need a typed word** (`UNLOCK`, `WIPE`, `FLASH`). No
   flag bypasses it, and a missing terminal is an error.
-- **Files are verified before use.** A digest in the configuration is
-  authoritative. Without one, the person compares the printed digest with
-  the publisher's page and types `matches`; that digest is then remembered
-  and enforced. mtkclient is checked out at a pinned commit.
+- **The target device is identified first.** The typed prompt shows the
+  product and serial the device reports, commands are then pinned to that
+  serial, and adb asks "is this your R1?" once per serial. An optional
+  `device.fastbootProducts` allow-list refuses anything else. A second
+  attached device stops the run.
+- **Files are verified before use.** A digest or an APK signing-certificate
+  fingerprint in the configuration is authoritative. Without one, the
+  person compares the printed values with the publisher's page and types
+  `matches`; the file's digest is then remembered and a changed file must
+  be confirmed again. The certificate is read from the APK's v2/v3 signing
+  block by a small parser that locates the block the way Android does;
+  Android itself verifies the signature on install. mtkclient is checked
+  out at a pinned commit.
 - **Guided, not unattended.** Manual steps are pauses with instructions.
   The community unlock route, the lock-screen passphrase and all secrets
   stay manual.
@@ -48,8 +57,12 @@ person to allow USB debugging.
   operating systems.
 - The work folder (`~/r1-setup` by default) holds the device backup and
   must stay out of git and out of shared folders.
-- Unpinned digests rely on the person comparing them. Pinning them in
-  `setup.json` needs a maintainer to refresh them when publishers release.
+- Unpinned values rely on the person comparing them. Pinning file digests
+  in `setup.json` needs a maintainer to refresh them when publishers
+  release; signing-certificate fingerprints do not change between releases
+  and are the better pin for apps.
+- The R1's fastboot product name is not known yet, so the allow-list ships
+  empty and the person's check of the displayed device is the guard.
 - The device commands are unverified until someone runs the script on an
   R1; `settings` keys may not stick on every GSI build, so the script reads
   each one back and reports the ones that did not.

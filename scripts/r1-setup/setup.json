@@ -1,7 +1,8 @@
 {
   "device": {
     "density": 180,
-    "bootTimeoutMinutes": 25
+    "bootTimeoutMinutes": 25,
+    "fastbootProducts": []
   },
   "mtkclient": {
     "repo": "https://github.com/bkerler/mtkclient",
@@ -25,7 +26,8 @@
       "fileName": "F-Droid.apk",
       "sha256": "",
       "sha1": "",
-      "sourcePage": "https://f-droid.org/"
+      "signingCertSha256": "",
+      "sourcePage": "https://f-droid.org/docs/Release_Channels_and_Signing_Keys/"
     },
     {
       "id": "ironfox",
@@ -34,6 +36,7 @@
       "fileName": "ironfox-arm64-v8a.apk",
       "sha256": "",
       "sha1": "",
+      "signingCertSha256": "",
       "sourcePage": "https://ironfoxoss.org/download/"
     }
   ],

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
+from r1setup.apksig import normalise_fingerprint
 from r1setup.errors import SetupError
 
 _HEX = {"sha256": re.compile(r"^[0-9a-f]{64}$"), "sha1": re.compile(r"^[0-9a-f]{40}$")}
@@ -30,10 +31,15 @@ class Artifact:
     sha1: str
     source_page: str
     unpack: str = "none"
+    signing_cert_sha256: str = ""
 
     @property
     def pinned(self) -> bool:
-        return bool(self.sha256 or self.sha1)
+        return bool(self.sha256 or self.sha1 or self.signing_cert_sha256)
+
+    @property
+    def is_apk(self) -> bool:
+        return self.file_name.lower().endswith(".apk")
 
     @property
     def unpacked_name(self) -> str:
@@ -60,6 +66,7 @@ class Hardening:
 class SetupConfig:
     density: int
     boot_timeout_minutes: int
+    fastboot_products: tuple[str, ...]
     mtkclient_repo: str
     mtkclient_ref: str
     gsi: Artifact
@@ -111,6 +118,9 @@ def parse_config(raw: Mapping[str, Any]) -> SetupConfig:
         config = SetupConfig(
             density=int(device["density"]),
             boot_timeout_minutes=int(device["bootTimeoutMinutes"]),
+            fastboot_products=tuple(
+                str(item).strip().lower() for item in device.get("fastbootProducts", [])
+            ),
             mtkclient_repo=str(mtk["repo"]),
             mtkclient_ref=str(mtk["ref"]),
             gsi=_artifact(raw["gsi"]),
@@ -140,6 +150,7 @@ def _artifact(raw: Mapping[str, Any]) -> Artifact:
         sha1=str(raw.get("sha1", "")).strip().lower(),
         source_page=str(raw.get("sourcePage", "")),
         unpack=str(raw.get("unpack", "none")),
+        signing_cert_sha256=normalise_fingerprint(str(raw.get("signingCertSha256", ""))),
     )
 
 
@@ -159,6 +170,9 @@ def _validate(config: SetupConfig) -> None:
         raise SetupError("device.bootTimeoutMinutes must be at least 1.")
     if not config.mtkclient_repo.startswith("https://"):
         raise SetupError("mtkclient.repo must be an https:// URL.")
+    for product in config.fastboot_products:
+        if not _SAFE_TOKEN.match(product):
+            raise SetupError("device.fastbootProducts must be a list of simple product names.")
     if not _SAFE_TOKEN.match(config.mtkclient_ref) or config.mtkclient_ref.startswith("-"):
         raise SetupError("mtkclient.ref must be a commit hash or tag.")
     if not _PACKAGE.match(config.launcher_package):
@@ -184,6 +198,11 @@ def _validate(config: SetupConfig) -> None:
             value = getattr(artifact, kind)
             if value and not _HEX[kind].match(value):
                 raise SetupError(f"{label}: {kind} is not a valid hex digest.")
+        if artifact.signing_cert_sha256:
+            if not _HEX["sha256"].match(artifact.signing_cert_sha256):
+                raise SetupError(f"{label}: signingCertSha256 is not a SHA-256 fingerprint.")
+            if not artifact.is_apk:
+                raise SetupError(f"{label}: signingCertSha256 only applies to .apk files.")
 
     hardening = config.hardening
     for setting in hardening.settings:

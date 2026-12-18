@@ -1,11 +1,13 @@
 """Download, verify and unpack the files that end up on the device.
 
 Verification policy:
-- A digest in the configuration is authoritative. A mismatch stops the run.
-- With no digest, the script prints the file's SHA-256 and SHA-1 and the page
-  where the publisher shows them, and you must type `matches`. The accepted
-  SHA-256 is remembered, so the same file is never asked about twice and a
-  later change to it is caught.
+- A digest or APK signing-certificate fingerprint in the configuration is
+  authoritative. A mismatch stops the run and the file is set aside.
+- With nothing pinned, the script prints the file's SHA-256 and SHA-1, the
+  APK's signing-certificate fingerprint, and the page where the publisher
+  shows one of them. You compare and type `matches`. The accepted SHA-256 is
+  remembered, so the same file is never asked about twice, and a file that
+  later differs is shown as changed and must be confirmed again.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import os
 import shutil
 from pathlib import Path
 
+from r1setup.apksig import format_fingerprint, signing_cert_sha256
 from r1setup.config import Artifact
 from r1setup.errors import Aborted, SetupError
 from r1setup.ports import Console, Downloader, StateStore
@@ -25,7 +28,8 @@ _CONFIRM_WORD = "matches"
 
 
 def file_digests(path: Path) -> dict[str, str]:
-    sha256, sha1 = hashlib.sha256(), hashlib.sha1()  # noqa: S324 - sha1 only compared, see module doc
+    # SHA-1 is only compared with what a publisher shows; SHA-256 is what gets remembered.
+    sha256, sha1 = hashlib.sha256(), hashlib.sha1()  # noqa: S324
     with path.open("rb") as handle:
         while chunk := handle.read(_CHUNK):
             sha256.update(chunk)
@@ -82,14 +86,13 @@ class ArtifactStore:
         self._console.info(f"Checking {path.name} again before use...")
         if file_digests(path)["sha256"] != expected:
             raise SetupError(
-                f"{path} changed since it was verified. Delete it and run "
-                "'--redo downloads' to fetch it again."
+                f"{path} changed since it was verified. Run '--redo downloads' to check it again."
             )
         return path
 
     def _describe(self, artifact: Artifact, archive: Path) -> None:
         source = artifact.url or f"a manual download from {artifact.source_page}"
-        pin = "the digest in the configuration" if artifact.pinned else "a digest you confirm"
+        pin = "what is pinned in the configuration" if artifact.pinned else "a value you confirm"
         self._console.info(
             f"[dry-run] would get {artifact.name} from {source} to {archive}, "
             f"then verify it against {pin}."
@@ -109,39 +112,63 @@ class ArtifactStore:
         self._downloader.fetch(artifact.url, archive)
 
     def _verify(self, artifact: Artifact, archive: Path) -> None:
-        digests = file_digests(archive)
-        remembered = self._state.get(self._key(artifact, "sha256"))
-        expected = {"sha256": artifact.sha256 or remembered or "", "sha1": artifact.sha1}
-        checked = [kind for kind in ("sha256", "sha1") if expected[kind]]
-
+        actual = dict(file_digests(archive))
+        if artifact.is_apk:
+            actual["signing certificate"] = signing_cert_sha256(archive) or ""
+        pinned = {
+            "sha256": artifact.sha256,
+            "sha1": artifact.sha1,
+            "signing certificate": artifact.signing_cert_sha256,
+        }
+        checked = [kind for kind, value in pinned.items() if value]
         for kind in checked:
-            if digests[kind] != expected[kind]:
-                rejected = archive.with_name(archive.name + ".rejected")
-                os.replace(archive, rejected)
-                raise SetupError(
-                    f"{artifact.name}: {kind} does not match.\n"
-                    f"  expected {expected[kind]}\n  actual   {digests[kind]}\n"
-                    f"The file was moved to {rejected.name} and will not be used. "
-                    "Run again to download a fresh copy; if it still fails, the "
-                    "publisher released a new file and the configuration needs updating."
-                )
+            if actual.get(kind, "") != pinned[kind]:
+                self._reject(artifact, archive, kind, pinned[kind], actual.get(kind, ""))
+
+        remembered = self._state.get(self._key(artifact, "sha256"))
         if checked:
             self._console.info(f"{artifact.name}: {' and '.join(checked)} verified.")
+        elif remembered == actual["sha256"]:
+            self._console.info(f"{artifact.name}: same file you confirmed before.")
         else:
-            self._confirm_by_hand(artifact, digests)
-        self._state.set(self._key(artifact, "sha256"), digests["sha256"])
+            self._confirm_by_hand(artifact, actual, changed=bool(remembered))
+        self._state.set(self._key(artifact, "sha256"), actual["sha256"])
         if artifact.unpack == "none":
-            self._state.set(self._key(artifact, "usableSha256"), digests["sha256"])
+            self._state.set(self._key(artifact, "usableSha256"), actual["sha256"])
 
-    def _confirm_by_hand(self, artifact: Artifact, digests: dict[str, str]) -> None:
-        message = (
-            f"{artifact.name} has no pinned checksum, so compare it yourself.\n"
-            f"  file    {artifact.file_name}\n"
-            f"  SHA-256 {digests['sha256']}\n"
-            f"  SHA-1   {digests['sha1']}\n"
-            f"Compare with the value the publisher shows at:\n  {artifact.source_page}"
+    def _reject(self, artifact: Artifact, archive: Path, kind: str, want: str, got: str) -> None:
+        rejected = archive.with_name(archive.name + ".rejected")
+        os.replace(archive, rejected)
+        raise SetupError(
+            f"{artifact.name}: {kind} does not match the configuration.\n"
+            f"  expected {want}\n  actual   {got or '(could not be read)'}\n"
+            f"The file was moved to {rejected.name} and will not be used. Run again to "
+            "download a fresh copy. If it still fails, the publisher released a new file; "
+            "check the new value on their page before changing the configuration."
         )
-        if not self._console.confirm_typed(message, _CONFIRM_WORD):
+
+    def _confirm_by_hand(self, artifact: Artifact, actual: dict[str, str], *, changed: bool) -> None:
+        lines = []
+        if changed:
+            lines.append(
+                f"{artifact.name} is DIFFERENT from the file you confirmed before. That is "
+                "expected after the publisher releases a new version, and suspicious otherwise."
+            )
+        lines += [
+            f"{artifact.name} has nothing pinned in the configuration, so compare it yourself.",
+            f"  file    {artifact.file_name}",
+            f"  SHA-256 {actual['sha256']}",
+            f"  SHA-1   {actual['sha1']}",
+        ]
+        if artifact.is_apk:
+            certificate = actual.get("signing certificate")
+            shown = format_fingerprint(certificate) if certificate else "(could not be read)"
+            lines.append(f"  signing certificate SHA-256\n          {shown}")
+        lines.append(
+            "Compare with whichever of these the publisher shows (a file checksum, or the "
+            f"signing certificate fingerprint for an app) at:\n  {artifact.source_page}"
+        )
+        if not self._console.confirm_typed("\n".join(lines), _CONFIRM_WORD):
             raise Aborted(f"{artifact.name} was not confirmed, so it will not be used.")
 
     def _unpack(self, artifact: Artifact, archive: Path) -> None:

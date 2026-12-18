@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Sequence
 
@@ -13,39 +15,55 @@ _POLL_SECONDS = 5.0
 _QUERY_TIMEOUT = 20.0
 
 
-def _serials(output: str, wanted_state: str | None) -> list[str]:
-    serials = []
+@dataclass(frozen=True)
+class DeviceIdentity:
+    """What a connected device says about itself. Shown to the person before any change."""
+
+    serial: str
+    product: str
+
+    def describe(self) -> str:
+        return f"'{self.product or 'unknown product'}', serial {self.serial}"
+
+
+def _listed(output: str) -> dict[str, str]:
+    """Serial to state from `adb devices` or `fastboot devices` output."""
+    found = {}
     for line in output.splitlines():
         parts = line.split()
         if len(parts) >= 2 and not line.startswith(("List of", "*")):
-            if wanted_state is None or parts[1] == wanted_state:
-                serials.append(parts[0])
-    return serials
+            found[parts[0]] = parts[1]
+    return found
 
 
 def _only_one(serials: Sequence[str], tool: str) -> None:
     if len(serials) > 1:
         raise SetupError(
             f"{tool} sees {len(serials)} devices. Unplug every Android device except the R1, "
-            "so nothing else can be flashed by mistake."
+            "so nothing else can be changed by mistake."
         )
 
 
 class Adb:
+    """adb. Once `select` is called, every command is pinned to that serial with -s."""
+
     def __init__(self, runner: CommandRunner, sleep: Callable[[float], None]) -> None:
         self._runner = runner
         self._sleep = sleep
+        self._serial: str | None = None
+
+    def select(self, serial: str) -> None:
+        self._serial = serial
+
+    def _base(self) -> list[str]:
+        return ["adb", "-s", self._serial] if self._serial else ["adb"]
 
     def states(self) -> dict[str, str]:
-        """Serial to state ('device', 'unauthorized', 'offline')."""
+        """Serial to state ('device', 'unauthorized', 'offline'). Stops if there are two."""
         result = self._runner.run(
             ["adb", "devices"], check=False, quiet=True, timeout=_QUERY_TIMEOUT
         )
-        found = {}
-        for line in result.stdout.splitlines():
-            parts = line.split()
-            if len(parts) >= 2 and not line.startswith(("List of", "*")):
-                found[parts[0]] = parts[1]
+        found = _listed(result.stdout)
         _only_one(list(found), "adb")
         return found
 
@@ -60,15 +78,29 @@ class Adb:
     def wait_until_ready(self, timeout_seconds: float) -> bool:
         return _wait(self.is_ready, timeout_seconds, self._sleep, self._runner.dry_run)
 
+    def identify(self) -> DeviceIdentity | None:
+        """The one authorised device, or None in a dry run or when there is none."""
+        if self._runner.dry_run:
+            return None
+        ready = [serial for serial, state in self.states().items() if state == "device"]
+        if not ready:
+            return None
+        serial = ready[0]
+        answer = self._runner.run(
+            ["adb", "-s", serial, "shell", "getprop", "ro.product.model"],
+            check=False, quiet=True, timeout=_QUERY_TIMEOUT,
+        )
+        return DeviceIdentity(serial, answer.stdout.strip() if answer.ok else "")
+
     def shell(self, *args: str, check: bool = True, timeout: float = 60.0) -> CommandResult:
-        return self._runner.run(["adb", "shell", *args], check=check, timeout=timeout)
+        return self._runner.run([*self._base(), "shell", *args], check=check, timeout=timeout)
 
     def query(self, *args: str) -> str | None:
         """Read-only shell command. None in a dry run or when it fails."""
         if self._runner.dry_run:
             return None
         result = self._runner.run(
-            ["adb", "shell", *args], check=False, quiet=True, timeout=_QUERY_TIMEOUT
+            [*self._base(), "shell", *args], check=False, quiet=True, timeout=_QUERY_TIMEOUT
         )
         return result.stdout.strip() if result.ok else None
 
@@ -87,43 +119,71 @@ class Adb:
     def capture_events(self, seconds: int) -> str:
         """Raw input events for `seconds`. -tt forces a terminal so getevent flushes each line."""
         result = self._runner.run(
-            ["adb", "shell", "-tt", "timeout", str(seconds), "getevent", "-lt"],
+            [*self._base(), "shell", "-tt", "timeout", str(seconds), "getevent", "-lt"],
             check=False,
             timeout=seconds + 30.0,
         )
         return result.stdout.replace("\r\n", "\n").strip()
 
     def install(self, apk: Path) -> None:
-        self._runner.run(["adb", "install", "-r", str(apk)], timeout=600.0)
+        self._runner.run([*self._base(), "install", "-r", str(apk)], timeout=600.0)
 
     def reboot_bootloader(self) -> None:
-        self._runner.run(["adb", "reboot", "bootloader"], timeout=60.0)
+        self._runner.run([*self._base(), "reboot", "bootloader"], timeout=60.0)
 
 
 class Fastboot:
+    """fastboot. Once `select` is called, every command is pinned to that serial with -s."""
+
     def __init__(self, runner: CommandRunner, sleep: Callable[[float], None]) -> None:
         self._runner = runner
         self._sleep = sleep
+        self._serial: str | None = None
 
-    def is_connected(self) -> bool:
-        if self._runner.dry_run:
-            return True
+    @property
+    def selected(self) -> str | None:
+        return self._serial
+
+    def select(self, serial: str) -> None:
+        self._serial = serial
+
+    def _base(self) -> list[str]:
+        return ["fastboot", "-s", self._serial] if self._serial else ["fastboot"]
+
+    def serials(self) -> list[str]:
+        """Devices in fastboot mode. Stops if there are two."""
         result = self._runner.run(
             ["fastboot", "devices"], check=False, quiet=True, timeout=_QUERY_TIMEOUT
         )
-        serials = _serials(result.stdout, None)
+        serials = list(_listed(result.stdout))
         _only_one(serials, "fastboot")
-        return bool(serials)
+        return serials
+
+    def is_connected(self) -> bool:
+        """True when exactly one device is in fastboot mode, whichever serial is selected."""
+        return self._runner.dry_run or bool(self.serials())
 
     def wait_until_connected(self, timeout_seconds: float) -> bool:
         return _wait(self.is_connected, timeout_seconds, self._sleep, self._runner.dry_run)
+
+    def identify(self) -> DeviceIdentity | None:
+        """The one device in fastboot mode, or None in a dry run or when there is none."""
+        if self._runner.dry_run:
+            return None
+        serials = self.serials()
+        if not serials:
+            return None
+        return DeviceIdentity(serials[0], self._getvar(["fastboot", "-s", serials[0]], "product") or "")
 
     def getvar(self, name: str) -> str | None:
         """The variable's value, or None in a dry run or when the device does not answer."""
         if self._runner.dry_run:
             return None
+        return self._getvar(self._base(), name)
+
+    def _getvar(self, base: list[str], name: str) -> str | None:
         result = self._runner.run(
-            ["fastboot", "getvar", name], check=False, quiet=True, timeout=_QUERY_TIMEOUT
+            [*base, "getvar", name], check=False, quiet=True, timeout=_QUERY_TIMEOUT
         )
         match = re.search(rf"^{re.escape(name)}:\s*(\S+)", result.output, re.MULTILINE)
         return match.group(1).lower() if match else None
@@ -135,7 +195,7 @@ class Fastboot:
         return self.getvar("is-userspace") == "yes"
 
     def run(self, *args: str, timeout: float = 300.0, stream: bool = False) -> CommandResult:
-        return self._runner.run(["fastboot", *args], timeout=timeout, stream=stream)
+        return self._runner.run([*self._base(), *args], timeout=timeout, stream=stream)
 
 
 class Mtk:
@@ -171,12 +231,15 @@ def _wait(
     sleep: Callable[[float], None],
     dry_run: bool,
 ) -> bool:
+    """Poll `check` until it is true. Time spent inside `check` counts towards the timeout."""
     if dry_run:
         return True
     waited = 0.0
     while True:
+        started = time.monotonic()
         if check():
             return True
+        waited += time.monotonic() - started
         if waited >= timeout_seconds:
             return False
         sleep(_POLL_SECONDS)

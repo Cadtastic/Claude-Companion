@@ -3,19 +3,55 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from r1setup.artifacts import file_digests
 from r1setup.context import Context
 from r1setup.errors import SetupError
 
-REQUIRED_IMAGES = ("vbmeta_a.bin", "boot_a.bin")
+VBMETA = "vbmeta_a.bin"
+BOOT = "boot_a.bin"
 _MANIFEST = "sha256-manifest.json"
+_VBMETA_MAGIC = b"AVB0"
+
+
+def backup_problems(ctx: Context) -> list[str]:
+    """Why the backup cannot be relied on. Empty when it looks sound."""
+    folder = ctx.workspace.backup
+    problems = []
+    for name in (VBMETA, BOOT):
+        path = folder / name
+        if not path.is_file() or path.stat().st_size == 0:
+            problems.append(f"{name} is missing or empty")
+    vbmeta = folder / VBMETA
+    if vbmeta.is_file() and vbmeta.stat().st_size > 0:
+        with vbmeta.open("rb") as handle:
+            if handle.read(len(_VBMETA_MAGIC)) != _VBMETA_MAGIC:
+                problems.append(f"{VBMETA} is not a verified-boot image (no AVB0 header)")
+    return problems
 
 
 def backup_is_complete(ctx: Context) -> bool:
-    folder = ctx.workspace.backup
-    return all((folder / name).is_file() and (folder / name).stat().st_size > 0
-               for name in (*REQUIRED_IMAGES, _MANIFEST))
+    return not backup_problems(ctx) and (ctx.workspace.backup / _MANIFEST).is_file()
+
+
+def verified_backup_file(ctx: Context, name: str) -> Path:
+    """A backup file whose contents still match the manifest written right after the backup."""
+    path = ctx.workspace.backup / name
+    if ctx.dry_run:
+        return path
+    if not backup_is_complete(ctx):
+        raise SetupError("No complete backup found. Run the 'backup' phase first.")
+    try:
+        manifest = json.loads((ctx.workspace.backup / _MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise SetupError(f"The backup manifest cannot be read: {error}") from error
+    if manifest.get(name) != file_digests(path)["sha256"]:
+        raise SetupError(
+            f"{path} no longer matches the checksum recorded when the backup was made. "
+            "Do not flash it. Restore the file from your copy of the backup."
+        )
+    return path
 
 
 class Backup:
@@ -37,11 +73,10 @@ class Backup:
         ctx.mtk.read_backup(folder)
         if ctx.dry_run:
             return
-        missing = [name for name in REQUIRED_IMAGES
-                   if not (folder / name).is_file() or (folder / name).stat().st_size == 0]
-        if missing:
+        problems = backup_problems(ctx)
+        if problems:
             raise SetupError(
-                f"The backup finished without {', '.join(missing)}. Do not continue: "
+                f"The backup is not usable: {'; '.join(problems)}. Do not continue: "
                 "flashing needs these files. Run again to retry the backup."
             )
         manifest = {
