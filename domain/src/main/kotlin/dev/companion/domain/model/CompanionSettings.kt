@@ -22,6 +22,7 @@ public data class CompanionSettings(
     val cameraReport: CameraReportSettings = CameraReportSettings(),
     val roomCheck: RoomCheckSettings = RoomCheckSettings(),
     val alpr: AlprSettings = AlprSettings(),
+    val panic: PanicSettings = PanicSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }

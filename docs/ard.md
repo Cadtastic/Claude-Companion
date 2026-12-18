@@ -76,7 +76,7 @@ flowchart TB
 | `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011), capture organizer and webhook sink (ADR-0013), iCal and CalDAV calendar readers (ADR-0014), encrypted offline queue (ADR-0018), mDNS and SSDP codecs and the multicast listener for the room check (ADR-0024), OpenStreetMap notes client and camera identifier (ADR-0021). | `:domain` |
 | `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, capture destinations and calendar account store, Room 3 history database and Keystore history key, Wi-Fi multicast access for the room check. | `:data` |
 | `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, accelerometer, Do Not Disturb and battery saver adapters, charger monitor, connectivity monitor, Wi-Fi scanner, notification listener. Button gestures and posture detection live in `:domain` (ADR-0008, ADR-0012). | `:domain` |
-| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9), `:feature-dock` (F6), `:feature-devpager` (F8), `:feature-camerareport` (F15), `:feature-roomcheck` (F18). | `:domain` |
+| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9), `:feature-dock` (F6), `:feature-devpager` (F8), `:feature-reminders` (F11), `:feature-camerareport` (F15), `:feature-panic` (F17), `:feature-roomcheck` (F18). | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
 
 ### Domain ports
@@ -126,6 +126,10 @@ interface MapNotes          { suspend fun openNotesNear(point: GeoPoint, radiusM
 fun interface ToolApprover  { suspend fun approve(approval: ToolApproval): Boolean }  // PTT allows, wheel or timeout declines
 interface WifiScanner       { suspend fun scan(timeoutMs: Long): WifiScan }  // F18, ordinary scan, never joins
 interface LanDiscovery      { suspend fun discover(listenMs: Long, sendQueries: Boolean, serviceTypes: Set<String>): LanScan }  // mDNS + SSDP, ADR-0024
+interface PanicStore        { val setup: Flow<PanicSetup>; suspend fun saveSetup(s: PanicSetup); suspend fun activeAlert(): ActiveAlert?; /* saveActiveAlert, clearAll */ }  // F17, sealed
+fun interface PanicSender   { suspend fun send(contact: PanicContact, message: PanicMessage): DeliveryOutcome }  // ntfy or JSON webhook
+interface PinHasher         { fun hash(pin: String): PinHash; fun matches(pin: String, hash: PinHash): Boolean }  // PBKDF2
+interface PanicFeedback     { fun countdownTick(); fun sent(); fun stopped() }  // vibration
 ```
 
 Features depend only on these interfaces (Dependency Inversion). Each adapter
@@ -473,6 +477,44 @@ sequenceDiagram
 3. Unsure or "not a camera" answers need the person's own words before a
    post; `post` re-checks the draft against current settings.
 
+**Panic button (F17)**
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant HW as HardwareInput
+    participant PB as PanicButton
+    participant Loc as LocationSource
+    participant Lanes as PanicDelivery (one lane per contact)
+    participant S as PanicSender (ntfy / webhook)
+    participant Store as PanicStore
+    User->>HW: 5 PTT presses within 3 s
+    HW->>PB: panicPresses fires
+    PB-->>User: countdown (wheel cancels)
+    PB->>Store: save ActiveAlert
+    PB->>Loc: currentFix(3 s)
+    PB->>Lanes: offer(ALERT)
+    Lanes->>S: send, retry with backoff while offline
+    loop every update interval until safe or max duration
+        PB->>Loc: currentFix(fixTimeoutMs)
+        PB->>Lanes: offer(UPDATE), replacing a waiting one
+    end
+    User->>PB: end(PIN)
+    alt safe PIN
+        PB->>Lanes: offer(SAFE)
+    else duress PIN
+        PB->>Lanes: offer(DURESS), updates continue hidden
+    end
+```
+
+1. `panicPresses` and `PanicButton` are pure `:domain` code; the trigger is
+   watched for the whole app by `CompanionApplication`, and the countdown and
+   alert screens cover every other screen.
+2. The R1 is data-only: messages go over HTTPS to the user's own contacts,
+   never to emergency services, and every screen says so (ADR-0023).
+3. `PanicService`, a sticky `location`/`dataSync` foreground service, keeps
+   the alert running with the screen off and resumes it after a restart.
+
 ## 6. Quality attribute scenarios
 
 | Attribute | Scenario | Response |
@@ -513,6 +555,7 @@ sequenceDiagram
 | Motion gestures | Platform accelerometer, posture logic in `:domain`, foreground-only sensing, system Do Not Disturb | [ADR-0012](adr/0012-motion-gestures.md) |
 | Voice capture | Claude organises transcripts into JSON items; local, webhook and email sinks; destinations sealed on the device | [ADR-0013](adr/0013-voice-capture-and-sinks.md) |
 | Calendar | Private iCal link or CalDAV over HTTPS, parsed with biweekly; account sealed with a Keystore key | [ADR-0014](adr/0014-desk-dock-and-calendar.md) |
+| Panic button | Data-only alerts over HTTPS to ntfy topics or JSON webhooks; PBKDF2 PIN hashes; setup sealed with its own Keystore key | [ADR-0023](adr/0023-panic-and-duress-button.md) |
 
 ## 9. Deployment
 
