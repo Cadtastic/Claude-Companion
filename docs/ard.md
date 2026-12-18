@@ -9,15 +9,14 @@
 
 ## 1. Context
 
-```
-            ┌──────────────┐        ┌──────────────────────┐
-  user ───▶ │ R1 hardware  │ ─────▶ │ Companion launcher   │ ──HTTPS──▶ Claude API
-  (voice,   │ PTT, wheel,  │ keys,  │ (this repo)          │
-   camera)  │ cam, sensors │ frames └──────────┬───────────┘ ──HTTPS──▶ optional self-hosted
-            └──────────────┘                   │ intents,                proxy (tools / MCP)
-                                               │ notification access
-                                               ▼
-                                     Official Claude app (chat, Duet) ──▶ Anthropic cloud
+```mermaid
+flowchart LR
+    U(["User<br/>voice, camera"]) --> HW["R1 hardware<br/>PTT, wheel, camera, sensors"]
+    HW -- "key events, frames" --> L["Companion launcher<br/>(this repo)"]
+    L -- HTTPS --> API["Claude API"]
+    L -. "HTTPS (optional)" .-> P["Self-hosted proxy<br/>tools / MCP"]
+    L -- "intents,<br/>notification access" --> CA["Official Claude app<br/>chat, Duet"]
+    CA -- HTTPS --> AC["Anthropic cloud"]
 ```
 
 The launcher owns everything hardware-facing. The Claude app owns Duet. The two
@@ -47,14 +46,19 @@ notifications (ADR-0002).
 
 Clean Architecture with dependencies pointing inward (ADR-0003).
 
-```
- :app ──────────────┐   composition root: HOME activity, DI graph, navigation
-   │                │
- :feature-*  ───────┤   Compose screens + ViewModels (talk, look, pager, dock, settings)
-   │                │
- :data  :hardware ──┤   adapters implementing domain ports
-   │       │        │
-   └───────┴──▶ :domain   entities, use cases, ports. Pure Kotlin, no Android imports.
+```mermaid
+flowchart TB
+    app[":app<br/>composition root: HOME activity, DI graph, navigation"]
+    feat[":feature-*<br/>Compose screens + ViewModels"]
+    data[":data<br/>adapters: Claude API, Room, DataStore, Keystore"]
+    hw[":hardware<br/>adapters: keys, camera, speech, sensors, notifications"]
+    dom[":domain<br/>entities, use cases, ports<br/>pure Kotlin, no Android imports"]
+    app --> feat
+    app --> data
+    app --> hw
+    feat --> dom
+    data --> dom
+    hw --> dom
 ```
 
 | Module | Responsibility | May depend on |
@@ -87,6 +91,32 @@ has a fake in a shared test-fixtures source set.
 
 **Walkie-talkie (F1)**
 
+```mermaid
+sequenceDiagram
+    actor User
+    participant In as R1InputSource
+    participant VM as Talk ViewModel
+    participant STT as SpeechToText
+    participant UC as AskClaude
+    participant LLM as LlmGateway
+    participant TTS as TextToSpeech
+    participant Repo as ConversationRepository
+    User->>In: press PTT
+    In->>VM: PttDown
+    VM->>TTS: stop()
+    VM->>STT: listen()
+    User->>In: release PTT
+    In->>VM: PttUp
+    STT-->>VM: transcript
+    VM->>UC: invoke(transcript, mode)
+    UC->>LLM: stream(ChatRequest)
+    loop each delta
+        LLM-->>VM: ChatDelta (render)
+        VM->>TTS: speak(sentence)
+    end
+    UC->>Repo: save exchange
+```
+
 1. `R1InputSource` maps the configured PTT key down to `PttDown`.
 2. Talk ViewModel starts `SpeechToText.listen()` and stops TTS.
 3. `PttUp` ends capture; `AskClaude` builds a `ChatRequest` from the active
@@ -96,6 +126,20 @@ has a fake in a shared test-fixtures source set.
 5. The exchange is saved through `ConversationRepository`.
 
 **Duet pager (F5)**
+
+```mermaid
+sequenceDiagram
+    participant CA as Claude app (Duet)
+    participant NL as NotificationListener
+    participant VM as Pager ViewModel
+    actor User
+    CA->>NL: post notification
+    NL->>NL: filter by configured package
+    NL->>VM: DuetNotification
+    VM-->>User: show card
+    User->>VM: wheel to card, press PTT
+    VM->>CA: fire the notification's own action or intent
+```
 
 1. A `NotificationListenerService` in `:hardware` filters notifications by the
    configured Claude app package.

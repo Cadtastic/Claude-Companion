@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Diagrams in the README and ARD are now Mermaid charts that GitHub renders.
+
 ### Added
 
 - README, Unlicense, `.gitignore` that hides dot-directories.

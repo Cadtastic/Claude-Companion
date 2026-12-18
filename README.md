@@ -26,17 +26,17 @@ keeps the hardware and swaps the brain for Claude:
 
 ## How it fits together
 
-```
-┌──────────────────────── Rabbit R1 (Android 14 GSI) ─────────────────────────┐
-│                                                                             │
-│  Claude Companion launcher (this repo)        Official Claude app           │
-│  ┌──────────────────────────────────────┐     ┌──────────────────────────┐  │
-│  │ PTT / wheel / camera / sensors       │     │ Chat, Claude Duet        │  │
-│  │ Home cards, voice, vision            │────▶│ (opened via intent)      │  │
-│  └──────────────────┬───────────────────┘     └────────────┬─────────────┘  │
-└─────────────────────┼──────────────────────────────────────┼────────────────┘
-                      ▼                                      ▼
-               Claude API (your key)                 Anthropic cloud (Duet)
+```mermaid
+flowchart TB
+    subgraph R1["Rabbit R1 (Android 14 GSI)"]
+        HW["PTT · wheel · camera · sensors"]
+        L["Claude Companion launcher<br/>(this repo)<br/>home cards, voice, vision"]
+        CA["Official Claude app<br/>chat, Claude Duet"]
+        HW --> L
+        L -- "opens via intent,<br/>reads notifications" --> CA
+    end
+    L -- HTTPS --> API["Claude API<br/>(your key)"]
+    CA -- HTTPS --> DUET["Anthropic cloud<br/>(Duet)"]
 ```
 
 ## Planned features
