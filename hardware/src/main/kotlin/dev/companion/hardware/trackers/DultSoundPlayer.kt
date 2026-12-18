@@ -9,6 +9,7 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
@@ -124,14 +125,14 @@ class DultSoundPlayer(context: Context) : TrackerSoundPlayer {
         if (descriptor != null && gatt.setCharacteristicNotification(characteristic, true)) {
             val queued =
                 gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE) ==
-                    BluetoothGatt.GATT_SUCCESS
+                    BluetoothStatusCodes.SUCCESS
             if (queued) events.awaitEvent(Event.DescriptorWritten::class)
         }
 
         val command = byteArrayOf((SOUND_START and 0xFF).toByte(), (SOUND_START shr 8).toByte())
         val queued =
             gatt.writeCharacteristic(characteristic, command, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) ==
-                BluetoothGatt.GATT_SUCCESS
+                BluetoothStatusCodes.SUCCESS
         if (!queued || !events.awaitEvent(Event.Written::class).ok) return SoundResult.REFUSED
 
         // A tag that answers says whether it accepted; one that does not is assumed to be playing.
