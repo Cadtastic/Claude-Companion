@@ -23,6 +23,7 @@ import dev.companion.app.ui.look.LookRoute
 import dev.companion.app.ui.settings.SettingsScreen
 import dev.companion.app.ui.setup.ApiKeyScreen
 import dev.companion.app.ui.setup.CalendarSetupScreen
+import dev.companion.app.ui.setup.ToolsSetupScreen
 import dev.companion.app.ui.talk.TalkScreen
 import dev.companion.app.ui.talk.TalkViewModel
 import dev.companion.app.ui.theme.CompanionTheme
@@ -49,13 +50,14 @@ fun CompanionApp(viewModel: AppViewModel = viewModel()) {
     }
 }
 
-private enum class Screen { Talk, Settings, Debug, DuetPager, Look, Capture, Dock, CalendarSetup }
+private enum class Screen { Talk, Settings, Debug, DuetPager, Look, Capture, Dock, CalendarSetup, ToolsSetup }
 
 /**
  * Screens a pick-up never leaves: Look is aimed by hand, Capture may be mid-ramble, Debug tests gestures,
- * the dock already is the glanceable brief and calendar setup may be mid-entry.
+ * the dock already is the glanceable brief and calendar or tools setup may be mid-entry.
  */
-private val STAY_ON_PICK_UP = setOf(Screen.Look, Screen.Capture, Screen.Debug, Screen.Dock, Screen.CalendarSetup)
+private val STAY_ON_PICK_UP =
+    setOf(Screen.Look, Screen.Capture, Screen.Debug, Screen.Dock, Screen.CalendarSetup, Screen.ToolsSetup)
 
 // Minimal navigation until a home screen lands: walkie-talkie by default, Back returns to it.
 @Composable
@@ -97,7 +99,11 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
             )
         Screen.Settings -> {
             BackHandler { screen = Screen.Talk }
-            SettingsScreen(onBack = { screen = Screen.Talk }, onOpenDebug = { screen = Screen.Debug })
+            SettingsScreen(
+                onBack = { screen = Screen.Talk },
+                onOpenDebug = { screen = Screen.Debug },
+                onOpenTools = { screen = Screen.ToolsSetup },
+            )
         }
         Screen.Debug -> {
             BackHandler { screen = Screen.Talk }
@@ -136,6 +142,10 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         Screen.CalendarSetup -> {
             BackHandler { screen = Screen.Debug }
             CalendarSetupScreen(onBack = { screen = Screen.Debug })
+        }
+        Screen.ToolsSetup -> {
+            BackHandler { screen = Screen.Settings }
+            ToolsSetupScreen(onBack = { screen = Screen.Settings })
         }
         // Capture handles Back itself, to leave its setup page first.
         Screen.Capture -> CaptureRoute(onBack = { screen = Screen.Talk })

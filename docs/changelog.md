@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Your own tools (F10): Claude can use your MCP servers. Add a server under
+  **⚙ Settings › Set up tools**, load its tools and set each to Ask, Auto or
+  Off. Servers on the device route are reached directly by the R1 (MCP
+  Streamable HTTP 2026-07-28, with a fallback to the 2025-11-25 handshake);
+  Ask tools show a confirm card and are read aloud, PTT allows and the wheel
+  skips. Public servers can use the Claude API's MCP connector, limited to
+  Auto tools. Servers and tokens are sealed under their own Keystore key;
+  policy in `config/tools.json`, off by default. Resolves ADR-0004's open
+  tools question without a proxy (ADR-0016, [tools.md](tools.md)).
+
 - Voice capture (F9): `:feature-capture` screen (**Note** on the
   walkie-talkie screen). Hold PTT and ramble; Claude turns it into tasks and
   notes that go to the configured sinks: an encrypted list on the device, an

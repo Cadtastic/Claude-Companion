@@ -34,11 +34,16 @@ import dev.companion.domain.model.HistorySettings
 
 /**
  * Minimal on-device settings: pick a mode by touch (the wheel does the same on
- * the walkie-talkie screen) and clear conversation history. Everything else is
- * configuration (docs/configuration.md).
+ * the walkie-talkie screen), clear conversation history and reach the tools
+ * setup. Everything else is configuration (docs/configuration.md).
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenDebug: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onOpenDebug: () -> Unit,
+    onOpenTools: () -> Unit,
+    viewModel: SettingsViewModel = viewModel(),
+) {
     val dial by viewModel.dial.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val clearing by viewModel.clearing.collectAsStateWithLifecycle()
@@ -69,6 +74,14 @@ fun SettingsScreen(onBack: () -> Unit, onOpenDebug: () -> Unit, viewModel: Setti
                 Text("Clear history")
             }
             clearing.message()?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+
+        Section("Your tools") {
+            Text(
+                "Let Claude use your own MCP servers, such as home automation.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenTools) { Text("Set up tools") }
         }
 
         Section("Developer") {

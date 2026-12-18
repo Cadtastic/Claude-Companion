@@ -68,6 +68,7 @@ public class GenerateBrief(private val llm: LlmGateway, private val settings: Se
                         text.toString().trim().takeIf { it.isNotEmpty() }?.let(BriefResult::Written)
                             ?: BriefResult.Empty
                 is ChatDelta.Refused -> result = BriefResult.Empty
+                is ChatDelta.ToolActivity -> Unit
                 is ChatDelta.Failed -> result = BriefResult.Failed(delta.error)
             }
         }

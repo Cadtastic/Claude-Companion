@@ -22,6 +22,7 @@ import dev.companion.domain.model.Mode
 import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechSettings
 import dev.companion.domain.model.SttEngine
+import dev.companion.domain.model.ToolSettings
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.time.LocalTime
@@ -75,7 +76,36 @@ public object SettingsMerger {
         dock = overlayDock(base.dock, top.dock),
         gestures = overlayGestures(base.gestures, top.gestures),
         capture = overlayCapture(base.capture, top.capture),
+        tools = overlayTools(base.tools, top.tools),
     )
+
+    private fun overlayTools(base: ToolsLayer?, top: ToolsLayer?): ToolsLayer? {
+        if (base == null || top == null) return top ?: base
+        return ToolsLayer(
+            enabled = top.enabled ?: base.enabled,
+            maxRoundsPerAnswer = top.maxRoundsPerAnswer ?: base.maxRoundsPerAnswer,
+            confirmTimeoutSeconds = top.confirmTimeoutSeconds ?: base.confirmTimeoutSeconds,
+            maxResultChars = top.maxResultChars ?: base.maxResultChars,
+            listCacheMinutes = top.listCacheMinutes ?: base.listCacheMinutes,
+            trustReadOnlyHints = top.trustReadOnlyHints ?: base.trustReadOnlyHints,
+            speakConfirmations = top.speakConfirmations ?: base.speakConfirmations,
+            instructions = top.instructions ?: base.instructions,
+        )
+    }
+
+    private fun ToolsLayer.toToolSettings(): ToolSettings {
+        val defaults = ToolSettings()
+        return ToolSettings(
+            enabled = enabled ?: defaults.enabled,
+            maxRoundsPerAnswer = maxRoundsPerAnswer ?: defaults.maxRoundsPerAnswer,
+            confirmTimeoutSeconds = confirmTimeoutSeconds ?: defaults.confirmTimeoutSeconds,
+            maxResultChars = maxResultChars ?: defaults.maxResultChars,
+            listCacheMinutes = listCacheMinutes ?: defaults.listCacheMinutes,
+            trustReadOnlyHints = trustReadOnlyHints ?: defaults.trustReadOnlyHints,
+            speakConfirmations = speakConfirmations ?: defaults.speakConfirmations,
+            instructions = instructions?.trim() ?: defaults.instructions,
+        )
+    }
 
     private fun overlayDock(base: DockLayer?, top: DockLayer?): DockLayer? {
         if (base == null || top == null) return top ?: base
@@ -266,6 +296,7 @@ public object SettingsMerger {
             dock = (dock ?: DockLayer()).toDockSettings(),
             gestures = (gestures ?: GesturesLayer()).toGestureSettings(),
             capture = (capture ?: CaptureLayer()).toCaptureSettings(),
+            tools = (tools ?: ToolsLayer()).toToolSettings(),
         )
     }
 

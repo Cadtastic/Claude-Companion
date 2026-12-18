@@ -26,7 +26,8 @@ Secrets are never part of layers 1 or 2.
 | Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (**⚙ Settings › Debug screen**) |
 | Voice capture webhook URL, webhook token and email address | Same as above, under their own key | **Note** → **Setup** on the device ([Voice capture](#voice-capture)) |
 | Dock calendar URL, username and password | Android Keystore-encrypted storage on the device, separate key | **⚙ Settings › Debug screen › Calendar** ([dock.md](dock.md#set-up-a-calendar)) |
-| Other tokens (code host, proxy) | Same as above | Planned: not settable on the device yet (F8, F10) |
+| Tool server addresses, tokens and per-tool permissions | Same as above, under their own key | **⚙ Settings › Set up tools** ([Your tools](#your-tools)) |
+| Other tokens (code host, proxy) | Same as above | Planned: not settable on the device yet (F8) |
 
 - Never put keys in `gradle.properties`, `local.properties`, `BuildConfig` or
   source. They are excluded from Android backups.
@@ -183,7 +184,7 @@ Set in `config/integrations.json` (`duetBrowserPackage`, `duetUrl`,
 | Duet browser package | IronFox's package name | Browser that opens Duet and whose notifications the pager reads (F5, ADR-0007). |
 | Duet URL | `https://claude.ai/duet` | Opened by the Duet handoff. |
 | Duet notification origin | `claude.ai` | Only browser notifications whose reported site is exactly this host become pager cards; `*.claude.ai` also accepts subdomains. `*` accepts every alert from the browser; see [duet-pager.md](duet-pager.md#configuration). |
-| Proxy base URL | empty (direct API) | F10, see ADR-0004. |
+| Proxy base URL | empty (direct API) | Optional API proxy, see ADR-0004. Not needed for tools (ADR-0016). |
 | Voice capture target | none | F9 |
 | Calendar source | none | Set in `config/dock.json` or **⚙ Settings › Debug screen › Calendar** ([Dock](#dock)). |
 
@@ -387,6 +388,37 @@ Nested sections override field by field.
 | `dimming.dimBrightness` | `0.15` | Fraction of full brightness, 0 to 1. |
 | `dimming.nightStart`, `nightEnd` | `22:00`, `07:00` | `HH:mm`; may cross midnight. Empty strings turn night dimming off. |
 | `dimming.nightBrightness` | `0.02` | Brightness at night once dimmed. |
+
+## Your tools
+
+`config/tools.json` sets the policy for F10 ([tools.md](tools.md),
+[ADR-0016](adr/0016-your-own-tools-via-mcp.md)). Servers, their addresses,
+tokens and per-tool permissions are never part of a layer: they are entered
+on the device under **⚙ Settings › Set up tools** and stored sealed. The
+switch on that screen writes `tools.enabled` to the on-device layer.
+
+```json
+{
+  "enabled": false,
+  "maxRoundsPerAnswer": 4,
+  "confirmTimeoutSeconds": 20,
+  "maxResultChars": 8000,
+  "listCacheMinutes": 10,
+  "trustReadOnlyHints": false,
+  "speakConfirmations": true
+}
+```
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `enabled` | `false` | Master switch. Off means no server is contacted and Claude gets no tools. |
+| `maxRoundsPerAnswer` | `4` | Tool rounds in one answer (1-16) before Claude must answer with what it has. |
+| `confirmTimeoutSeconds` | `20` | How long a confirmation waits (5-120) before it counts as "no". |
+| `maxResultChars` | `8000` | Longest tool result sent to Claude; longer results are cut. |
+| `listCacheMinutes` | `10` | How long a server's tool list is reused (0 lists on every question). |
+| `trustReadOnlyHints` | `false` | Let tools the server marks read-only and not destructive skip the question when set to Ask. |
+| `speakConfirmations` | `true` | Read the question aloud when the mode speaks answers. |
+| `instructions` | built-in | Text added to the system prompt when tools are offered; `""` adds nothing. |
 
 ## Privacy checklist for forkers
 

@@ -131,6 +131,7 @@ constructor(
                 "Declined" + (delta.category?.let { " ($it)" } ?: ""),
             )
             is ChatDelta.Failed -> copy(running = false, status = delta.error.toMessage())
+            is ChatDelta.ToolActivity -> this
         }
     }
 

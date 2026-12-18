@@ -13,6 +13,7 @@ public data class CompanionSettings(
     val dock: DockSettings = DockSettings(),
     val gestures: GestureSettings = GestureSettings(),
     val capture: CaptureSettings = CaptureSettings(),
+    val tools: ToolSettings = ToolSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }

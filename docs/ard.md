@@ -14,7 +14,7 @@ flowchart LR
     U(["User<br/>voice, camera"]) --> HW["R1 hardware<br/>PTT, wheel, camera, sensors"]
     HW -- "key events, frames" --> L["Companion launcher<br/>(this repo)"]
     L -- HTTPS --> API["Claude API"]
-    L -. "HTTPS (optional)" .-> P["Self-hosted proxy<br/>tools / MCP"]
+    L -. "HTTPS (optional)" .-> P["Your MCP servers<br/>(F10)"]
     L -- "intents,<br/>notification access" --> BR["Hardened browser<br/>Duet web client"]
     BR -- HTTPS --> AC["Anthropic cloud<br/>(Duet)"]
 ```
@@ -103,6 +103,9 @@ interface CaptureDestinationStore { val destinations: Flow<CaptureDestinations>;
 interface PowerMonitor      { val status: Flow<PowerStatus> }      // charging, battery percent (F6)
 interface CalendarSource    { suspend fun upcoming(from: Instant, until: Instant): CalendarResult }
 interface CalendarAccountStore { suspend fun get(): CalendarAccount?; suspend fun set(account: CalendarAccount); suspend fun clear() }
+interface ToolServerStore   { val servers: Flow<List<ToolServer>>; suspend fun save(servers: List<ToolServer>) }  // F10, sealed
+interface ToolServerClient  { suspend fun listTools(server: ToolServer): ToolListing; suspend fun callTool(server: ToolServer, tool: McpTool, argumentsJson: String): ToolResult }
+fun interface ToolApprover  { suspend fun approve(approval: ToolApproval): Boolean }  // PTT allows, wheel or timeout declines
 ```
 
 Features depend only on these interfaces (Dependency Inversion). Each adapter
@@ -388,6 +391,7 @@ sequenceDiagram
 | Duet integration | Web client in IronFox via intents and notifications | [ADR-0007](adr/0007-duet-via-web.md) |
 | App architecture | Kotlin, Compose, Clean Architecture modules, Hilt | [ADR-0003](adr/0003-kotlin-clean-architecture.md) |
 | Claude access | Direct API from device, optional proxy later | [ADR-0004](adr/0004-direct-api-optional-proxy.md) |
+| Your tools | MCP Streamable HTTP client on the device, or the API's MCP connector | [ADR-0016](adr/0016-your-own-tools-via-mcp.md) |
 | Repo and license | Unlicense, docs in `docs/`, dot-dirs ignored | [ADR-0005](adr/0005-public-domain-and-repo-hygiene.md) |
 | Claude SDK | Official Anthropic Java SDK (version pinned at scaffold time) | ADR-0004 |
 | Persistence | Room 3 (history, per-message AES-GCM with a Keystore key, short retention), DataStore (settings) | ADR-0003, [ADR-0011](adr/0011-encrypted-conversation-history.md) |
@@ -406,7 +410,9 @@ sequenceDiagram
 
 ## 10. Open architecture questions
 
-1. Proxy timing: needed as soon as tools/MCP (F8, F10) arrive. Shape TBD.
+1. ~~Proxy timing for tools/MCP.~~ Decided: no proxy; the launcher runs MCP
+   tools itself or through the API's MCP connector (ADR-0016). F8 may still
+   want one.
 2. PTT delivery: plain `KeyEvent` vs. accessibility service vs. root input
    reader. Decided after key-code capture on real hardware.
 3. Camera motor control requires root via sysfs. It sits behind the optional

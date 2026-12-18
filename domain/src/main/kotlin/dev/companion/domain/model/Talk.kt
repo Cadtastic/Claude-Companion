@@ -8,7 +8,14 @@ public data class TalkState(
     /** Claude's answer so far. Kept after a failure so a partial answer stays readable. */
     val answer: String = "",
     val error: TalkError? = null,
+    /** The tool waiting for the person's yes or no, while [phase] is [TalkPhase.CONFIRMING]. */
+    val approval: ToolApproval? = null,
+    /** The latest tool Claude used in this answer, for a one-line status. */
+    val tool: ToolProgress? = null,
 )
+
+/** A tool's name and how far it got. */
+public data class ToolProgress(val title: String, val stage: ToolStage)
 
 public enum class TalkPhase {
     IDLE,
@@ -24,6 +31,9 @@ public enum class TalkPhase {
 
     /** The answer is complete and the last sentences are being spoken. */
     SPEAKING,
+
+    /** Claude wants to use a tool that needs approval: PTT allows it, the wheel declines (ADR-0016). */
+    CONFIRMING,
 }
 
 /** Why a walkie-talkie exchange ended early. */

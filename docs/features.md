@@ -146,13 +146,24 @@ a configured target.
   them, the transcript is kept as one note; unless the device list or a
   webhook took the capture, it stays on the device. The wheel scrolls; a wheel press clears the result.
 - **Open:** retrying undelivered captures (F7 offline queue); an MCP target
-  through the proxy (F10); Vosk accuracy on long rambles (device test).
+  using F10's tool servers; Vosk accuracy on long rambles (device test).
 
 ## F10. Your own tools (P2)
 
-An optional, self-hosted proxy that holds credentials and exposes the user's
-MCP servers (for example home automation or work APIs) to the launcher. See
-[ADR-0004](adr/0004-direct-api-optional-proxy.md).
+Claude can use the person's own MCP servers, for example home automation or
+work APIs, without a proxy. The R1 talks to servers on the home network itself
+and asks before actions; public servers can instead be called by the Claude
+API's MCP connector, limited to tools that may run without asking. See
+[tools.md](tools.md) and [ADR-0016](adr/0016-your-own-tools-via-mcp.md).
+
+- **Acceptance:** servers, tokens and per-tool permissions are entered on the
+  device and stored encrypted; nothing personal is in the repo; a tool set to
+  Ask never runs without a PTT press (the wheel or a timeout declines);
+  tools are off until turned on; history keeps only the question and answer.
+- **Status:** implemented (ADR-0016). Unverified on hardware: Home Assistant
+  with a long-lived token, the confirm card on the small screen.
+- **Open:** OAuth sign-in for servers that require it; an MCP target for voice
+  capture (F9).
 
 ## F11. Location reminders (P2)
 

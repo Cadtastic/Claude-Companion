@@ -44,6 +44,9 @@ import dev.companion.domain.model.SpeechError
 import dev.companion.domain.model.SpeechModelState
 import dev.companion.domain.model.TalkError
 import dev.companion.domain.model.TalkPhase
+import dev.companion.domain.model.ToolApproval
+import dev.companion.domain.model.ToolProgress
+import dev.companion.domain.model.ToolStage
 import kotlinx.coroutines.delay
 
 /**
@@ -87,6 +90,17 @@ fun TalkScreen(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
+            state.tool?.let { tool ->
+                Text(
+                    tool.describe(),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            state.approval?.let { approval ->
+                ToolConfirmCard(approval, onAnswer = viewModel::answerTool)
+            }
 
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -110,6 +124,47 @@ fun TalkScreen(
         }
         ModeFlash(dial)
     }
+}
+
+/**
+ * Claude wants to run a tool that needs a yes (F10, ADR-0016). PTT or Allow
+ * runs it; the wheel or Skip declines; no answer declines after a timeout.
+ */
+@Composable
+private fun ToolConfirmCard(approval: ToolApproval, onAnswer: (Boolean) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            "Allow ${approval.title}?",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
+        )
+        Text(
+            "${approval.serverId} · ${approval.arguments}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton(onClick = { onAnswer(true) }) { Text("Allow (PTT)") }
+            TextButton(onClick = { onAnswer(false) }) { Text("Skip (wheel)") }
+        }
+    }
+}
+
+private fun ToolProgress.describe(): String = when (stage) {
+    ToolStage.WAITING_FOR_APPROVAL -> "Waiting for your OK: $title"
+    ToolStage.RUNNING -> "Using $title…"
+    ToolStage.DONE -> "Used $title"
+    ToolStage.FAILED -> "$title failed"
+    ToolStage.DECLINED -> "Skipped $title"
 }
 
 /** The current mode and its place on the dial. Tap for the next mode, like a wheel step. */
@@ -208,6 +263,7 @@ private fun statusText(phase: TalkPhase, model: SpeechModelState): String = when
     TalkPhase.LISTENING -> "Listening…"
     TalkPhase.THINKING -> "Thinking…"
     TalkPhase.ANSWERING, TalkPhase.SPEAKING -> "Claude"
+    TalkPhase.CONFIRMING -> "Needs your OK"
     TalkPhase.IDLE -> idleText(model)
 }
 
