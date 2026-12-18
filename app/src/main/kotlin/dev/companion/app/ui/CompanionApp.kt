@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.companion.app.ui.camerareport.CameraReportRoute
 import dev.companion.app.ui.capture.CaptureRoute
 import dev.companion.app.ui.debug.DebugScreen
 import dev.companion.app.ui.dock.DockActivationViewModel
@@ -68,6 +69,7 @@ private enum class Screen {
     ToolsSetup,
     DevPager,
     DevPagerSetup,
+    CameraReport,
 }
 
 /**
@@ -87,6 +89,7 @@ private val STAY_ON_PICK_UP =
         Screen.ToolsSetup,
         Screen.DevPager,
         Screen.DevPagerSetup,
+        Screen.CameraReport,
     )
 
 // Minimal navigation until a home screen lands: walkie-talkie by default, Back returns to it.
@@ -138,6 +141,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 onOpenReminders = { screen = Screen.Reminders },
                 onOpenPrivacy = { screen = Screen.Privacy },
                 onOpenTools = { screen = Screen.ToolsSetup },
+                onOpenCameraReport = { screen = Screen.CameraReport },
             )
         }
         Screen.Debug -> {
@@ -205,6 +209,9 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
             BackHandler { screen = Screen.Settings }
             RemindersRoute(onBack = { screen = Screen.Settings })
         }
+        Screen.CameraReport -> {
+            BackHandler { screen = Screen.Settings }
+            CameraReportRoute(onBack = { screen = Screen.Settings })
         Screen.Privacy -> {
             BackHandler { screen = Screen.Settings }
             PrivacyScreen(onBack = { screen = Screen.Settings })

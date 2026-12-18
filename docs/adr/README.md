@@ -26,4 +26,5 @@ supersedes the old one.
 | [0016](0016-your-own-tools-via-mcp.md) | Your own tools through MCP, run from the device | Accepted |
 | [0018](0018-cellular-data-saver-and-offline-queue.md) | Mobile data, a data saver and an offline queue | Accepted |
 | [0019](0019-power-policy-and-still-pause.md) | A shared power policy, and pausing location while still | Accepted |
+| [0021](0021-report-a-camera-to-openstreetmap.md) | Report a camera as an anonymous OpenStreetMap note, confirmed by the person | Accepted |
 | [0022](0022-photo-privacy-guard.md) | Photo privacy guard with on-device detection and sensitive places | Accepted |

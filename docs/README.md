@@ -14,6 +14,7 @@
 | [dock.md](dock.md) | Desk dock mode: when it appears, controls, calendar setup, privacy. |
 | [tools.md](tools.md) | Your own tools: adding MCP servers, permissions, confirmations, privacy. |
 | [battery.md](battery.md) | Battery life: settings after flashing, measuring standby drain, what the launcher does. |
+| [camera-report.md](camera-report.md) | Report a camera: photograph an ALPR or CCTV camera and post an OpenStreetMap note. |
 | [privacy.md](privacy.md) | Privacy guard: faces and plates hidden in photos, sensitive places, limits. |
 | [cellular.md](cellular.md) | Away from Wi-Fi: SIM and APN setup, data saver, offline queue, troubleshooting. |
 | [configuration.md](configuration.md) | Everything a forker sets: secrets, key map, modes, integrations. |
