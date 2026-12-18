@@ -25,8 +25,13 @@ def backup_problems(ctx: Context) -> list[str]:
             problems.append(f"{name} is missing or empty")
     vbmeta = folder / VBMETA
     if vbmeta.is_file() and vbmeta.stat().st_size > 0:
-        with vbmeta.open("rb") as handle:
-            if handle.read(len(_VBMETA_MAGIC)) != _VBMETA_MAGIC:
+        try:
+            with vbmeta.open("rb") as handle:
+                header = handle.read(len(_VBMETA_MAGIC))
+        except OSError as error:
+            problems.append(f"{VBMETA} cannot be read ({error})")
+        else:
+            if header != _VBMETA_MAGIC:
                 problems.append(f"{VBMETA} is not a verified-boot image (no AVB0 header)")
     return problems
 
@@ -44,9 +49,10 @@ def verified_backup_file(ctx: Context, name: str) -> Path:
         raise SetupError("No complete backup found. Run the 'backup' phase first.")
     try:
         manifest = json.loads((ctx.workspace.backup / _MANIFEST).read_text(encoding="utf-8"))
+        actual = file_digests(path)["sha256"]
     except (OSError, json.JSONDecodeError) as error:
-        raise SetupError(f"The backup manifest cannot be read: {error}") from error
-    if manifest.get(name) != file_digests(path)["sha256"]:
+        raise SetupError(f"The backup cannot be read: {error}") from error
+    if not isinstance(manifest, dict) or manifest.get(name) != actual:
         raise SetupError(
             f"{path} no longer matches the checksum recorded when the backup was made. "
             "Do not flash it. Restore the file from your copy of the backup."

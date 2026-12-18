@@ -56,7 +56,7 @@ class Flash:
             )
         # The dynamic 'system' partition can only be written from userspace fastbootd.
         ctx.fastboot.run("reboot-fastboot")
-        await_fastboot(ctx)
+        await_fastboot(ctx, word)
         if not ctx.dry_run and not ctx.fastboot.is_userspace():
             raise SetupError("The R1 did not enter fastbootd. Run again to retry the flash.")
         ctx.fastboot.run("flash", "system", str(image), timeout=3600.0, stream=True)

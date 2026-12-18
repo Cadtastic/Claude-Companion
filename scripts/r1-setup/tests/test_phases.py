@@ -144,6 +144,14 @@ class FlashTest(PhaseTestCase):
         self.assertFalse(ctx.state.is_done("harden"))
         self.assertIsNone(ctx.state.get(ADB_SERIAL_KEY))
 
+    def test_unreadable_manifest_is_an_error_not_a_crash(self) -> None:
+        runner = self.in_bootloader()
+        ctx, _ = self.flashable(runner, FakeConsole(typed=["WIPE"]))
+        (ctx.workspace.backup / "sha256-manifest.json").write_text("[]", encoding="utf-8")
+        with self.assertRaises(SetupError):
+            Flash().run(ctx)
+        self.assertEqual(runner.commands, [])
+
     def test_keep_data_never_wipes(self) -> None:
         console = FakeConsole(typed=["FLASH"])
         runner = self.in_bootloader()
@@ -170,6 +178,7 @@ class FlashTest(PhaseTestCase):
         ctx, _ = self.flashable(runner, FakeConsole(typed=["WIPE"]))
         Flash().run(ctx)
         self.assertEqual(changing(runner)[0], ["fastboot", "reboot", "bootloader"])
+        self.assertTrue(any("'r1', serial R1SERIAL is in fastbootd" in m for m in ctx.console.messages))  # type: ignore[attr-defined]
         self.assertLess(runner.index_of("fastboot", "reboot", "bootloader"),
                         runner.index_of("fastboot", "-w"))
 
@@ -229,6 +238,29 @@ class FlashTest(PhaseTestCase):
             Flash().run(ctx)
         self.assertEqual(console.typed_prompts, [])
         self.assertEqual(changing(runner), [])
+
+    def changes_serial(self):
+        devices = sequence(["fastboot", "devices"],
+                           *[CommandResult(0, "R1SERIAL\tfastboot\n")] * 3,
+                           CommandResult(0, "OTHER\tfastboot\n"))
+        return FakeRunner(devices, getvar("product", "r1", "other"), UNLOCKED,
+                          getvar("is-userspace", "no", "yes"))
+
+    def test_a_different_serial_after_the_mode_switch_needs_the_word_again(self) -> None:
+        runner = self.changes_serial()
+        console = FakeConsole(typed=["WIPE"])
+        ctx, _ = self.flashable(runner, console)
+        with self.assertRaises(Aborted):
+            Flash().run(ctx)
+        self.assertIn("'other', serial OTHER", console.typed_prompts[1][0])
+        self.assertFalse(runner.ran("fastboot", "flash", "system"))
+        self.assertEqual(changing(runner)[-1], ["fastboot", "reboot-fastboot"])
+
+    def test_a_confirmed_serial_change_is_followed(self) -> None:
+        runner = self.changes_serial()
+        ctx, _ = self.flashable(runner, FakeConsole(typed=["WIPE", "WIPE"]))
+        Flash().run(ctx)
+        self.assertEqual(runner.issued("fastboot", "flash", "system")[1:3], ["-s", "OTHER"])
 
     def test_warns_when_the_serial_differs_from_last_time(self) -> None:
         console = FakeConsole(typed=["nope"])
@@ -369,6 +401,16 @@ class AdbTargetTest(PhaseTestCase):
         self.assertEqual(len(asked), 1)
         self.assertIn("'R1', serial R1SERIAL", asked[0])
         self.assertEqual(runner.issued("adb", "shell", "svc")[1:3], ["-s", "R1SERIAL"])
+
+    def test_same_serial_with_another_model_is_asked_about_again(self) -> None:
+        state = MemoryStateStore()
+        first = FakeConsole()
+        Harden().run(self.context(FakeRunner(ADB_READY, ADB_MODEL), first, state=state))
+        other = answers(["adb", "shell", "getprop", "ro.product.model"], "Some phone\n")
+        second = FakeConsole(confirm=False)
+        with self.assertRaises(Aborted):
+            Harden().run(self.context(FakeRunner(ADB_READY, other), second, state=state))
+        self.assertIn("'Some phone'", second.confirms[0])
 
     def test_declining_the_device_changes_nothing(self) -> None:
         runner = FakeRunner(ADB_READY, ADB_MODEL)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import struct
 import tempfile
 import unittest
 import zipfile
@@ -46,6 +47,21 @@ class ApkSigTest(unittest.TestCase):
         # One that does reach the end is the record Android would use too. It points
         # somewhere without a signing block, so there is no answer rather than a wrong one.
         self.assertIsNone(self.read(build_apk(v2=[CERT], comment=decoy)))
+
+    def test_files_android_would_not_treat_as_v2_signed_give_no_answer(self) -> None:
+        signed = bytearray(build_apk(v2=[CERT], v3=[CERT]))
+        end = len(signed) - 22
+        # Central directory size one byte short: Android ignores the block and falls back
+        # to the JAR signature, so the block's certificate must not be reported.
+        short = bytearray(signed)
+        struct.pack_into("<I", short, end + 12, struct.unpack_from("<I", short, end + 12)[0] - 1)
+        self.assertIsNone(self.read(bytes(short)))
+        # A ZIP64 locator directly before the end record.
+        directory = struct.unpack_from("<I", signed, end + 16)[0]
+        locator = b"PK\x06\x07" + b"\0" * 16
+        zip64 = bytearray(signed[:end] + locator + signed[end:])
+        struct.pack_into("<I", zip64, end + len(locator) + 12, end + len(locator) - directory)
+        self.assertIsNone(self.read(bytes(zip64)))
 
     def test_unsigned_truncated_or_other_files_give_no_answer(self) -> None:
         self.assertIsNone(self.read(build_apk()))

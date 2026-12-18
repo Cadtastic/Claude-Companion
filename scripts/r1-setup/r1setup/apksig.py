@@ -5,9 +5,11 @@ checks the signature against that certificate when the APK is installed, so
 "certificate matches a pinned fingerprint" plus "Android accepted the install"
 together prove who signed the file.
 
-To stay sound, the end-of-central-directory record is located the same way
-Android locates it, and every signature scheme present must name the same
-single certificate. Anything else is reported as "cannot tell".
+To stay sound, the signing block is located with the same structural checks
+Android applies (so a file Android would treat as unsigned or JAR-signed is
+never reported as carrying a certificate), and every signature scheme present
+must name the same single certificate. Anything else, including an app whose
+signing key was rotated, is reported as "cannot tell".
 """
 
 from __future__ import annotations
@@ -18,6 +20,8 @@ from pathlib import Path
 from typing import Iterator
 
 _EOCD_MAGIC = b"PK\x05\x06"
+_ZIP64_LOCATOR_MAGIC = b"PK\x06\x07"
+_ZIP64_LOCATOR_SIZE = 20
 _EOCD_SIZE = 22
 _MAX_COMMENT = 0xFFFF
 _BLOCK_MAGIC = b"APK Sig Block 42"
@@ -51,8 +55,18 @@ def _fingerprints(apk: Path) -> set[str]:
         tail_size = min(size, _EOCD_SIZE + _MAX_COMMENT)
         handle.seek(size - tail_size)
         tail = handle.read(tail_size)
-        central_directory = _central_directory_offset(tail)
-        if central_directory < 32 or central_directory > size:
+        central_directory, directory_size, end_record = _end_record(tail)
+        end_record += size - tail_size
+        # Android ignores the v2/v3 block, and falls back to the old JAR signature, unless
+        # all of these hold. Reporting a certificate it would not use would be worse than
+        # reporting none.
+        if central_directory + directory_size != end_record:
+            raise ValueError("central directory is not followed by the end record")
+        if end_record >= _ZIP64_LOCATOR_SIZE:
+            handle.seek(end_record - _ZIP64_LOCATOR_SIZE)
+            if handle.read(4) == _ZIP64_LOCATOR_MAGIC:
+                raise ValueError("ZIP64 archives are not supported")
+        if central_directory < 32:
             raise ValueError("no room for a signing block")
         handle.seek(central_directory - 24)
         footer = handle.read(24)
@@ -77,13 +91,15 @@ def _fingerprints(apk: Path) -> set[str]:
     return found
 
 
-def _central_directory_offset(tail: bytes) -> int:
+def _end_record(tail: bytes) -> tuple[int, int, int]:
+    """(central directory offset, central directory size, offset of the record in `tail`)."""
     # Same search as Android: the record nearest the end whose comment length fits exactly.
     for comment in range(0, min(_MAX_COMMENT, len(tail) - _EOCD_SIZE) + 1):
         start = len(tail) - _EOCD_SIZE - comment
         if tail[start : start + 4] == _EOCD_MAGIC:
             if struct.unpack("<H", tail[start + 20 : start + 22])[0] == comment:
-                return struct.unpack("<I", tail[start + 16 : start + 20])[0]
+                directory_size, directory_offset = struct.unpack("<II", tail[start + 12 : start + 20])
+                return directory_offset, directory_size, start
     raise ValueError("not a zip file")
 
 

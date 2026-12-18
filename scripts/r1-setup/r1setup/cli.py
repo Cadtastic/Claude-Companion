@@ -107,6 +107,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except SetupError as error:
         console.info(f"\nERROR: {error}\n\nRun the same command again to resume.")
         return 1
+    except OSError as error:
+        console.info(f"\nERROR: {error}\n\nRun the same command again to resume.")
+        return 1
     except KeyboardInterrupt:
         console.info("\nInterrupted. Run the same command again to resume.")
         return 130

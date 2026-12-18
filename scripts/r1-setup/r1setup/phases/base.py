@@ -31,7 +31,7 @@ def artifact_store(ctx: Context) -> ArtifactStore:
 def confirm_adb_target(ctx: Context) -> None:
     """Make sure the device adb talks to is the R1, then pin every adb command to it.
 
-    The person is asked once per device; the answer is remembered by serial number.
+    The person is asked once per device; the answer is remembered by serial and model.
     """
     identity = ctx.adb.identify()
     if identity is None:
@@ -39,12 +39,14 @@ def confirm_adb_target(ctx: Context) -> None:
             ctx.console.info("[dry-run] would show the connected device and ask if it is the R1.")
             return
         raise SetupError("adb does not see an authorised device.")
-    if ctx.state.get(ADB_SERIAL_KEY) != identity.serial:
+    # Serial and model together: many MediaTek devices share a placeholder serial number.
+    confirmed = f"{identity.serial}|{identity.product}"
+    if ctx.state.get(ADB_SERIAL_KEY) != confirmed:
         if not ctx.console.confirm(
             f"adb is connected to {identity.describe()}. Is this your R1?"
         ):
             raise Aborted("Unplug every device except the R1, then run again.")
-        ctx.state.set(ADB_SERIAL_KEY, identity.serial)
+        ctx.state.set(ADB_SERIAL_KEY, confirmed)
     ctx.adb.select(identity.serial)
 
 
@@ -112,30 +114,49 @@ def enter_fastboot(ctx: Context) -> None:
 
 
 def enter_bootloader(ctx: Context) -> None:
-    """Like enter_fastboot, but leaves userspace fastbootd for the real bootloader."""
+    """Like enter_fastboot, but leaves userspace fastbootd for the real bootloader.
+
+    The restart changes nothing on the device, so it happens before the typed
+    confirmation; the device is named first so the person can see what is restarting.
+    """
     enter_fastboot(ctx)
     if ctx.dry_run or not ctx.fastboot.is_userspace():
         return
+    identity = ctx.fastboot.identify()
+    named = identity.describe() if identity else "The device"
+    ctx.console.info(f"{named} is in fastbootd. Restarting it into the bootloader.")
     ctx.fastboot.run("reboot", "bootloader")
-    await_fastboot(ctx)
+    await_fastboot(ctx, word="CONTINUE")
 
 
-def await_fastboot(ctx: Context) -> None:
-    """Wait for the device to come back in fastboot mode after a reboot we asked for."""
+def await_fastboot(ctx: Context, word: str) -> None:
+    """Wait for the device to come back in fastboot mode after a reboot we asked for.
+
+    If a device with a different serial appears, nothing more is sent until the person
+    has seen it and typed `word`: it may be the R1 reporting another serial in this
+    mode, or it may be something else that was plugged in meanwhile.
+    """
     if ctx.dry_run:
         return
     ctx.sleep(5)
     if not ctx.fastboot.wait_until_connected(180):
         raise SetupError("The R1 did not come back in fastboot mode. Run again to retry.")
     identity = ctx.fastboot.identify()
+    if identity is None:
+        raise SetupError("The R1 left fastboot mode again. Run again to retry.")
     previous = ctx.fastboot.selected
-    if identity is not None and previous is not None and identity.serial != previous:
-        # Some bootloaders report a different serial in fastbootd. Exactly one device is
-        # attached (checked on every poll) and it is the one we just rebooted, so follow it.
-        ctx.console.info(
-            f"Note: the device now reports serial {identity.serial} (was {previous})."
-        )
-        ctx.fastboot.select(identity.serial)
+    if previous is None or identity.serial == previous:
+        return
+    if not ctx.console.confirm_typed(
+        f"The device in fastboot mode is now {identity.describe()}.\n"
+        f"Before the restart it was serial {previous}. Some devices report a different\n"
+        "serial after switching mode, but this could also be a different device.\n"
+        "Check that the R1 is the only device connected.",
+        word,
+    ):
+        raise Aborted("Stopped. Nothing more was sent. Run again to continue.")
+    ctx.state.set(FASTBOOT_SERIAL_KEY, identity.serial)
+    ctx.fastboot.select(identity.serial)
 
 
 def require_adb(ctx: Context) -> None:

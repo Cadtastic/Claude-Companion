@@ -162,7 +162,11 @@ class ArtifactStore:
         ]
         if artifact.is_apk:
             certificate = actual.get("signing certificate")
-            shown = format_fingerprint(certificate) if certificate else "(could not be read)"
+            shown = (
+                format_fingerprint(certificate)
+                if certificate
+                else "(not established: no v2/v3 signature, or more than one signing key)"
+            )
             lines.append(f"  signing certificate SHA-256\n          {shown}")
         lines.append(
             "Compare with whichever of these the publisher shows (a file checksum, or the "
