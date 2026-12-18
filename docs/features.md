@@ -71,6 +71,18 @@ Face-down mutes speech and notifications. Picking the device up shows the
 briefing card.
 
 - **Acceptance:** gestures can each be turned off; no sensor polling when off.
+- **Status:** implemented (ADR-0012), thresholds untested on the R1. Lay the
+  R1 face-down and spoken answers stop (the text still shows); with Do Not
+  Disturb access allowed, notifications go quiet too, in priority-only mode
+  so alarms still ring. Turn it over and everything comes back. Picking it up
+  after it has rested for 5 s returns to the home card, which is the
+  walkie-talkie screen until the briefing card (F6) lands; Look and the debug
+  screen stay put. The sensor runs only while the launcher is on screen,
+  samples at 5 Hz and pauses in battery saver. Configured in
+  `config/gestures.json` ([configuration](configuration.md#gestures)); the
+  debug screen shows the live posture and the Do Not Disturb grant.
+- **Open:** waking the screen on pick-up (needs a wake-up sensor and a wake
+  lock); which card pick-up shows once F6 adds the briefing.
 
 ## F5. Duet approval pager (P0, depends on Duet notifications)
 

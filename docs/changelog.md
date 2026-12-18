@@ -11,6 +11,12 @@ All notable changes to this project are documented here. The format follows
 - Illustrated flashing walkthrough (`docs/flashing-walkthrough.md`) with a
   tools checklist, Mermaid flow, boot-mode and troubleshooting diagrams, and
   original SVG illustrations in `docs/assets/flashing/`.
+- Motion gestures (F4): lying the R1 face-down mutes spoken answers and, with
+  Do Not Disturb access, silences notifications (priority only, alarms still
+  ring); picking it up after a rest returns to the home card. Accelerometer
+  sampled only while the launcher is on screen, at 5 Hz, paused in battery
+  saver; each gesture can be turned off in `config/gestures.json`. Debug
+  screen shows the live posture (ADR-0012).
 - Mode dial (F3): the scroll wheel steps through the modes in
   `config/modes.json` on the walkie-talkie screen, the next PTT press uses the
   mode shown, and the pick survives restarts. The mode is shown in the header
@@ -19,7 +25,6 @@ All notable changes to this project are documented here. The format follows
   `ModeSelectionStore` port.
 - Settings screen (**⚙**): pick a mode by touch, clear conversation history
   with a confirmation (`ClearHistory` use case), and reach the debug screen.
-
 - Conversation history that survives restarts (F1, PRD FR-5): Room 3 database,
   each message sealed with AES-256-GCM under a Keystore key, 7-day and
   100-message retention by default, images not saved unless enabled,
@@ -54,6 +59,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The `MotionSensor` port is replaced by `Accelerometer`, which delivers raw
+  samples; posture detection moved to `:domain` (ADR-0012).
 - Scope split into v1 (F1, F2, F5, F6) and v2 (F3, F4, F7–F11). PRD
   priorities now map to releases, and the roadmap has a v2 first wave (M6)
   and second wave (M7).
