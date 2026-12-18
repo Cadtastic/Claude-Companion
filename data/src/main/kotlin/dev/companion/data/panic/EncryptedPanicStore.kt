@@ -4,6 +4,7 @@ import dev.companion.data.history.HistoryCipher
 import dev.companion.domain.model.ActiveAlert
 import dev.companion.domain.model.ContactKind
 import dev.companion.domain.model.PanicContact
+import dev.companion.domain.model.PanicEvent
 import dev.companion.domain.model.PanicSetup
 import dev.companion.domain.model.PinHash
 import dev.companion.domain.port.PanicStore
@@ -144,7 +145,16 @@ public class EncryptedPanicStore(
             wipeOnDuress = setup.wipeOnDuress,
             alert =
             alert?.let {
-                StoredAlert(it.id, it.startedAtMillis, it.sequence, it.duress, it.lastUpdateAtMillis, it.alertDelivered)
+                StoredAlert(
+                    it.id,
+                    it.startedAtMillis,
+                    it.sequence,
+                    it.duress,
+                    it.lastUpdateAtMillis,
+                    it.alertDelivered,
+                    it.duressDelivered,
+                    it.pendingFinal?.name,
+                )
             },
         )
 
@@ -160,9 +170,7 @@ public class EncryptedPanicStore(
             val setup =
                 runCatching { PanicSetup(contacts, message, safe, duress, wipeOnDuress && duress != null) }
                     .getOrElse { PanicSetup(contacts, safePin = safe, duressPin = duress) }
-            val active = alert?.let {
-                ActiveAlert(it.id, it.startedAtMillis, it.sequence, it.duress, it.lastUpdateAtMillis, it.alertDelivered)
-            }
+            val active = alert?.let { it.toAlert() }
             return Contents(setup, active)
         }
 
@@ -173,6 +181,17 @@ public class EncryptedPanicStore(
         }.getOrNull()
 
         fun b64(bytes: ByteArray): String = Base64.getEncoder().encodeToString(bytes)
+
+        fun StoredAlert.toAlert() = ActiveAlert(
+            id = id,
+            startedAtMillis = startedAtMillis,
+            sequence = sequence,
+            duress = duress,
+            lastUpdateAtMillis = lastUpdateAtMillis,
+            alertDelivered = alertDelivered,
+            duressDelivered = duressDelivered,
+            pendingFinal = PanicEvent.entries.firstOrNull { it.name == pendingFinal },
+        )
     }
 }
 
@@ -206,4 +225,6 @@ private data class StoredAlert(
     val duress: Boolean,
     val lastUpdateAtMillis: Long,
     val alertDelivered: Boolean = false,
+    val duressDelivered: Boolean = false,
+    val pendingFinal: String? = null,
 )

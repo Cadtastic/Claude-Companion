@@ -1,5 +1,8 @@
 package dev.companion.domain.model
 
+import java.net.URI
+import java.net.URISyntaxException
+
 /**
  * Panic and duress button policy (F17, ADR-0023), from `config/panic.json`
  * (docs/configuration.md#panic-button). Contacts, PINs and the message are
@@ -81,20 +84,27 @@ public data class PanicContact(
         require(id.isNotBlank()) { "contact id must not be blank" }
         require(label.isNotBlank()) { "contact label must not be blank" }
         require(isHttpsUrl(url)) { "contact url must be an https URL" }
-        require(token == null || (token.isNotBlank() && token.none { it == '\r' || it == '\n' })) {
-            "contact token must not be blank or contain line breaks"
-        }
+        require(token == null || isValidToken(token)) { "contact token must be printable ASCII on one line" }
     }
 
     /** Hides the URL and token: an ntfy topic URL is itself the secret. */
     override fun toString(): String = "PanicContact(id=$id, kind=$kind)"
 
     public companion object {
+        /** A well-formed `https://` URL with a host and no user info, so it can be sent as is. */
         public fun isHttpsUrl(url: String): Boolean {
             if (!url.startsWith("https://")) return false
-            val host = url.removePrefix("https://").substringBefore('/').substringBefore('?').substringBefore('#')
-            return host.isNotBlank() && host.none { it.isWhitespace() || it == '@' }
+            val uri =
+                try {
+                    URI(url)
+                } catch (_: URISyntaxException) {
+                    return false
+                }
+            return uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.rawUserInfo == null
         }
+
+        /** HTTP header values must be printable ASCII. */
+        public fun isValidToken(token: String): Boolean = token.isNotBlank() && token.all { it.code in 0x21..0x7E }
     }
 }
 
@@ -193,8 +203,12 @@ public data class ActiveAlert(
     /** A duress PIN was entered: the device shows no alert, but updates continue. */
     val duress: Boolean = false,
     val lastUpdateAtMillis: Long = startedAtMillis,
-    /** At least one contact received the first alert. If not, a restart sends it again. */
+    /** At least one contact received the first alert. */
     val alertDelivered: Boolean = false,
+    /** At least one contact received the duress message. If not, a restart sends it again. */
+    val duressDelivered: Boolean = false,
+    /** The alert ended; this closing message (safe or expired) is still owed. A restart sends it. */
+    val pendingFinal: PanicEvent? = null,
 )
 
 /** The result of sending one message to one contact. */

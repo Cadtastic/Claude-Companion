@@ -99,7 +99,19 @@ class HttpPanicSenderTest {
     }
 
     @Test
-    fun `plain http is refused before connecting`() {
-        assertFailsWith<IOException> { HttpsPanicHttp().post("http://ntfy.sh/topic", emptyMap(), ByteArray(0)) }
+    fun `plain http and malformed urls are refused before connecting`() {
+        assertFailsWith<MalformedRequestException> {
+            HttpsPanicHttp().post("http://ntfy.sh/topic", emptyMap(), ByteArray(0))
+        }
+        assertFailsWith<MalformedRequestException> {
+            HttpsPanicHttp().post("https://ntfy.sh/a topic", emptyMap(), ByteArray(0))
+        }
+    }
+
+    @Test
+    fun `a malformed request is rejected, not retried`() = runTest {
+        val http = RecordingHttp(failure = MalformedRequestException("bad"))
+
+        assertIs<DeliveryOutcome.Rejected>(HttpPanicSender(http, EmptyCoroutineContext).send(ntfy, message))
     }
 }

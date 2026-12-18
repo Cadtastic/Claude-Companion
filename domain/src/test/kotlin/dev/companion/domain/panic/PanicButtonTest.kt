@@ -293,15 +293,67 @@ class PanicButtonTest {
     }
 
     @Test
-    fun `an alert past its maximum duration is dropped on restart`() = runTest {
-        val old = ActiveAlert(id = "old", startedAtMillis = BASE - 2 * 60 * 60_000L)
+    fun `an alert past its maximum duration only sends the expired message on restart`() = runTest {
+        val old = ActiveAlert(id = "old", startedAtMillis = BASE - 2 * 60 * 60_000L, sequence = 4)
         val h = harness(store = InMemoryPanicStore(twoContacts, old))
+
+        h.button.resume()
+        advanceTimeBy(1_000)
+
+        assertEquals(listOf(PanicEvent.EXPIRED), h.sender.delivered("a").map { it.event })
+        assertEquals(5, h.sender.delivered("a").single().sequence)
+        assertNull(h.store.alert)
+        assertEquals(false, h.button.running.value)
+        assertEquals(PanicState.Idle, h.button.state.value)
+    }
+
+    @Test
+    fun `a closing message lost to a restart is sent again`() = runTest {
+        val ended = ActiveAlert(id = "old", startedAtMillis = BASE, sequence = 3, pendingFinal = PanicEvent.SAFE)
+        val h = harness(store = InMemoryPanicStore(twoContacts, ended))
+
+        h.button.resume()
+        advanceTimeBy(1_000)
+
+        assertEquals(listOf(PanicEvent.SAFE), h.sender.delivered("b").map { it.event })
+        assertNull(h.store.alert)
+    }
+
+    @Test
+    fun `the service stays needed until the closing message is out, and it is persisted meanwhile`() = runTest {
+        val sender = FakePanicSender()
+        val h = harness(sender = sender)
+        startAlert(h)
+        sender.default = DeliveryOutcome.Retry("offline")
+
+        h.button.end(null)
+        runCurrent()
+
+        assertTrue(h.button.running.value)
+        assertEquals(false, h.button.visible.value)
+        assertEquals(PanicEvent.SAFE, h.store.alert!!.pendingFinal)
+
+        sender.default = DeliveryOutcome.Delivered
+        advanceTimeBy(120_000)
+
+        assertEquals(PanicEvent.SAFE, h.sender.delivered("a").last().event)
+        assertEquals(false, h.button.running.value)
+        assertNull(h.store.alert)
+    }
+
+    @Test
+    fun `a duress message lost to a restart is sent again after the alert`() = runTest {
+        val hidden =
+            ActiveAlert(id = "old", startedAtMillis = BASE, sequence = 2, duress = true, alertDelivered = true)
+        val setup = twoContacts.copy(safePin = hasher.hash("1111"), duressPin = hasher.hash("9999"))
+        val h = harness(setup = setup, store = InMemoryPanicStore(setup, hidden))
 
         h.button.resume()
         runCurrent()
 
-        assertTrue(h.sender.attempts.isEmpty())
-        assertNull(h.store.alert)
+        assertEquals(listOf(PanicEvent.ALERT, PanicEvent.DURESS), h.sender.delivered("a").map { it.event }.take(2))
+        assertEquals(PanicState.Idle, h.button.state.value)
+        assertTrue(h.store.alert!!.duressDelivered)
     }
 
     @Test
@@ -355,7 +407,55 @@ class PanicButtonTest {
         assertTrue(h.button.running.value)
 
         h.button.end("1111")
+        advanceTimeBy(1_000)
         assertEquals(false, h.button.running.value)
+    }
+
+    @Test
+    fun `a hidden duress alert looks like no alert to the trigger, the setup page and the PIN check`() = runTest {
+        val setup = twoContacts.copy(safePin = hasher.hash("1111"), duressPin = hasher.hash("9999"))
+        val h = harness(setup = setup)
+        startAlert(h)
+        h.button.end("9999")
+        runCurrent()
+
+        assertEquals(false, h.button.visible.value)
+        // Saving works as it would after a safe end; the hidden alert keeps the contacts it started with.
+        assertTrue(h.button.saveSetup(setup.copy(message = "changed")))
+        // Both PINs cost two hash checks, whichever is entered.
+        val before = hasher.checks
+        assertEquals(EndResult.WRONG_PIN, h.button.end("0000"))
+        assertEquals(2, hasher.checks - before)
+
+        // A new trigger counts down normally and makes the alert visible again.
+        assertEquals(TriggerResult.STARTED, h.button.trigger())
+        advanceTimeBy(5_000)
+        runCurrent()
+        val state = assertIs<PanicState.Active>(h.button.state.value)
+        assertEquals("alert-1", state.alert.id)
+        assertEquals(PanicEvent.ALERT, h.sender.delivered("a").last().event)
+    }
+
+    @Test
+    fun `with no alert a correct PIN answers like an ended alert and a wrong one like a wrong one`() = runTest {
+        val h = harness(setup = twoContacts.copy(safePin = hasher.hash("1111")))
+
+        assertEquals(EndResult.NOTHING_TO_END, h.button.end("1111"))
+        assertEquals(EndResult.WRONG_PIN, h.button.end("2222"))
+    }
+
+    @Test
+    fun `a late delivery of the first alert never buzzes after the alert ended`() = runTest {
+        val sender = FakePanicSender()
+        sender.script("a", DeliveryOutcome.Retry("offline"))
+        sender.script("b", DeliveryOutcome.Retry("offline"))
+        val h = harness(sender = sender)
+        startAlert(h)
+
+        h.button.end(null)
+        advanceTimeBy(60_000)
+
+        assertEquals(0, h.feedback.sent)
     }
 
     @Test

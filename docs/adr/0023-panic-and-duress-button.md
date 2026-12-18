@@ -67,7 +67,12 @@ R1 shapes the answer more than usual:
   must differ from it, gives exactly the same screen and message on the
   device. Contacts are told the alert was cancelled under duress, and
   location updates continue in secret until the safe PIN is entered or the
-  maximum duration passes. Five wrong PINs lock the check for 30 seconds.
+  maximum duration passes. Nothing on the device tells the two apart: both
+  PINs always cost two hash checks, the notification turns neutral, the
+  setup page offers **End an alert** whenever a safe PIN is set (a correct
+  PIN with nothing running also answers "Alert ended"), setup can still be
+  saved, and a new trigger counts down and alerts as usual. Five wrong PINs
+  lock the check for 30 seconds.
   PINs are 4 to 8 digits, stored as PBKDF2-HMAC-SHA256 hashes with their own
   salt inside the sealed store.
 - **Wipe on duress, off by default.** When turned on, the duress PIN also
@@ -79,12 +84,18 @@ R1 shapes the answer more than usual:
   alert keeps going.
 - **Storage.** One AES-GCM blob in `noBackupFilesDir` under its own Keystore
   alias (`companion_panic`), as for places (ADR-0017): setup plus the alert
-  in progress, so a restarted launcher resumes it (re-sending the first
-  alert if nobody received it).
-- **Staying alive.** While an alert runs, including a hidden duress alert, a
-  sticky foreground service of type `location` (when location is allowed)
-  and `dataSync` keeps the process up and location working with the screen
-  off. `ACCESS_BACKGROUND_LOCATION` is never asked for.
+  in progress, so a restarted launcher resumes it. A restart sends the first
+  alert to everyone again (which contacts had it is not tracked; a repeat
+  beats a gap), then any duress message not yet delivered. An ended alert
+  stays stored with the closing message it still owes until every lane has
+  sent it, so a restart sends that too.
+- **Staying alive.** While an alert runs, including a hidden duress alert,
+  and until its closing message is out, a sticky foreground service of type
+  `location` (when location is allowed and Android lets it start) and
+  `dataSync` keeps the process up and location working with the screen off.
+  A restart by the system falls back to `dataSync` alone.
+  `ACCESS_BACKGROUND_LOCATION` is never asked for. Its notification names the
+  alert only while the alert screen does.
 - **Discreet mode** (`discreet`, off by default): no vibration, a dark
   countdown, no alert screen once sent, and a notification that says only
   "Working in the background". The alert is ended from Settings › Panic
@@ -123,7 +134,11 @@ stateDiagram-v2
 - A public ntfy.sh topic is as secret as its name. The guide says to use a
   long random topic or a self-hosted server with an access token.
 - The duress PIN protects against someone watching the screen, not against
-  forensic analysis of the device.
+  forensic analysis of the device. Wipe on duress is visible: without its
+  API key the launcher returns to its first-run screen.
+- Android 14 lets the foreground service start only while the launcher is
+  visible, so an alert triggered with the screen off runs unprotected until
+  the launcher is next shown.
 - Unverified on the R1: whether PTT presses reach the launcher with the
   screen off, vibration strength, and location with the screen off on the
   GSI. If the screen must be on, the trigger needs a wake first.

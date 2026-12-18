@@ -219,8 +219,9 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
 /**
  * The panic countdown and alert (F17) cover every screen, the first-run screen
  * included. A discreet alert has no screen once sent, and a duress alert never
- * shows: the screen underneath stays as it was (ADR-0023). Returns true while
- * the overlay is showing.
+ * shows (ADR-0023). The screens underneath leave composition meanwhile, so
+ * they come back on the walkie-talkie screen, whichever way the alert ended.
+ * Returns true while the overlay is showing.
  */
 @Composable
 private fun PanicOverlay(): Boolean {

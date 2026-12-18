@@ -84,7 +84,7 @@ public class PanicButton(
     private val hasher: PinHasher,
     private val location: LocationSource,
     private val power: PowerMonitor,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     private val feedback: PanicFeedback,
     private val wipe: DuressWipe,
     private val scope: CoroutineScope,
@@ -102,6 +102,8 @@ public class PanicButton(
 
     private var countdown: Job? = null
     private var session: Session? = null
+    private var draining = 0
+    private val drainingIds = mutableSetOf<String>()
     private var wrongPins = 0
     private var lockedUntilMillis = 0L
 
@@ -115,6 +117,15 @@ public class PanicButton(
      * screen hides. The app keeps a foreground service up while this is true.
      */
     public val running: StateFlow<Boolean> = _running.asStateFlow()
+
+    private val _visible = MutableStateFlow(false)
+
+    /**
+     * True while a countdown or an alert the user can see runs. False during a
+     * duress alert, which must look exactly like no alert at all: screens and
+     * notifications use this, never [running].
+     */
+    public val visible: StateFlow<Boolean> = _visible.asStateFlow()
 
     /** The panic settings in force now. */
     public val currentSettings: PanicSettings get() = panicSettings.value
@@ -162,8 +173,10 @@ public class PanicButton(
     /** Starts the countdown, from the hardware trigger or the on-screen button. */
     public suspend fun trigger(): TriggerResult = lock.withLock {
         if (!currentSetup().isReady) return@withLock TriggerResult.NOT_SET_UP
-        if (countdown?.isActive == true || session != null) return@withLock TriggerResult.ALREADY_RUNNING
-        val settings = panicSettings.value
+        // A hidden duress alert counts as no alert here, so the trigger behaves exactly as after a safe end.
+        val visibleSession = session?.takeIf { !it.alert.duress }
+        if (countdown?.isActive == true || visibleSession != null) return@withLock TriggerResult.ALREADY_RUNNING
+        val settings = loadSettings()
         _state.value = PanicState.CountingDown(settings.countdownSeconds, settings.discreet)
         countdown = scope.launch { runCountdown(settings) }
         publish()
@@ -182,25 +195,20 @@ public class PanicButton(
 
     /**
      * Ends the alert in progress. With a safe PIN set, [pin] must match it or
-     * the duress PIN; both return [EndResult.ENDED], so someone watching
-     * cannot tell them apart. Too many wrong PINs lock the check for a while.
+     * the duress PIN; both return [EndResult.ENDED], take the same time to
+     * check, and look the same, so someone watching cannot tell them apart.
+     * With no alert running a correct PIN gives [EndResult.NOTHING_TO_END],
+     * which screens show the same way as ended. Too many wrong PINs lock the
+     * check for a while.
      */
     public suspend fun end(pin: String?): EndResult {
-        val current = lock.withLock { session } ?: return EndResult.NOTHING_TO_END
-        val setup = current.setup
+        val (current, setup) = lock.withLock { session to (session?.setup ?: latestSetup.value) }
         if (now() < lock.withLock { lockedUntilMillis }) return EndResult.WRONG_PIN
-        val event =
-            when {
-                setup.safePin == null -> PanicEvent.SAFE
-                pin == null -> null
-                matchesPin(pin, setup.safePin) -> PanicEvent.SAFE
-                setup.duressPin != null && matchesPin(pin, setup.duressPin) -> PanicEvent.DURESS
-                else -> null
-            }
+        val verdict = verify(pin, setup)
         var runWipe = false
         val result =
             lock.withLock {
-                if (event == null) {
+                if (verdict == null) {
                     wrongPins++
                     if (wrongPins >= MAX_WRONG_PINS) {
                         wrongPins = 0
@@ -209,12 +217,13 @@ public class PanicButton(
                     return@withLock EndResult.WRONG_PIN
                 }
                 wrongPins = 0
+                if (current == null) return@withLock EndResult.NOTHING_TO_END
                 // Ended some other way while the PIN was being checked.
                 if (session !== current) return@withLock EndResult.ENDED
-                if (event == PanicEvent.SAFE) {
+                if (verdict == PanicEvent.SAFE) {
                     finish(current, PanicEvent.SAFE)
                 } else if (!current.alert.duress) {
-                    current.alert = current.alert.copy(duress = true)
+                    current.alert = current.alert.copy(duress = true, duressDelivered = false)
                     persist(current.alert)
                     current.delivery.offer(nextMessage(current, PanicEvent.DURESS, current.lastFix))
                     runWipe = setup.wipeOnDuress
@@ -222,9 +231,25 @@ public class PanicButton(
                 }
                 EndResult.ENDED
             }
-        if (result == EndResult.ENDED && !current.settings.discreet) feedback.stopped()
+        if (result != EndResult.WRONG_PIN && !panicSettings.value.discreet) feedback.stopped()
         if (runWipe) scope.launch { wipe() }
         return result
+    }
+
+    /**
+     * SAFE, DURESS, or null for a wrong PIN. Always runs two hash checks when
+     * a safe PIN is set, so the duress PIN takes no longer than the safe one.
+     */
+    private suspend fun verify(pin: String?, setup: PanicSetup): PanicEvent? {
+        val safe = setup.safePin ?: return PanicEvent.SAFE
+        if (pin == null) return null
+        val safeMatches = matchesPin(pin, safe)
+        val duressMatches = matchesPin(pin, setup.duressPin ?: safe) && setup.duressPin != null
+        return when {
+            safeMatches -> PanicEvent.SAFE
+            duressMatches -> PanicEvent.DURESS
+            else -> null
+        }
     }
 
     /** Picks up an alert that was running when the launcher stopped. Call once at startup. */
@@ -240,21 +265,51 @@ public class PanicButton(
                     onError(e)
                     null
                 } ?: return
-            val settings = panicSettings.value
+            // Still being sent by this process (the service called resume while a closing message drains).
+            if (alert.id in drainingIds) return
+            val settings = loadSettings()
             val setup = currentSetup()
-            if (!setup.isReady || now() >= alert.startedAtMillis + settings.maxDurationMs) {
+            if (!setup.isReady) {
                 persist(null)
                 return
             }
-            open(alert, setup, settings, if (alert.alertDelivered) PanicEvent.UPDATE else PanicEvent.ALERT)
+            val pendingFinal = alert.pendingFinal
+            when {
+                pendingFinal != null -> sendFinal(alert, setup, settings, pendingFinal)
+                now() >= alert.startedAtMillis + settings.maxDurationMs ->
+                    sendFinal(alert, setup, settings, PanicEvent.EXPIRED)
+                else -> {
+                    // Sent again to everyone: which contacts already had it is not known after a restart,
+                    // and a repeat is better than a contact who never heard.
+                    open(
+                        alert,
+                        setup,
+                        settings,
+                        PanicEvent.ALERT,
+                        resendDuress = alert.duress && !alert.duressDelivered,
+                    )
+                }
+            }
         }
+    }
+
+    /** Call with [lock] held. Sends a closing message owed by an alert that ended before a restart. */
+    private suspend fun sendFinal(alert: ActiveAlert, setup: PanicSetup, settings: PanicSettings, event: PanicEvent) {
+        val sessionScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+        val delivery =
+            PanicDelivery(setup.contacts, sender, sessionScope, settings.retryDelayMs, settings.maxRetryDelayMs, {
+            }, onError)
+        val closing = Session(alert, setup, settings, delivery, sessionScope)
+        val message = nextMessage(closing, event, null)
+        delivery.offer(message)
+        drain(closing, closing.alert.copy(pendingFinal = event))
     }
 
     /** Sends one test message to every contact, without retries, and reports each result. */
     public suspend fun sendTest(): List<ContactDelivery> {
         val setup = currentSetup()
-        val settings = panicSettings.value
-        val fix = location.currentFix(settings.fixTimeoutMs)
+        val settings = loadSettings()
+        val fix = fix(settings.fixTimeoutMs)
         val message =
             PanicMessages.build(
                 alertId = "test-${newId()}",
@@ -293,7 +348,8 @@ public class PanicButton(
 
     /** Saves a new setup. Refused (false) while an alert or countdown runs, so contacts never change mid-alert. */
     public suspend fun saveSetup(setup: PanicSetup): Boolean = lock.withLock {
-        if (countdown?.isActive == true || session != null) return@withLock false
+        // A hidden duress alert keeps the setup it started with, so saving stays allowed and looks normal.
+        if (countdown?.isActive == true || session?.alert?.duress == false) return@withLock false
         store.saveSetup(setup)
         latestSetup.value = setup
         publish()
@@ -316,6 +372,13 @@ public class PanicButton(
                 publish()
                 return@withLock
             }
+            val hidden = session
+            if (hidden != null) {
+                // A new trigger during a hidden duress alert: it becomes visible again and alerts once more.
+                hidden.alert = hidden.alert.copy(duress = false)
+                send(hidden, PanicEvent.ALERT, hidden.lastFix)
+                return@withLock
+            }
             val alert = ActiveAlert(id = newId(), startedAtMillis = now())
             persist(alert)
             open(alert, setup, settings, PanicEvent.ALERT)
@@ -323,7 +386,13 @@ public class PanicButton(
     }
 
     /** Call with [lock] held. */
-    private fun open(alert: ActiveAlert, setup: PanicSetup, settings: PanicSettings, first: PanicEvent) {
+    private fun open(
+        alert: ActiveAlert,
+        setup: PanicSetup,
+        settings: PanicSettings,
+        first: PanicEvent,
+        resendDuress: Boolean = false,
+    ) {
         val sessionScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
         val holder = arrayOfNulls<Session>(1)
         val delivery =
@@ -340,15 +409,19 @@ public class PanicButton(
         holder[0] = created
         session = created
         sessionScope.launch { delivery.deliveries.collect { lock.withLock { if (session === created) publish() } } }
-        created.loop = sessionScope.launch { runAlert(created, first) }
+        created.loop = sessionScope.launch { runAlert(created, first, resendDuress) }
         publish()
     }
 
-    private suspend fun runAlert(session: Session, first: PanicEvent) {
+    private suspend fun runAlert(session: Session, first: PanicEvent, resendDuress: Boolean) {
         val settings = session.settings
         // The first alert must not wait for a satellite fix; a quick network fix is welcome if there is one.
         var fix = fix(minOf(FIRST_FIX_WAIT_MS, settings.fixTimeoutMs))
-        lock.withLock { send(session, first, fix) }
+        lock.withLock {
+            send(session, first, fix)
+            // A duress message lost to a restart goes again, after the alert it refers to.
+            if (resendDuress) send(session, PanicEvent.DURESS, fix)
+        }
         var nextUpdateAt = if (fix == null) now() else now() + settings.updateIntervalMs
         val endAt = session.alert.startedAtMillis + settings.maxDurationMs
         while (true) {
@@ -394,23 +467,62 @@ public class PanicButton(
     private suspend fun finish(session: Session, event: PanicEvent) {
         session.delivery.offer(nextMessage(session, event, session.lastFix))
         this.session = null
-        persist(null)
-        publish()
-        scope.launch {
-            session.delivery.drainAndClose(FINAL_DRAIN_MS)
-            session.scope.cancel()
-        }
+        drain(session, session.alert.copy(pendingFinal = event))
         // Last: the loop may be the caller, and nothing above may run in a cancelled coroutine.
         session.loop?.cancel()
     }
 
+    /**
+     * Call with [lock] held. Keeps [running] true and the closing message
+     * persisted until every lane has finished, so the service keeps the
+     * process alive and a restart re-sends what is still owed.
+     */
+    private suspend fun drain(session: Session, owed: ActiveAlert) {
+        persist(owed)
+        draining++
+        drainingIds += owed.id
+        publish()
+        scope.launch {
+            try {
+                session.delivery.drainAndClose(FINAL_DRAIN_MS)
+            } finally {
+                session.scope.cancel()
+                lock.withLock {
+                    draining--
+                    drainingIds -= owed.id
+                    // Only if no newer alert replaced it in storage.
+                    if (this@PanicButton.session == null && storedAlertId() == owed.id) persist(null)
+                    publish()
+                }
+            }
+        }
+    }
+
+    private suspend fun storedAlertId(): String? = try {
+        store.activeAlert()?.id
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        onError(e)
+        null
+    }
+
     private fun onDelivered(session: Session, message: PanicMessage) {
-        if (message.event != PanicEvent.ALERT) return
+        if (message.event != PanicEvent.ALERT && message.event != PanicEvent.DURESS) return
         scope.launch {
             lock.withLock {
+                // An alert that already ended (safe, or hidden by duress) must stay silent.
+                if (this@PanicButton.session !== session) return@withLock
+                if (message.event == PanicEvent.DURESS) {
+                    if (!session.alert.duressDelivered) {
+                        session.alert = session.alert.copy(duressDelivered = true)
+                        persist(session.alert)
+                    }
+                    return@withLock
+                }
                 if (session.alert.alertDelivered) return@withLock
                 session.alert = session.alert.copy(alertDelivered = true)
-                if (this@PanicButton.session === session) persist(session.alert)
+                persist(session.alert)
                 if (!session.settings.discreet && !session.alert.duress) feedback.sent()
             }
         }
@@ -419,7 +531,9 @@ public class PanicButton(
     /** Call with [lock] held. */
     private fun publish() {
         val current = session
-        _running.value = current != null || countdown?.isActive == true
+        val counting = countdown?.isActive == true
+        _running.value = current != null || counting || draining > 0
+        _visible.value = counting || (current != null && !current.alert.duress)
         _state.value =
             when {
                 countdown?.isActive == true -> _state.value.takeIf { it is PanicState.CountingDown } ?: PanicState.Idle
@@ -434,6 +548,16 @@ public class PanicButton(
                 !latestSetup.value.isReady -> PanicState.NotSetUp
                 else -> PanicState.Idle
             }
+    }
+
+    /** The configured settings; waits for configuration to load rather than act on defaults. */
+    private suspend fun loadSettings(): PanicSettings = try {
+        settings.settings.first().panic
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        onError(e)
+        panicSettings.value
     }
 
     private suspend fun currentSetup(): PanicSetup = try {

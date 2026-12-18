@@ -11,7 +11,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.IOException
+import java.net.MalformedURLException
 import java.net.URI
+import java.net.URISyntaxException
 import java.time.Instant
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.CoroutineContext
@@ -57,6 +59,9 @@ public class HttpPanicSender(
         return withContext(ioContext) {
             try {
                 outcomeOf(http.post(contact.url, headers, body))
+            } catch (e: MalformedRequestException) {
+                // Retrying can never fix a bad address or token: show it as refused so the user fixes the contact.
+                DeliveryOutcome.Rejected(e.message ?: "Malformed request")
             } catch (e: IOException) {
                 DeliveryOutcome.Retry(e.javaClass.simpleName)
             }
@@ -144,6 +149,9 @@ internal data class PanicPayloadLocation(
     val fixedAt: String,
 )
 
+/** The URL or a header can never be sent as is. Not worth retrying. */
+public class MalformedRequestException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
 /**
  * HTTPS only, with the platform's certificate checks. Redirects are not
  * followed, so a message (and token) is never re-sent somewhere else.
@@ -153,8 +161,18 @@ public class HttpsPanicHttp(
     private val readTimeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
 ) : PanicHttp {
     override fun post(url: String, headers: Map<String, String>, body: ByteArray): Int {
-        if (!PanicContact.isHttpsUrl(url)) throw IOException("Refusing to post to a non-HTTPS URL")
-        val connection = URI(url).toURL().openConnection() as? HttpsURLConnection ?: throw IOException("Not HTTPS")
+        if (!PanicContact.isHttpsUrl(url)) throw MalformedRequestException("Not a valid https URL")
+        val target =
+            try {
+                URI(url).toURL()
+            } catch (e: URISyntaxException) {
+                throw MalformedRequestException("Not a valid https URL", e)
+            } catch (e: MalformedURLException) {
+                throw MalformedRequestException("Not a valid https URL", e)
+            } catch (e: IllegalArgumentException) {
+                throw MalformedRequestException("Not a valid https URL", e)
+            }
+        val connection = target.openConnection() as? HttpsURLConnection ?: throw MalformedRequestException("Not HTTPS")
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = connectTimeoutMs
@@ -167,8 +185,8 @@ public class HttpsPanicHttp(
             connection.outputStream.use { it.write(body) }
             return connection.responseCode
         } catch (e: IllegalArgumentException) {
-            // A malformed URL or header value: report it as a network failure rather than crash the lane.
-            throw IOException(e.javaClass.simpleName, e)
+            // A header value the platform refuses: never fixed by retrying.
+            throw MalformedRequestException("Invalid header", e)
         } finally {
             connection.disconnect()
         }

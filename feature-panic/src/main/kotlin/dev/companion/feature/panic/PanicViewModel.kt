@@ -34,8 +34,11 @@ class PanicViewModel(
     val state: StateFlow<PanicState> = button.state
     val setup: StateFlow<PanicSetup> = button.setup
 
-    /** True while any alert runs, including a duress alert the screen hides. */
-    val running: StateFlow<Boolean> = button.running
+    /**
+     * True while a countdown or an alert the user may see runs. Never true for
+     * a duress alert, so nothing on screen differs from after a safe end.
+     */
+    val visible: StateFlow<Boolean> = button.visible
 
     val settings: PanicSettings get() = button.currentSettings
 
@@ -92,7 +95,8 @@ class PanicViewModel(
                     when (button.end(pin?.trim())) {
                         EndResult.ENDED -> "Alert ended."
                         EndResult.WRONG_PIN -> "Wrong PIN."
-                        EndResult.NOTHING_TO_END -> "No alert is running."
+                        // Same words as ENDED: a hidden duress alert must not be told apart from no alert.
+                        EndResult.NOTHING_TO_END -> "Alert ended."
                     }
             } finally {
                 mutableBusy.value = false
@@ -206,7 +210,10 @@ class PanicViewModel(
         fun validateContact(label: String, url: String, token: String): String? = when {
             label.isBlank() -> "Give the contact a name."
             !PanicContact.isHttpsUrl(url.trim()) -> "The address must start with https://"
-            token.any { it == '\r' || it == '\n' } -> "The token must be one line."
+            token.isNotBlank() &&
+                !PanicContact.isValidToken(
+                    token.trim(),
+                ) -> "The token must be plain text on one line."
             else -> null
         }
 

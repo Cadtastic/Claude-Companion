@@ -81,15 +81,20 @@ Both are optional, 4 to 8 digits.
   simply tap **I'm safe**. Five wrong tries lock the check for 30 seconds.
 - **Duress PIN** (needs a safe PIN, must be different). If someone forces you
   to stop the alert, enter this instead. The R1 shows exactly what the safe
-  PIN shows: "Alert ended", and the alert screen goes away. In secret, your
-  contacts get **DURESS: emergency alert NOT over**, and location updates
-  continue until you enter the real safe PIN (in **⚙ Settings › Panic
-  button**) or the hour runs out.
+  PIN shows: "Alert ended", the alert screen goes away, the notification
+  turns neutral, and the settings page looks as it does with no alert (its
+  **End an alert** box is always there once a safe PIN is set). Both PINs
+  take the same time to check. In secret, your contacts get **DURESS:
+  emergency alert NOT over**, and location updates continue until you enter
+  the real safe PIN in **⚙ Settings › Panic button › End an alert**, or the
+  hour runs out. Triggering again shows a normal countdown and alert.
 - **Wipe on duress** (needs a duress PIN, off by default). The duress PIN
   also erases the launcher's own data: conversation history and the offline
   queue, voice captures and where they go, saved places, your tool servers,
   the GitHub and calendar logins, and finally the Claude API key. The alert
-  keeps going. This is not a factory reset: Android, other apps and their
+  keeps going. This one is visible: the launcher goes back to its first-run
+  screen asking for an API key, as if it had just been installed. This is
+  not a factory reset: Android, other apps and their
   data stay, and someone with time and a USB cable can still read the
   device's storage (see [security.md](security.md)).
 
@@ -150,6 +155,12 @@ other status counts as refused and the page shows it.
 ## Limits
 
 - No connection, no alert: messages wait and retry until the R1 is online.
+- If the launcher restarts mid-alert, it sends the first alert again to
+  everyone (contacts may get it twice), then carries on. A safe, duress or
+  expired message that had not gone out yet is sent after the restart.
+- Android only lets the background service start while the launcher is on
+  screen. An alert triggered with the screen off still runs, but may stop
+  if Android closes the launcher before it is next shown.
 - A contact must notice and act. Agree with them beforehand what to do.
 - Unverified on the R1 so far: whether PTT presses reach the launcher with
   the screen off, how strong the vibration is, and location with the screen

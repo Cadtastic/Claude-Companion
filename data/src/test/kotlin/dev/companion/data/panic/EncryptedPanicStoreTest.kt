@@ -5,6 +5,7 @@ import dev.companion.data.history.SoftwareKeySource
 import dev.companion.domain.model.ActiveAlert
 import dev.companion.domain.model.ContactKind
 import dev.companion.domain.model.PanicContact
+import dev.companion.domain.model.PanicEvent
 import dev.companion.domain.model.PanicSetup
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -53,9 +54,18 @@ class EncryptedPanicStoreTest {
     @Test
     fun `setup and alert are sealed and read back by a new instance`() = runTest {
         store().saveSetup(setup)
-        store().saveActiveAlert(
-            ActiveAlert("a", 10, sequence = 3, duress = true, lastUpdateAtMillis = 20, alertDelivered = true),
-        )
+        val alert =
+            ActiveAlert(
+                "a",
+                10,
+                sequence = 3,
+                duress = true,
+                lastUpdateAtMillis = 20,
+                alertDelivered = true,
+                duressDelivered = true,
+                pendingFinal = PanicEvent.SAFE,
+            )
+        store().saveActiveAlert(alert)
 
         val raw = String(blobs.bytes!!, Charsets.ISO_8859_1)
         listOf("secret-topic-123", "tk_secret", "Alex here", "Sam").forEach { assertFalse(it in raw, it) }
@@ -67,7 +77,7 @@ class EncryptedPanicStoreTest {
         assertTrue(hasher.matches("1234", read.safePin!!))
         assertTrue(hasher.matches("4321", read.duressPin!!))
         assertTrue(read.wipeOnDuress)
-        assertEquals(ActiveAlert("a", 10, 3, true, 20, true), reopened.activeAlert())
+        assertEquals(alert, reopened.activeAlert())
     }
 
     @Test

@@ -51,7 +51,8 @@ import dev.companion.domain.model.PanicSetup
 @Composable
 fun PanicSetupScreen(viewModel: PanicViewModel, onRequestLocation: () -> Unit, onBack: () -> Unit) {
     val setup by viewModel.setup.collectAsStateWithLifecycle()
-    val running by viewModel.running.collectAsStateWithLifecycle()
+    // Only a visible alert locks the page; a hidden duress alert must look like none.
+    val running by viewModel.visible.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val tests by viewModel.testResults.collectAsStateWithLifecycle()
@@ -86,8 +87,10 @@ fun PanicSetupScreen(viewModel: PanicViewModel, onRequestLocation: () -> Unit, o
 
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
 
-        if (running) {
-            Section("Alert running") {
+        // With a safe PIN this is always shown, so a hidden duress alert can be ended without the page
+        // ever showing that one runs.
+        if (running || setup.safePin != null) {
+            Section("End an alert") {
                 EndAlert(hasSafePin = setup.safePin != null, busy = busy, onEnd = viewModel::end, onDark = false)
             }
         }

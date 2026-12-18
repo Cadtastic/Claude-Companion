@@ -64,7 +64,14 @@ class FakePanicSender(var default: DeliveryOutcome = DeliveryOutcome.Delivered) 
 class FakePinHasher : PinHasher {
     override fun hash(pin: String): PinHash = PinHash(byteArrayOf(1), pin.toByteArray(), 1)
 
-    override fun matches(pin: String, hash: PinHash): Boolean = pin.toByteArray().contentEquals(hash.hash)
+    /** How many hash checks ran; a real check costs the same each time. */
+    var checks: Int = 0
+        private set
+
+    override fun matches(pin: String, hash: PinHash): Boolean {
+        checks++
+        return pin.toByteArray().contentEquals(hash.hash)
+    }
 }
 
 class FakePanicFeedback : PanicFeedback {
