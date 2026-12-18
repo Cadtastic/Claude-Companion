@@ -11,8 +11,11 @@ class SoftwareKeySource : HistoryKeySource {
     /** Simulates a locked or broken Keystore. */
     var available: Boolean = true
 
+    /** What a broken Keystore throws; Android often throws a runtime ProviderException. */
+    var failure: () -> Exception = { GeneralSecurityException("key unavailable") }
+
     override fun key(): SecretKey {
-        if (!available) throw GeneralSecurityException("key unavailable")
+        if (!available) throw failure()
         return current ?: KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().also { current = it }
     }
 

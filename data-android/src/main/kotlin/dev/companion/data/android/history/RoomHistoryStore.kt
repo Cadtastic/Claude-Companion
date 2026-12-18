@@ -17,13 +17,13 @@ class RoomHistoryStore(private val dao: MessageDao) : HistoryStore {
     override fun observe(conversationId: String): Flow<List<StoredRecord>> =
         dao.observe(conversationId).map { rows -> rows.map { it.toRecord() } }
 
-    override suspend fun trim(conversationId: String, keepLatest: Int) {
+    override suspend fun trim(keepLatest: Int) {
         require(keepLatest >= 0) { "keepLatest must not be negative" }
-        dao.trim(conversationId, keepLatest)
+        dao.trim(keepLatest)
     }
 
-    override suspend fun deleteOlderThan(cutoffMillis: Long) {
-        dao.deleteOlderThan(cutoffMillis)
+    override suspend fun deleteOutside(oldestMillis: Long, newestMillis: Long) {
+        dao.deleteOutside(oldestMillis, newestMillis)
     }
 
     override suspend fun clear() {

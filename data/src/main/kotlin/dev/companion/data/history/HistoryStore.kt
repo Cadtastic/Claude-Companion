@@ -41,11 +41,11 @@ public interface HistoryStore {
     /** [records], re-emitted whenever the conversation changes. */
     public fun observe(conversationId: String): Flow<List<StoredRecord>>
 
-    /** Deletes all but the newest [keepLatest] records of the conversation. */
-    public suspend fun trim(conversationId: String, keepLatest: Int)
+    /** In every conversation, deletes all but the newest [keepLatest] records. */
+    public suspend fun trim(keepLatest: Int)
 
-    /** Deletes records created before [cutoffMillis], across all conversations. */
-    public suspend fun deleteOlderThan(cutoffMillis: Long)
+    /** Deletes records created before [oldestMillis] or after [newestMillis], across all conversations. */
+    public suspend fun deleteOutside(oldestMillis: Long, newestMillis: Long)
 
     public suspend fun clear()
 }

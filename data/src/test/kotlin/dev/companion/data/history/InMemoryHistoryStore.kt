@@ -14,6 +14,7 @@ class InMemoryHistoryStore : HistoryStore {
     val all: List<StoredRecord> get() = rows.value
 
     override suspend fun insert(conversationId: String, createdAtMillis: Long, payload: ByteArray): Long {
+        failure?.let { throw it }
         val id = nextId++
         rows.update { it + StoredRecord(id, conversationId, createdAtMillis, payload) }
         return id
@@ -24,19 +25,28 @@ class InMemoryHistoryStore : HistoryStore {
         rows.update { current -> current.map { if (it.id == record.id) record else it } }
     }
 
-    override suspend fun records(conversationId: String): List<StoredRecord> =
-        rows.value.filter { it.conversationId == conversationId }
+    override suspend fun records(conversationId: String): List<StoredRecord> {
+        failure?.let { throw it }
+        return rows.value.filter { it.conversationId == conversationId }
+    }
 
     override fun observe(conversationId: String): Flow<List<StoredRecord>> =
         rows.map { all -> all.filter { it.conversationId == conversationId } }.distinctUntilChanged()
 
-    override suspend fun trim(conversationId: String, keepLatest: Int) {
-        val keep = records(conversationId).takeLast(keepLatest).map { it.id }.toSet()
-        rows.update { all -> all.filter { it.conversationId != conversationId || it.id in keep } }
+    /** When set, every call fails, to simulate a broken database. */
+    var failure: Exception? = null
+
+    override suspend fun trim(keepLatest: Int) {
+        failure?.let { throw it }
+        val keep = rows.value.groupBy {
+            it.conversationId
+        }.values.flatMap { it.takeLast(keepLatest) }.map { it.id }.toSet()
+        rows.update { all -> all.filter { it.id in keep } }
     }
 
-    override suspend fun deleteOlderThan(cutoffMillis: Long) {
-        rows.update { all -> all.filter { it.createdAtMillis >= cutoffMillis } }
+    override suspend fun deleteOutside(oldestMillis: Long, newestMillis: Long) {
+        failure?.let { throw it }
+        rows.update { all -> all.filter { it.createdAtMillis in oldestMillis..newestMillis } }
     }
 
     override suspend fun clear() {

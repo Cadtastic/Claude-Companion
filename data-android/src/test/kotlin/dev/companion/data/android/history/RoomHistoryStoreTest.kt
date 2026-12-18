@@ -40,24 +40,27 @@ class RoomHistoryStoreTest {
     }
 
     @Test
-    fun trimKeepsTheNewestOfOneConversation() = runBlocking {
+    fun trimKeepsTheNewestOfEachConversation() = runBlocking {
         repeat(5) { store.insert("c1", it.toLong(), byteArrayOf(it.toByte())) }
         store.insert("c2", 0, byteArrayOf(9))
+        repeat(3) { store.insert("c2", 10L + it, byteArrayOf(it.toByte())) }
 
-        store.trim("c1", keepLatest = 2)
+        store.trim(keepLatest = 2)
 
         assertEquals(listOf(3L, 4L), store.records("c1").map { it.createdAtMillis })
-        assertEquals(1, store.records("c2").size)
+        assertEquals(listOf(11L, 12L), store.records("c2").map { it.createdAtMillis })
     }
 
     @Test
-    fun deleteOlderThanAndClear() = runBlocking {
+    fun deleteOutsideAndClear() = runBlocking {
         store.insert("c1", 100, byteArrayOf(1))
         store.insert("c2", 200, byteArrayOf(2))
+        store.insert("c3", 900, byteArrayOf(3))
 
-        store.deleteOlderThan(150)
+        store.deleteOutside(oldestMillis = 150, newestMillis = 500)
         assertEquals(0, store.records("c1").size)
         assertEquals(1, store.records("c2").size)
+        assertEquals(0, store.records("c3").size)
 
         store.clear()
         assertEquals(0, store.records("c2").size)

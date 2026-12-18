@@ -171,6 +171,71 @@ class EncryptedConversationRepositoryTest {
         assertEquals(1, errors.size)
     }
 
+    @Test
+    fun `a runtime Keystore failure never breaks the conversation`() = runTest {
+        val repo = repository()
+        repo.append("c1", Message.user("saved"))
+        keys.failure = { java.security.ProviderException("Keystore operation failed") }
+        keys.available = false
+
+        val conversation = repo.append("c1", Message.user("not saved"))
+
+        assertEquals(listOf("saved", "not saved"), conversation.texts())
+        assertNull(repository().get("c1"), "a fresh reader cannot open anything either, but does not throw")
+    }
+
+    @Test
+    fun `a database failure never breaks the conversation`() = runTest {
+        val repo = repository()
+        store.failure = IllegalStateException("disk full")
+
+        val conversation = repo.append("c1", Message.user("hi"))
+
+        assertEquals(listOf("hi"), conversation.texts())
+        assertNull(repo.get("c1"))
+        assertTrue(errors.isNotEmpty())
+    }
+
+    @Test
+    fun `retention keeps running after a failed prune`() = runTest {
+        settings.value = HistorySettings(retentionDays = 1)
+        val repo = repository()
+        repo.append("c1", Message.user("hi"))
+        store.failure = IllegalStateException("busy")
+        val job = launch { repo.enforceRetention(interval = 1.hours) }
+        runCurrent()
+
+        store.failure = null
+        now += 2.days.inWholeMilliseconds
+        advanceTimeBy(1.hours + 1.hours / 2)
+
+        assertTrue(store.all.isEmpty())
+        job.cancel()
+    }
+
+    @Test
+    fun `prune removes rows stamped in the future and applies a lowered limit`() = runTest {
+        val repo = repository()
+        listOf("1", "2", "3").forEach { repo.append("c1", Message.user(it)) }
+        store.insert("c2", now + 30.days.inWholeMilliseconds, byteArrayOf(1))
+
+        settings.value = HistorySettings(maxMessagesPerConversation = 2)
+        repo.prune()
+
+        assertEquals(listOf("2", "3"), repo.get("c1")!!.texts())
+        assertTrue(store.all.none { it.conversationId == "c2" })
+    }
+
+    @Test
+    fun `turns saved in the same millisecond get distinct stamps`() = runTest {
+        val repo = repository()
+        repo.append("c1", Message.user("q"))
+        repo.append("c1", Message.assistant("a"))
+
+        val (first, second) = store.all
+        assertTrue(second.createdAtMillis > first.createdAtMillis)
+    }
+
     private fun dev.companion.domain.model.Conversation.texts(): List<String> =
         messages.flatMap { m -> m.content.filterIsInstance<ContentPart.Text>().map { it.text } }
 }
