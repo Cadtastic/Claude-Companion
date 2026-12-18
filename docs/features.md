@@ -142,8 +142,23 @@ voice captures when offline.
 ## F8. Dev pager (P2)
 
 PR, CI and coding-session status on the wheel; hold PTT to ask about a failing
-check. Needs a token for the code host, stored like the API key, and likely the
-proxy (F10).
+check. Needs a token for the code host, stored like the API key.
+
+- **Acceptance:** open pull requests of the configured repositories show as
+  cards with their check status; failing checks are easy to spot; holding PTT
+  asks Claude about the card on screen with the failing check's details; the
+  token is read-only, entered on the device and never in the repo.
+- **Status:** implemented (ADR-0015) in `:feature-devpager`. Tap **Dev** on
+  the walkie-talkie screen. GitHub REST API with a fine-grained, read-only
+  token sealed on the device; cards sorted failing first; the wheel moves
+  between cards; hold PTT, speak and release (or just tap) to ask; Claude gets
+  the checks, annotations and the end of the failing job's log, quoted as
+  untrusted data, in a stateless request outside history. Coding sessions
+  have no public API, so pull requests on `claude/` branches are marked
+  **Claude session**. Setup and controls: [dev-pager.md](dev-pager.md).
+- **Open:** readability and speech accuracy on the device; other code hosts
+  (GitLab, Forgejo) as further adapters; a GitHub App or push updates through
+  the proxy (F10).
 
 ## F9. Voice capture (P1)
 
