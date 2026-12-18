@@ -246,6 +246,33 @@ class VoiceCaptureTest {
     }
 
     @Test
+    fun `offline with the local list broken is reported as not saved, not as queued`() = runTest {
+        monitor.connectivity.value = Connectivity.OFFLINE
+        inbox.failAdds = true
+        val capture = voiceCapture(queue = queue)
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertEquals(CaptureError.NotDelivered, capture.state.value.error)
+        assertTrue(outbox.entries.value.isEmpty())
+    }
+
+    @Test
+    fun `offline with the queue off still warns that it was not organised`() = runTest {
+        monitor.connectivity.value = Connectivity.OFFLINE
+        outbox.failWrites = true
+        val capture = voiceCapture(queue = queue)
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertEquals(CaptureError.NotOrganized(OrganizeFailure.Llm(LlmError.Network)), capture.state.value.error)
+    }
+
+    @Test
     fun `a full queue falls back to keeping it on the device`() = runTest {
         sinks(SinkType.WEBHOOK)
         webhook.outcome = SinkOutcome.Failed("HTTP 500")

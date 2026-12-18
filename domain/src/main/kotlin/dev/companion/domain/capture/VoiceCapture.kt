@@ -150,11 +150,11 @@ public class VoiceCapture(
         // Offline, Claude can't be reached: keep the words as one note now and organise them later.
         val (capture, warning) =
             if (offline) {
-                fallback(id, now, transcript) to null
+                fallback(id, now, transcript) to CaptureError.NotOrganized(OrganizeFailure.Llm(LlmError.Network))
             } else {
                 organize(id, now, transcript, current)
             }
-        val reorganize = offline || warning.isConnectionFailure()
+        val reorganize = warning.isConnectionFailure()
 
         mutableState.update { it.copy(phase = CapturePhase.SENDING, capture = capture) }
         val reports = deliver(capture, config)
@@ -171,10 +171,14 @@ public class VoiceCapture(
                 else -> reports + SinkReport(SinkType.LOCAL, keepLocally(capture, config))
             }
         val keptOnDevice = finalReports.any { it.sink == SinkType.LOCAL && it.outcome == SinkOutcome.Delivered }
-        val unreached = reports.filter { it.outcome is SinkOutcome.Failed }.map { it.sink }
-        val queued =
-            (reorganize || unreached.isNotEmpty()) &&
-                queue?.offerCapture(capture, unreached, reorganize, keptOnDevice) == true
+        // Only webhooks are retried: the local list was just written and an email draft needs the user.
+        val unreached = reports.filter {
+            it.sink == SinkType.WEBHOOK && it.outcome is SinkOutcome.Failed
+        }.map { it.sink }
+        // Organising later only helps a capture that is kept somewhere it can be updated: the local list,
+        // or a webhook still owed it. Otherwise "it goes out later" would not be true.
+        val worthQueueing = unreached.isNotEmpty() || (reorganize && keptOnDevice)
+        val queued = worthQueueing && queue?.offerCapture(capture, unreached, reorganize, keptOnDevice) == true
         val error =
             when {
                 queued -> CaptureError.Queued

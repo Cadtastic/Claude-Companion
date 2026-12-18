@@ -67,6 +67,9 @@ public class OutboxDrainer(
 
     private val mutableAnswers = MutableStateFlow<List<OutboxEvent.Answered>>(emptyList())
 
+    /** Entries answered whose removal has not succeeded yet. Only touched by the single [run] loop. */
+    private val answered = mutableSetOf<String>()
+
     /**
      * Answers to queued questions that no screen has shown yet, oldest first.
      * Kept in memory only; the exchange itself is in history.
@@ -78,30 +81,68 @@ public class OutboxDrainer(
         mutableAnswers.update { list -> list.filterNot { it.entry.id == id } }
     }
 
+    /**
+     * History was cleared: forget answers not shown yet. The queue itself is
+     * emptied through [Outbox.clearAll]; a pass in progress re-reads each
+     * entry before sending it, so nothing cleared is sent afterwards.
+     */
+    public fun forget() {
+        mutableAnswers.value = emptyList()
+    }
+
     public suspend fun run(): Nothing {
         var failures = 0
         while (true) {
-            awaitOnline()
-            when (drainOnce()) {
-                Pass.EMPTY -> {
-                    failures = 0
-                    outbox.entries.first { it.isNotEmpty() }
+            try {
+                // Expired entries go even while offline, so old photos don't linger on the device.
+                purgeExpired()
+                if (withTimeoutOrNull(PURGE_INTERVAL_MS) { awaitOnline() } == null) continue
+                when (drainOnce()) {
+                    Pass.EMPTY -> {
+                        failures = 0
+                        withTimeoutOrNull(PURGE_INTERVAL_MS) { outbox.entries.first { it.isNotEmpty() } }
+                    }
+                    Pass.OFFLINE -> Unit
+                    Pass.STALLED -> {
+                        failures++
+                        waitBeforeRetry(failures)
+                    }
                 }
-                Pass.OFFLINE -> Unit
-                Pass.STALLED -> {
-                    failures++
-                    val retry = settings.settings.first().network.outbox
-                    val wait = backoff(retry.retryDelayMs, retry.maxRetryDelayMs, failures)
-                    // A network change (for example Wi-Fi coming back) is worth trying straight away.
-                    withTimeoutOrNull(wait) { monitor.connectivity.drop(1).first() }
-                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Storage failed (for example a busy Keystore): the queue must outlive it, so wait and try again.
+                failures++
+                waitBeforeRetry(failures)
             }
         }
     }
 
-    /** Sends what can be sent now. Internal so tests can drive one pass at a time. */
-    internal suspend fun drainOnce(): Pass {
+    private suspend fun waitBeforeRetry(failures: Int) {
+        val retry = settings.settings.first().network.outbox
+        val wait = backoff(retry.retryDelayMs, retry.maxRetryDelayMs, failures)
+        // A network change (for example Wi-Fi coming back) is worth trying straight away.
+        withTimeoutOrNull(wait) { monitor.connectivity.drop(1).first() }
+    }
+
+    /** Drops entries past `outbox.maxAgeHours`, online or not. */
+    internal suspend fun purgeExpired() {
+        val maxAge = settings.settings.first().network.outbox.maxAgeMillis
         for (entry in outbox.entries.first()) {
+            if (clock() - entry.createdAtMillis > maxAge) drop(entry, DropReason.Expired)
+        }
+    }
+
+    /**
+     * Sends what can be sent now, oldest first. A failing question holds up
+     * the questions behind it, so answers keep their order; a failing capture
+     * retry only holds up itself. Internal so tests can drive one pass at a time.
+     */
+    internal suspend fun drainOnce(): Pass {
+        var stalled = false
+        for (snapshot in outbox.entries.first()) {
+            // Cleared or sent meanwhile (for example Clear history mid-pass): skip it.
+            val entry = latest(snapshot.id) ?: continue
             val current = settings.settings.first()
             if (!NetworkPolicy.isOnline(monitor.connectivity.value, current.network)) return Pass.OFFLINE
             if (clock() - entry.createdAtMillis > current.network.outbox.maxAgeMillis) {
@@ -130,14 +171,21 @@ public class OutboxDrainer(
                     } else {
                         outbox.update(latest.copy(attempts = attempts))
                     }
-                    return Pass.STALLED
+                    if (entry.payload is OutboxPayload.Question) return Pass.STALLED
+                    stalled = true
                 }
             }
         }
-        return Pass.EMPTY
+        return if (stalled) Pass.STALLED else Pass.EMPTY
     }
 
     private suspend fun ask(entry: OutboxEntry, question: OutboxPayload.Question): Result {
+        if (entry.id in answered) {
+            // Answered on an earlier pass, but removing it failed: never ask (and pay) twice.
+            outbox.remove(entry.id)
+            answered -= entry.id
+            return Result.Done
+        }
         val answer = StringBuilder()
         var outcome: ChatDelta? = null
         askClaude(question.conversationId, question.message, question.modeId).collect { delta ->
@@ -151,10 +199,13 @@ public class OutboxDrainer(
                 if (answer.isEmpty()) {
                     drop(entry, DropReason.Rejected("empty answer"))
                 } else {
+                    val event = OutboxEvent.Answered(entry, question.message.text(), answer.toString())
+                    // Offer the answer first: if removing the entry fails, it is retried without asking again.
+                    answered += entry.id
+                    mutableAnswers.update { (it + event).takeLast(MAX_UNSEEN_ANSWERS) }
+                    mutableEvents.emit(event)
                     outbox.remove(entry.id)
-                    val answered = OutboxEvent.Answered(entry, question.message.text(), answer.toString())
-                    mutableAnswers.update { (it + answered).takeLast(MAX_UNSEEN_ANSWERS) }
-                    mutableEvents.emit(answered)
+                    answered -= entry.id
                 }
                 Result.Done
             }
@@ -189,8 +240,7 @@ public class OutboxDrainer(
                 is Reorganized.Finished -> {
                     pending = pending.copy(capture = organized.capture, reorganize = false)
                     if (pending.keptLocally && organized.capture !== retry.capture) {
-                        // Replaces the fallback note in the local list; the id is the same.
-                        inbox.add(organized.capture, current.capture.localMaxCaptures)
+                        replaceInInbox(organized.capture, current)
                     }
                     if (pending.sinks.isNotEmpty()) outbox.update(entry.copy(payload = pending))
                 }
@@ -219,6 +269,8 @@ public class OutboxDrainer(
         if (delivered && pending.keptLocally && SinkType.LOCAL !in current.capture.sinks) {
             inbox.remove(pending.capture.id)
         }
+        // Nothing took it and it was never kept locally: keep it now rather than lose it.
+        if (!delivered && !pending.keptLocally) inbox.add(pending.capture, current.capture.localMaxCaptures)
         outbox.remove(entry.id)
         mutableEvents.emit(OutboxEvent.CaptureSent(entry, pending.capture))
         return Result.Done
@@ -252,8 +304,22 @@ public class OutboxDrainer(
     }
 
     private suspend fun drop(entry: OutboxEntry, reason: DropReason) {
+        val retry = entry.payload as? OutboxPayload.CaptureRetry
+        if (retry != null && !retry.keptLocally) {
+            // ADR-0013: a capture is never silently lost. The queue was its only copy, so move it to the local list.
+            inbox.add(retry.capture, settings.settings.first().capture.localMaxCaptures)
+        }
         outbox.remove(entry.id)
         mutableEvents.emit(OutboxEvent.Dropped(entry, reason))
+    }
+
+    /**
+     * Swaps the fallback note for the organised capture (same id). A note the
+     * user deleted from the list meanwhile stays deleted.
+     */
+    private suspend fun replaceInInbox(capture: Capture, current: CompanionSettings) {
+        if (inbox.captures.first().none { it.id == capture.id }) return
+        inbox.add(capture, current.capture.localMaxCaptures)
     }
 
     private suspend fun latest(id: String): OutboxEntry? = outbox.entries.first().firstOrNull { it.id == id }
@@ -299,6 +365,9 @@ public class OutboxDrainer(
         }
 
         private const val MAX_SHIFT = 20
+
+        /** How often expired entries are purged while waiting. */
+        internal const val PURGE_INTERVAL_MS: Long = 60 * 60_000L
     }
 }
 

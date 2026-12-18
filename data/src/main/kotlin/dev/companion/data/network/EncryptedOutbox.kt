@@ -13,6 +13,7 @@ import dev.companion.domain.model.SinkType
 import dev.companion.domain.port.Outbox
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
@@ -45,19 +46,27 @@ public class EncryptedOutbox(
     private val cipher: HistoryCipher,
     private val ioContext: CoroutineContext = Dispatchers.IO,
     private val onError: (Exception) -> Unit = {},
+    private val loadRetryMs: Long = DEFAULT_LOAD_RETRY_MS,
 ) : Outbox {
     private val lock = Mutex()
     private val state = MutableStateFlow<List<OutboxEntry>?>(null)
 
     override val entries: Flow<List<OutboxEntry>> = flow {
-        try {
-            lock.withLock { load() }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Keystore temporarily unusable: show an empty queue now; the stored blob is kept for a later try.
-            onError(e)
-            emit(emptyList())
+        var reported = false
+        while (true) {
+            try {
+                lock.withLock { load() }
+                break
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Keystore temporarily unusable: show an empty queue now and keep trying, so entries
+                // stored before a restart are still sent once the key is usable. The blob is never overwritten.
+                onError(e)
+                if (!reported) emit(emptyList())
+                reported = true
+                delay(loadRetryMs)
+            }
         }
         emitAll(state.filterNotNull())
     }
@@ -134,11 +143,14 @@ public class EncryptedOutbox(
     private fun GeneralSecurityException.isPermanent(): Boolean =
         this is AEADBadTagException || this is InvalidKeyException || javaClass == GeneralSecurityException::class.java
 
-    private companion object {
-        /** Binds the ciphertext to this purpose and format version. */
-        val AAD: ByteArray = "companion-outbox-v1".toByteArray(Charsets.UTF_8)
+    public companion object {
+        /** Wait between attempts to open a blob the Keystore could not open yet. */
+        public const val DEFAULT_LOAD_RETRY_MS: Long = 30_000
 
-        val json = Json { ignoreUnknownKeys = true }
+        /** Binds the ciphertext to this purpose and format version. */
+        private val AAD: ByteArray = "companion-outbox-v1".toByteArray(Charsets.UTF_8)
+
+        private val json = Json { ignoreUnknownKeys = true }
     }
 }
 

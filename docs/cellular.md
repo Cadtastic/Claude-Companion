@@ -61,9 +61,9 @@ Calls, SMS and VoLTE settings don't matter: the modem is data-only.
 
 ## What the launcher does on mobile data
 
-The header of the walkie-talkie screen shows the connection whenever it is
-not plain Wi-Fi: **Mobile data**, **Roaming**, **Saving data** or
-**Offline**, plus how many items are waiting (for example
+The header of the walkie-talkie screen shows the connection on mobile data,
+while saving data and offline (**Mobile data**, **Roaming**, **Saving data**
+or **Offline**; nothing on an ordinary Wi-Fi or wired network), plus how many items are waiting (for example
 "Offline · 2 waiting").
 
 With the default `"dataSaver": "auto"`, the data saver is on whenever the

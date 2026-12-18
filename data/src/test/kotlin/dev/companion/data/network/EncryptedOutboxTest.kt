@@ -47,7 +47,10 @@ class EncryptedOutboxTest {
     private val keys = SoftwareKeySource()
     private val errors = mutableListOf<Exception>()
 
-    private fun outbox() = EncryptedOutbox(store, AesGcmHistoryCipher(keys), EmptyCoroutineContext) { errors += it }
+    private fun outbox() = EncryptedOutbox(store, AesGcmHistoryCipher(keys), EmptyCoroutineContext, onError = {
+        errors +=
+            it
+    })
 
     private val photo =
         Message(

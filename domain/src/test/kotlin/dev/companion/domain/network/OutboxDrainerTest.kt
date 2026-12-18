@@ -264,6 +264,132 @@ class OutboxDrainerTest {
     }
 
     @Test
+    fun `expired entries are purged even while offline`() = runTest {
+        monitor.connectivity.value = Connectivity.OFFLINE
+        outbox.add(question())
+        now += OutboxSettings().maxAgeMillis + 1
+
+        drainer.purgeExpired()
+
+        assertTrue(outbox.entries.value.isEmpty())
+    }
+
+    @Test
+    fun `a capture whose only copy was the queue moves to the local list when dropped`() = runTest {
+        outbox.add(retry(kept = false))
+        now += OutboxSettings().maxAgeMillis + 1
+
+        drainer.purgeExpired()
+
+        assertEquals(listOf(note), inbox.captures.value)
+    }
+
+    @Test
+    fun `a capture nobody took is kept locally rather than lost`() = runTest {
+        webhook.outcome = SinkOutcome.NotConfigured
+        outbox.add(retry(kept = false))
+
+        drainer.drainOnce()
+
+        assertEquals("Buy milk", inbox.captures.value.single().items.single().title)
+        assertTrue(outbox.entries.value.isEmpty())
+    }
+
+    @Test
+    fun `a note deleted meanwhile is not brought back by organising`() = runTest {
+        outbox.add(retry())
+
+        drainer.drainOnce()
+
+        assertTrue(inbox.captures.value.isEmpty())
+        assertEquals(1, webhook.delivered.size)
+    }
+
+    @Test
+    fun `a failing capture retry does not hold up questions`() = runTest {
+        webhook.outcome = SinkOutcome.Failed("503")
+        outbox.add(retry(reorganize = false))
+        outbox.add(question())
+
+        assertEquals(OutboxDrainer.Pass.STALLED, drainer.drainOnce())
+
+        assertEquals(listOf("r1"), outbox.entries.value.map { it.id })
+        assertEquals(1, drainer.answers.value.size)
+    }
+
+    @Test
+    fun `entries cleared mid-pass are not sent`() = runTest {
+        outbox.add(question("q1"))
+        outbox.add(question("q2", "second"))
+        val gated =
+            OutboxDrainer(
+                outbox = outbox,
+                monitor = monitor,
+                settings = settings,
+                askClaude =
+                AskClaude(
+                    { request ->
+                        outbox.entries.value = emptyList()
+                        FakeLlmGateway(FakeLlmGateway.answer("ok")).stream(request)
+                    },
+                    conversations,
+                    settings,
+                ),
+                organizer = organizer,
+                sinks = listOf(webhook),
+                inbox = inbox,
+                clock = { now },
+            )
+
+        gated.drainOnce()
+
+        assertEquals(1, gated.answers.value.size)
+    }
+
+    @Test
+    fun `forget drops answers not shown yet`() = runTest {
+        outbox.add(question())
+        drainer.drainOnce()
+
+        drainer.forget()
+
+        assertTrue(drainer.answers.value.isEmpty())
+    }
+
+    @Test
+    fun `a storage failure does not stop the drainer`() = runTest {
+        val flaky =
+            object : dev.companion.domain.port.Outbox by outbox {
+                var failures = 1
+
+                override suspend fun remove(id: String) {
+                    if (failures-- > 0) error("disk")
+                    outbox.remove(id)
+                }
+            }
+        flaky.add(question())
+        val resilient =
+            OutboxDrainer(
+                flaky,
+                monitor,
+                settings,
+                AskClaude(llm, conversations, settings),
+                organizer,
+                listOf(webhook),
+                inbox,
+                clock = { now },
+            )
+        backgroundScope.launch { resilient.run() }
+        runCurrent()
+        advanceTimeBy(OutboxSettings.DEFAULT_RETRY_DELAY_MS + 1)
+        runCurrent()
+
+        assertTrue(outbox.entries.value.isEmpty())
+        // Answered once, never asked twice.
+        assertEquals(1, llm.requests.size)
+    }
+
+    @Test
     fun `backoff doubles up to the cap`() {
         assertEquals(10L, OutboxDrainer.backoff(10, 50, 1))
         assertEquals(20L, OutboxDrainer.backoff(10, 50, 2))

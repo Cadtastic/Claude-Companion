@@ -25,8 +25,11 @@ class ClearHistoryTest {
     fun `also empties the offline queue`() = runTest {
         val outbox = InMemoryOutbox()
 
-        ClearHistory(InMemoryConversationRepositoryFake(), outbox)()
+        var forgotten = false
+
+        ClearHistory(InMemoryConversationRepositoryFake(), outbox, onCleared = { forgotten = true })()
 
         assertTrue(outbox.cleared)
+        assertTrue(forgotten)
     }
 }

@@ -65,14 +65,21 @@ like any phone would. Four things needed deciding:
   Lost connections and API key problems never count towards
   `outbox.maxAttempts` (the user can fix them); entries past
   `outbox.maxAgeHours` are dropped unsent, so a stale question is never
-  asked.
+  asked; expired entries are purged hourly even while offline. A failing
+  question holds up the questions behind it (to keep their order), but a
+  failing capture retry only holds up itself. Storage errors never stop the
+  drainer: it backs off and tries again.
 - **When something is queued.** A question is queued straight away when the
   device is offline (no waiting for a timeout), or when its request fails
   with a network error before any answer text arrived. A partial answer is
   never re-asked. Voice capture keeps ADR-0013's no-loss rules: offline, the
   words are saved as one note at once; the queue later organises them,
-  replaces the note in the local list (same id), and sends the result to the
-  webhook. Email is never retried: it needs the user to press Send.
+  replaces the note in the local list (same id, and only if the user hasn't
+  deleted it), and sends the result to the webhook. Email is never retried:
+  it needs the user to press Send. Organising later is only queued for a
+  capture kept in the local list or still owed to a webhook. If the queue is
+  a capture's only copy and the entry is dropped or finishes undelivered,
+  the capture moves to the local list instead of being lost.
 - **Queued answers.** Answers go through `AskClaude`, so the exchange lands
   in history like any other, and are offered to the walkie-talkie screen,
   which shows them (without speaking) when it is empty or already showing
@@ -82,8 +89,9 @@ like any phone would. Four things needed deciding:
   under its own Keystore alias (`companion_outbox`), written with `AtomicFile`
   in no-backup storage, deleted when the queue empties. Queued photos are
   kept (a Look question means nothing without its photo) and leave with
-  their entry. **⚙ Settings › Clear history** also empties the queue and
-  destroys its key.
+  their entry. **⚙ Settings › Clear history** empties the queue first (so a
+  drain in progress, which re-reads each entry before sending it, sends
+  nothing more), destroys its key, and forgets answers not shown yet.
 
 ```mermaid
 flowchart LR

@@ -220,8 +220,8 @@ object AppModule {
         AskClaude(llm, conversations, settings)
 
     @Provides
-    fun clearHistory(conversations: ConversationRepository, outbox: Outbox): ClearHistory =
-        ClearHistory(conversations, outbox)
+    fun clearHistory(conversations: ConversationRepository, outbox: Outbox, drainer: OutboxDrainer): ClearHistory =
+        ClearHistory(conversations, outbox, onCleared = drainer::forget)
 
     // Offline queue (F7, ADR-0018): encrypted like history, with its own key.
     @Provides
