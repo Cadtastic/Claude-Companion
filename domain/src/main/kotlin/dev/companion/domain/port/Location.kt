@@ -19,6 +19,14 @@ public interface LocationSource {
     public fun status(): LocationStatus
 
     /**
+     * The current status on collection, then each change to location
+     * settings or providers. Permission changes are seen on the next settings
+     * change or collection; callers re-collect when the app returns to the
+     * foreground.
+     */
+    public fun statusChanges(): Flow<LocationStatus>
+
+    /**
      * Fixes as the providers deliver them, at roughly [request]'s pace, while
      * collected. Completes normally when location becomes unavailable (access
      * revoked, location switched off); never throws for that.

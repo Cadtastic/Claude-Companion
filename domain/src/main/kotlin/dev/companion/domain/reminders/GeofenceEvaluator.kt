@@ -22,9 +22,12 @@ public data class GeofenceResult(
 
 /**
  * Pure geofence logic (ADR-0017). A fix less accurate than
- * `maxFixAccuracyMeters` is ignored. Entering needs the centre within the
- * radius; leaving needs it beyond radius + `exitHysteresisMeters`, so GPS
- * jitter at the edge never flaps. In between, presence stays as it was.
+ * `maxFixAccuracyMeters` is ignored, and each decision accounts for the fix's
+ * own error, so one poor fix can't flip a place:
+ * - inside needs the fix within the radius and its error no larger than the
+ *   radius;
+ * - outside needs the whole error circle beyond radius + `exitHysteresisMeters`.
+ * Anything else keeps the previous presence, so jitter at the edge never flaps.
  *
  * ARRIVE fires on OUTSIDE → INSIDE and LEAVE on INSIDE → OUTSIDE. The first
  * trusted fix for a place (from [Presence.UNKNOWN]) only records presence,
@@ -42,12 +45,12 @@ public object GeofenceEvaluator {
             val edge = abs(distance - place.radiusMeters)
             nearestEdge = nearestEdge?.coerceAtMost(edge) ?: edge
             val before = book.presenceOf(place.id)
+            val accuracy = fix.accuracyMeters.toDouble()
             val after =
                 when {
-                    distance <= place.radiusMeters -> Presence.INSIDE
-                    distance > place.radiusMeters + settings.exitHysteresisMeters -> Presence.OUTSIDE
-                    // In the hysteresis band: an unknown place is still outside, a known one keeps its state.
-                    before == Presence.UNKNOWN -> Presence.OUTSIDE
+                    distance <= place.radiusMeters && accuracy <= place.radiusMeters -> Presence.INSIDE
+                    distance - accuracy > place.radiusMeters + settings.exitHysteresisMeters -> Presence.OUTSIDE
+                    // Too close to call: keep what was known (an unknown place stays unknown).
                     else -> before
                 }
             if (after != before) presence[place.id] = after

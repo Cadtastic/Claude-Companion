@@ -96,7 +96,11 @@ public class HandleReminderCommand(
         val reminder = newReminder(placeId, command)
         lateinit var place: Place
         store.update { current ->
-            place = Place(placeId, freeHereName(current), fix.point, settings.defaultRadiusMeters, transient = true)
+            // The centre is itself a fix: widen the circle by its error so standing still never counts as leaving.
+            val radius =
+                maxOf(settings.defaultRadiusMeters, fix.accuracyMeters.toInt() * 2)
+                    .coerceIn(ReminderSettings.RADIUS_RANGE)
+            place = Place(placeId, freeHereName(current), fix.point, radius, transient = true)
             current.savePlace(place).addReminder(reminder).withPresence(mapOf(placeId to Presence.INSIDE))
         }
         return ReminderOutcome.ReminderSet(reminder, place)

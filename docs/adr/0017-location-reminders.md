@@ -29,9 +29,11 @@ public, so nothing about them may live in config (ADR-0005).
   `LocationSource` port with `status()`, `fixes(FixRequest)` and
   `currentFix(timeoutMs)`.
 - **Our own geofence logic, in `:domain`.** `GeofenceEvaluator` is pure:
-  - fixes worse than `maxFixAccuracyMeters` are ignored;
-  - entering needs the centre within the radius; leaving needs it beyond
-    radius + `exitHysteresisMeters`, so jitter at the edge never flaps;
+  - fixes worse than `maxFixAccuracyMeters` are ignored, and each decision
+    counts the fix's own error: inside needs the fix within the radius with
+    an error no larger than the radius; outside needs the whole error circle
+    beyond radius + `exitHysteresisMeters`; anything else keeps the previous
+    state, so one poor fix or jitter at the edge never flips a place;
   - ARRIVE fires on outside → inside, LEAVE on inside → outside;
   - the first trusted fix only records presence, so a reminder never fires
     just because watching started. Presence is dropped for places nobody
@@ -54,8 +56,9 @@ public, so nothing about them may live in config (ADR-0005).
   history. `HandleReminderCommand` acts on the command.
 - **Places come from a fix, never an address.** "Remember this place as the
   gym" saves the current position. "When I leave here…" makes a transient
-  place at the current position, already marked inside, which is removed
-  with its last reminder. No geocoder is used.
+  place at the current position, already marked inside, with its radius
+  widened to twice the fix's error, and removed with its last reminder. No
+  geocoder is used.
 - **Encrypted on device.** Places, reminders and presence are one AES-GCM
   blob (`EncryptedLocationReminderStore`, Keystore alias
   `companion_reminders`) written with `AtomicFile` in no-backup storage.
@@ -77,12 +80,17 @@ public, so nothing about them may live in config (ADR-0005).
 - Detection is only as fast as the current interval: near a place it is
   within about `minIntervalMs`; far away the first fix after setting off can
   take up to `maxIntervalMs`. Fast travel straight into a small radius can be
-  noticed a little late, never missed.
+  noticed a little late.
+- Presence is kept while the watcher is down (location off, process killed).
+  The first fix afterwards is judged against it, so a crossing that happened
+  meanwhile fires late; a visit that both arrived and left while the watcher
+  was down is missed.
 - A persistent low-priority notification shows while reminders wait; Android
   requires it for the foreground service.
 - If Android kills the launcher process, watching resumes the next time the
   launcher is shown, because a background start of a location service is not
-  allowed.
+  allowed. When one provider is switched off the adapter moves to another;
+  when location comes back, the visible launcher restarts the watcher.
 - GPS indoors can be slow or absent; saving a place prefers the fused
   provider and times out after `fixTimeoutMs`.
 - Unverified on the R1: which providers the GSI exposes, fix accuracy and

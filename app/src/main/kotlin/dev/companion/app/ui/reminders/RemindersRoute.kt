@@ -12,6 +12,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import dev.companion.app.reminders.LocationReminderService
+import dev.companion.domain.model.LocationStatus
 import dev.companion.feature.reminders.RemindersScreen
 import dev.companion.feature.reminders.RemindersViewModel
 
@@ -38,8 +39,10 @@ fun RemindersRoute(onBack: () -> Unit) {
     val permissions =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             viewModel.refreshLocationStatus()
-            // Reminders may already be waiting for this permission.
-            LocationReminderService.start(context)
+            // Reminders may already be waiting for this permission. Starting without it would crash the service.
+            if (viewModel.locationStatus.value == LocationStatus.READY && viewModel.book.value.isWatching) {
+                LocationReminderService.start(context)
+            }
         }
     RemindersScreen(
         viewModel = viewModel,

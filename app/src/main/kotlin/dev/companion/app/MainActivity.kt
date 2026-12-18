@@ -17,6 +17,8 @@ import dev.companion.domain.motion.MotionGestures
 import dev.companion.domain.port.LocationSource
 import dev.companion.domain.reminders.GeofenceMonitor
 import dev.companion.hardware.AndroidKeyInputSource
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -49,10 +51,11 @@ class MainActivity : ComponentActivity() {
         // launcher is visible. It then keeps running with the screen off until nothing is left (ADR-0017).
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                reminders.needed.collect { needed ->
-                    if (needed && location.status() == LocationStatus.READY) {
-                        LocationReminderService.start(this@MainActivity)
-                    }
+                // Also restarts it when location comes back (for example GPS switched on again).
+                combine(reminders.needed, location.statusChanges()) { needed, status ->
+                    needed && status == LocationStatus.READY
+                }.distinctUntilChanged().collect { ready ->
+                    if (ready) LocationReminderService.start(this@MainActivity)
                 }
             }
         }

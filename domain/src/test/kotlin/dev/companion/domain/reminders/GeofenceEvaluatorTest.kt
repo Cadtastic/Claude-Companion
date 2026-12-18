@@ -51,7 +51,25 @@ class GeofenceEvaluatorTest {
         assertTrue(inside.fired.isEmpty())
         assertEquals(mapOf("p" to Presence.INSIDE), inside.presence)
         val band = GeofenceEvaluator.evaluate(book(Presence.UNKNOWN), northOf(center, 180.0), settings)!!
-        assertEquals(mapOf("p" to Presence.OUTSIDE), band.presence)
+        assertTrue(band.presence.isEmpty())
+        val far = GeofenceEvaluator.evaluate(book(Presence.UNKNOWN), northOf(center, 500.0), settings)!!
+        assertEquals(mapOf("p" to Presence.OUTSIDE), far.presence)
+        assertTrue(far.fired.isEmpty())
+    }
+
+    @Test
+    fun `a fix's own error can't flip a place`() {
+        // 230 m out, but with 90 m of error the device may still be within 200 m.
+        val leave = GeofenceEvaluator.evaluate(
+            book(Presence.INSIDE),
+            northOf(center, 230.0, accuracy = 90f),
+            settings,
+        )!!
+        assertTrue(leave.fired.isEmpty())
+        // Lenient settings: a point inside a 150 m circle with 160 m of error says nothing.
+        val loose = settings.copy(maxFixAccuracyMeters = 500)
+        val arrive = GeofenceEvaluator.evaluate(book(Presence.OUTSIDE), northOf(center, 50.0, accuracy = 160f), loose)!!
+        assertTrue(arrive.fired.isEmpty())
     }
 
     @Test

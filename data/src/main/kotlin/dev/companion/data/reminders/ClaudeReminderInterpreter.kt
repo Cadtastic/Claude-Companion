@@ -93,9 +93,12 @@ public class ClaudeReminderInterpreter(private val llm: LlmGateway) : ReminderIn
             """.trimIndent()
 
         internal fun userMessage(transcript: String, placeNames: List<String>): String {
-            val names = JsonArray(placeNames.map { JsonPrimitive(it) })
-            return "<places>$names</places>\n<transcript>\n${transcript.trim()}\n</transcript>"
+            val names = JsonArray(placeNames.map { JsonPrimitive(it.withoutTags()) })
+            return "<places>$names</places>\n<transcript>\n${transcript.trim().withoutTags()}\n</transcript>"
         }
+
+        /** Angle brackets could close a delimiter tag early; speech never needs them. */
+        private fun String.withoutTags(): String = filterNot { it == '<' || it == '>' }
 
         /** Reads Claude's answer; tolerant of code fences and stray text around the JSON object. */
         internal fun parse(answer: String): InterpretResult {

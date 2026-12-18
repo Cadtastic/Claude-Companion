@@ -37,6 +37,11 @@ class FakeLocationSource(
 
     override fun status(): LocationStatus = status
 
+    /** Push a value here to simulate a settings change; [status] is what [statusChanges] starts from. */
+    val statusFlow = MutableStateFlow(status)
+
+    override fun statusChanges(): Flow<LocationStatus> = statusFlow
+
     override fun fixes(request: FixRequest): Flow<LocationFix> = flow {
         requests += request
         channel = Channel(Channel.UNLIMITED)

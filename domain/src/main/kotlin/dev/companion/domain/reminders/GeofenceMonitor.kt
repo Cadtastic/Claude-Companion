@@ -113,7 +113,19 @@ public class GeofenceMonitor(
             for (fired in result.fired) announce(fired, config)
             if (result.presence.isNotEmpty() || result.fired.isNotEmpty()) {
                 val firedIds = result.fired.map { it.reminder.id }.toSet()
-                store.update { it.withPresence(result.presence).removeReminders(firedIds) }
+                store.update { current ->
+                    // A place moved or resized since this fix was judged keeps its fresh UNKNOWN presence.
+                    val stillValid =
+                        result.presence.filterKeys { id ->
+                            val then = book.places.firstOrNull { it.id == id }
+                            val now = current.places.firstOrNull { it.id == id }
+                            then != null &&
+                                now != null &&
+                                then.center == now.center &&
+                                then.radiusMeters == now.radiusMeters
+                        }
+                    current.withPresence(stillValid).removeReminders(firedIds)
+                }
             }
             edge.value = result.nearestEdgeMeters?.let { Edge(watchKey(book), it) }
         } catch (e: CancellationException) {

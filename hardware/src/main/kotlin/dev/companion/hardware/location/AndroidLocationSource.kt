@@ -2,7 +2,10 @@ package dev.companion.hardware.location
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
@@ -18,6 +21,7 @@ import dev.companion.domain.port.LocationSource
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -40,6 +44,23 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
     // Callbacks only hand data to a channel or a continuation; running them inline is enough.
     private val direct = Executor { it.run() }
 
+    override fun statusChanges(): Flow<LocationStatus> = callbackFlow {
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    trySend(status())
+                }
+            }
+        val filter =
+            IntentFilter().apply {
+                addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
+                addAction(LocationManager.MODE_CHANGED_ACTION)
+            }
+        context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        trySend(status())
+        awaitClose { context.unregisterReceiver(receiver) }
+    }.distinctUntilChanged()
+
     override fun status(): LocationStatus = when {
         !hasPermission() -> LocationStatus.NO_PERMISSION
         !manager.isLocationEnabled -> LocationStatus.DISABLED
@@ -51,27 +72,40 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
     @SuppressLint("MissingPermission")
     override fun fixes(request: FixRequest): Flow<LocationFix> {
         if (status() != LocationStatus.READY) return emptyFlow()
-        val provider = providerFor(request.quality) ?: return emptyFlow()
+        if (providerFor(request.quality) == null) return emptyFlow()
         return callbackFlow {
-            val listener =
+            lateinit var listener: LocationListener
+
+            // Registers on the best enabled provider; closes the flow when none is left.
+            fun register() {
+                val provider = providerFor(request.quality)
+                if (provider == null || status() != LocationStatus.READY) {
+                    close()
+                    return
+                }
+                try {
+                    manager.requestLocationUpdates(provider, request.toPlatform(), direct, listener)
+                } catch (_: SecurityException) {
+                    // Permission revoked between the check and the call.
+                    close()
+                }
+            }
+
+            listener =
                 object : LocationListener {
                     override fun onLocationChanged(location: Location) {
                         trySend(location.toFix())
                     }
 
-                    // The provider was switched off: tell the watcher location went away.
+                    // One provider was switched off: move to another, or report that location went away.
                     override fun onProviderDisabled(provider: String) {
-                        close()
+                        manager.removeUpdates(this)
+                        register()
                     }
 
                     override fun onProviderEnabled(provider: String) = Unit
                 }
-            try {
-                manager.requestLocationUpdates(provider, request.toPlatform(), direct, listener)
-            } catch (_: SecurityException) {
-                // Permission revoked between the check and the call.
-                close()
-            }
+            register()
             awaitClose { manager.removeUpdates(listener) }
         }
     }
@@ -108,7 +142,8 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
         val enabled = enabledProviders()
         val preference =
             when (quality) {
-                FixQuality.HIGH -> listOf(LocationManager.GPS_PROVIDER, LocationManager.FUSED_PROVIDER)
+                // Fused uses satellites at high accuracy but also fixes indoors, where GPS alone may never.
+                FixQuality.HIGH -> listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER)
                 FixQuality.BALANCED, FixQuality.LOW_POWER ->
                     listOf(
                         LocationManager.FUSED_PROVIDER,

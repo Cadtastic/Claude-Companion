@@ -49,6 +49,7 @@ class HandleReminderCommandTest {
         assertTrue(set.place.transient)
         assertEquals("Here", set.place.name)
         assertEquals(GeoPoint(3.0, 4.0), set.place.center)
+        // 20 m of fix error is below the configured radius, so the radius stays.
         assertEquals(120, set.place.radiusMeters)
         assertEquals(Presence.INSIDE, store.book.value.presenceOf(set.place.id))
         val second = handle(ReminderCommand.Remind(null, "lock door", ReminderTrigger.LEAVE), settings)
@@ -114,5 +115,12 @@ class HandleReminderCommandTest {
             ReminderOutcome.NotSaved,
             handle(ReminderCommand.Remind("office", "x", ReminderTrigger.ARRIVE), settings),
         )
+    }
+
+    @Test
+    fun `a here place widens with a poor fix`() = runTest {
+        location.current = fixAt(3.0, 4.0, accuracy = 150f)
+        val set = handle(ReminderCommand.Remind(null, "x", ReminderTrigger.LEAVE), settings)
+        assertEquals(300, assertIs<ReminderOutcome.ReminderSet>(set).place.radiusMeters)
     }
 }
