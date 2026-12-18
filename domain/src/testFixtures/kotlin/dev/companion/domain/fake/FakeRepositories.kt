@@ -1,5 +1,6 @@
 package dev.companion.domain.fake
 
+import dev.companion.domain.model.AlprSettings
 import dev.companion.domain.model.Button
 import dev.companion.domain.model.CameraReportSettings
 import dev.companion.domain.model.CameraSettings
@@ -121,6 +122,7 @@ fun testSettings(
     devPager: DevPagerSettings = DevPagerSettings(),
     network: NetworkSettings = NetworkSettings(),
     cameraReport: CameraReportSettings = CameraReportSettings(),
+    alpr: AlprSettings = AlprSettings(),
 ): CompanionSettings = CompanionSettings(
     keyMap =
     KeyMap(
@@ -147,6 +149,7 @@ fun testSettings(
     devPager = devPager,
     network = network,
     cameraReport = cameraReport,
+    alpr = alpr,
 )
 
 /** In-memory [ModeSelectionStore]; [selections] records every write. */

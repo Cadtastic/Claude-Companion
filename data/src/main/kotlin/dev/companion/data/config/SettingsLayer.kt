@@ -29,6 +29,7 @@ public data class SettingsLayer(
     val guard: GuardLayer? = null,
     val cameraReport: CameraReportLayer? = null,
     val roomCheck: RoomCheckLayer? = null,
+    val alpr: AlprLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -394,3 +395,36 @@ public data class CameraVendorLayer(
 /** A case-insensitive regular expression matched against network and device names. */
 @Serializable
 public data class NamePatternLayer(val label: String, val regex: String, val confidence: String = "weak")
+
+/**
+ * `config/alpr.json` (docs/configuration.md#plate-reader-alerts, ADR-0027).
+ * [manufacturers] replaces the lower layer's list as a whole; [units] is
+ * `metric` or `imperial`.
+ */
+@Serializable
+public data class AlprLayer(
+    val enabled: Boolean? = null,
+    val overpassUrl: String? = null,
+    val areaRadiusMeters: Int? = null,
+    val areaGridMeters: Int? = null,
+    val edgeMarginMeters: Int? = null,
+    val refreshAfterMs: Long? = null,
+    val retryAfterMs: Long? = null,
+    val refreshWhenSavingData: Boolean? = null,
+    val alertDistanceMeters: Int? = null,
+    val facingToleranceDegrees: Int? = null,
+    val aheadToleranceDegrees: Int? = null,
+    val alertWhenDirectionUnknown: Boolean? = null,
+    val minHeadingMoveMeters: Int? = null,
+    val headingStaleMs: Long? = null,
+    val maxFixAccuracyMeters: Int? = null,
+    val manufacturers: List<String>? = null,
+    val speak: Boolean? = null,
+    val notify: Boolean? = null,
+    val units: String? = null,
+    val minIntervalMs: Long? = null,
+    val maxIntervalMs: Long? = null,
+    val travelSpeedKmh: Int? = null,
+    val saverIntervalFactor: Int? = null,
+    val maxCameras: Int? = null,
+)

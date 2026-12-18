@@ -87,6 +87,7 @@ public class LayeredSettingsRepository(
                 },
                 "roomcheck.json" to
                     { text -> SettingsLayer(roomCheck = decode(RoomCheckLayer.serializer(), text, "roomcheck.json")) },
+                "alpr.json" to { text -> SettingsLayer(alpr = decode(AlprLayer.serializer(), text, "alpr.json")) },
             )
 
         public val REPO_FILE_NAMES: List<String> = REPO_FILES.map { it.first }

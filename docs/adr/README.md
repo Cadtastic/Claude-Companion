@@ -28,4 +28,5 @@ supersedes the old one.
 | [0019](0019-power-policy-and-still-pause.md) | A shared power policy, and pausing location while still | Accepted |
 | [0020](0020-security-guard-master-switch.md) | A security guard master switch, off at home | Accepted |
 | [0021](0021-report-a-camera-to-openstreetmap.md) | Report a camera as an anonymous OpenStreetMap note, confirmed by the person | Accepted |
+| [0027](0027-plate-reader-camera-alerts.md) | Plate-reader camera alerts from OpenStreetMap, cached on the device | Accepted |
 | [0024](0024-hotel-room-check.md) | A passive hotel room check for cameras and look-alike Wi-Fi | Accepted |

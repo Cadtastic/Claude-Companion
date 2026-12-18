@@ -15,6 +15,13 @@ All notable changes to this project are documented here. The format follows
   critical battery tier pauses the guard. Features join through
   `GuardedFeature`; `config/guard.json` tunes timings and per-feature
   switches ([guard.md](guard.md)).
+- Plate-reader alerts (F13, ADR-0027): the first guarded feature. A spoken
+  warning and a notification when you approach a licence plate reader
+  mapped in OpenStreetMap that is near, ahead and facing you. Cameras are
+  downloaded from an Overpass server for 25 km around a 5 km grid point
+  (never your position), kept sealed on the device for offline use and
+  refreshed weekly on Wi-Fi. Fix rate follows the nearest camera and the
+  power tier. `config/alpr.json` ([alpr.md](alpr.md)).
 - Report a camera (F15, ADR-0021): `:feature-camerareport` screen
   (**⚙ Settings › Report a camera**). Photograph a surveillance camera or
   ALPR; Claude classifies the photo into closed sets; the draft OpenStreetMap

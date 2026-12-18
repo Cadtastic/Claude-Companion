@@ -16,6 +16,7 @@ flowchart LR
     L -- HTTPS --> API["Claude API"]
     L -. "HTTPS (optional)" .-> P["Your MCP servers<br/>(F10)"]
     L -. "HTTPS, on confirm" .-> OSM["OpenStreetMap notes<br/>(F15)"]
+    L -. "HTTPS, coarse area" .-> OVP["Overpass API, OSM data<br/>(F13)"]
     L -- "intents,<br/>notification access" --> BR["Hardened browser<br/>Duet web client"]
     BR -- HTTPS --> AC["Anthropic cloud<br/>(Duet)"]
 ```
@@ -419,6 +420,16 @@ sequenceDiagram
    the launcher is visible, runs `GeofenceMonitor` until no reminder waits.
    `LocationPolicy` asks for rarer, cheaper fixes the farther the nearest
    place is, and on low battery.
+
+**Plate-reader alerts (F13)**
+
+`AlprWatcher` is a `GuardedFeature` (id `alpr`), so it runs inside
+`GuardService` only while the guard is active. It downloads OpenStreetMap
+ALPRs through `AlprMap` (Overpass) for a circle around a grid point, never
+the fix, keeps them in the sealed `AlprCache`, and runs the pure
+`AlprApproach` (near, facing you, ahead) on every fix. `AlprFixPolicy` paces
+fixes by distance to the nearest camera and the power tier. Diagrams in
+[ADR-0027](adr/0027-plate-reader-camera-alerts.md).
 
 **Report a camera (F15)**
 

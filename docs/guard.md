@@ -18,6 +18,9 @@ Whatever the switch says, a nearly empty battery pauses the guard (see
 [battery.md](battery.md)). The top line of the screen and the guard's
 notification say what it is doing and why.
 
+Guarded features so far: **plate-reader alerts** (`alpr`,
+[alpr.md](alpr.md)).
+
 On-demand features (report a camera, photo redaction, the hotel check) and
 the panic button are not part of the switch: they work whenever you use them.
 
