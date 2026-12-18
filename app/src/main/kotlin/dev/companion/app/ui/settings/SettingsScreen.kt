@@ -43,6 +43,7 @@ fun SettingsScreen(
     onOpenDebug: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenTools: () -> Unit,
+    onOpenCameraReport: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val dial by viewModel.dial.collectAsStateWithLifecycle()
@@ -87,6 +88,14 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
             TextButton(onClick = onOpenTools) { Text("Set up tools") }
+        }
+
+        Section("Report a camera") {
+            Text(
+                "Photograph a surveillance camera or plate reader and add it to OpenStreetMap as a public note.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenCameraReport) { Text("Report a camera") }
         }
 
         Section("Developer") {

@@ -588,6 +588,45 @@ switch on that screen writes `tools.enabled` to the on-device layer.
 | `speakConfirmations` | `true` | Read the question aloud when the mode speaks answers. |
 | `instructions` | built-in | Text added to the system prompt when tools are offered; `""` adds nothing. |
 
+## Report a camera
+
+`config/camerareport.json` tunes Report a camera (F15,
+[ADR-0021](adr/0021-report-a-camera-to-openstreetmap.md),
+[camera-report.md](camera-report.md)). Notes are anonymous, so there is no
+account to configure.
+
+```json
+{
+  "enabled": true,
+  "modeId": "",
+  "apiBaseUrl": "https://api.openstreetmap.org/api/0.6/",
+  "noteWebUrl": "https://www.openstreetmap.org/note/",
+  "maxFixAccuracyMeters": 25,
+  "fixTimeoutMs": 30000,
+  "nearbyRadiusMeters": 50,
+  "maxTokens": 1024,
+  "maxListenMs": 20000,
+  "confirmTimeoutMs": 30000,
+  "disclosure": "Seen in person. The photo was checked with an AI assistant, and I read this note before posting it.",
+  "hashtags": "#surveillance"
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `enabled` | `true` | Off blocks posting; the screen still opens. |
+| `modeId` | empty (default mode) | Mode whose model and effort look at the photo. Its system prompt is not used; pick a mode with a vision-capable model. |
+| `apiBaseUrl` | OSM API 0.6 | HTTPS base of an OSM API 0.6 server, ending in `/`. Use `https://master.apis.dev.openstreetmap.org/api/0.6/` to test. |
+| `noteWebUrl` | OSM note page | Where a posted note can be read; its number is appended. |
+| `maxFixAccuracyMeters` | `25` | Rougher fixes block posting (1 to 200). |
+| `fixTimeoutMs` | `30000` | How long to wait for a fix after the photo. |
+| `nearbyRadiusMeters` | `50` | Open notes this close are shown before posting (1 to 500). |
+| `maxTokens` | `1024` | Cap on Claude's answer (also capped by the mode's `maxTokens`). |
+| `maxListenMs` | `20000` | Longest spoken comment. |
+| `confirmTimeoutMs` | `30000` | How long "post this?" waits before going back to the draft. |
+| `disclosure` | see above | Line added to every note saying how it was made. Empty leaves it out (please keep it: OSM asks for honest notes). |
+| `hashtags` | `#surveillance` | Last line of every note. Empty leaves it out. |
+
 ## Privacy checklist for forkers
 
 Before you push your fork, make sure you have not committed:

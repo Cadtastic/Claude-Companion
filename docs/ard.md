@@ -15,6 +15,7 @@ flowchart LR
     HW -- "key events, frames" --> L["Companion launcher<br/>(this repo)"]
     L -- HTTPS --> API["Claude API"]
     L -. "HTTPS (optional)" .-> P["Your MCP servers<br/>(F10)"]
+    L -. "HTTPS, on confirm" .-> OSM["OpenStreetMap notes<br/>(F15)"]
     L -- "intents,<br/>notification access" --> BR["Hardened browser<br/>Duet web client"]
     BR -- HTTPS --> AC["Anthropic cloud<br/>(Duet)"]
 ```
@@ -71,10 +72,10 @@ flowchart TB
 | Module | Responsibility | May depend on |
 |--------|----------------|---------------|
 | `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `DuetPager`, `MotionGestures`, `VoiceCapture`, `DockDashboard`, `GenerateBrief`, `OfflineQueue`, `OutboxDrainer`), network policy and data saver, posture detection, port interfaces. | Kotlin stdlib, coroutines |
-| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011), capture organizer and webhook sink (ADR-0013), iCal and CalDAV calendar readers (ADR-0014), encrypted offline queue (ADR-0018). | `:domain` |
+| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011), capture organizer and webhook sink (ADR-0013), iCal and CalDAV calendar readers (ADR-0014), encrypted offline queue (ADR-0018), OpenStreetMap notes client and camera identifier (ADR-0021). | `:domain` |
 | `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, capture destinations and calendar account store, Room 3 history database and Keystore history key. | `:data` |
 | `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, accelerometer, Do Not Disturb and battery saver adapters, charger monitor, connectivity monitor, notification listener. Button gestures and posture detection live in `:domain` (ADR-0008, ADR-0012). | `:domain` |
-| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9), `:feature-dock` (F6), `:feature-devpager` (F8). | `:domain` |
+| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9), `:feature-dock` (F6), `:feature-devpager` (F8), `:feature-camerareport` (F15). | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
 
 ### Domain ports
@@ -115,6 +116,8 @@ interface ReminderInterpreter { suspend fun interpret(transcript: String, placeN
 interface ReminderAlerts    { suspend fun alert(reminder: LocationReminder, place: Place) }   // notification (F11)
 interface ToolServerStore   { val servers: Flow<List<ToolServer>>; suspend fun save(servers: List<ToolServer>) }  // F10, sealed
 interface ToolServerClient  { suspend fun listTools(server: ToolServer): ToolListing; suspend fun callTool(server: ToolServer, tool: McpTool, argumentsJson: String): ToolResult }
+fun interface SurveillanceIdentifier { suspend fun identify(photo: ImageBytes, mode: Mode, maxTokens: Long): IdentifyResult }  // F15, photo only
+interface MapNotes          { suspend fun openNotesNear(point: GeoPoint, radiusMeters: Int): MapNotesResult<List<NearbyNote>>; suspend fun create(note: MapNoteDraft): MapNotesResult<PostedNote> }  // OSM notes
 fun interface ToolApprover  { suspend fun approve(approval: ToolApproval): Boolean }  // PTT allows, wheel or timeout declines
 ```
 
@@ -410,6 +413,48 @@ sequenceDiagram
    the launcher is visible, runs `GeofenceMonitor` until no reminder waits.
    `LocationPolicy` asks for rarer, cheaper fixes the farther the nearest
    place is, and on low battery.
+
+**Report a camera (F15)**
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant VM as CameraReportViewModel
+    participant Cam as CameraPort
+    participant Loc as LocationSource
+    participant R as CameraReporter
+    participant Id as SurveillanceIdentifier
+    participant N as MapNotes (OSM)
+    User->>VM: hold PTT
+    par
+        VM->>Cam: capture()
+    and
+        VM->>R: locate()
+        R->>Loc: currentFix()
+    end
+    User->>VM: release PTT
+    VM->>R: check(photo, location)
+    par
+        R->>Id: identify(photo)
+    and
+        R->>N: openNotesNear(fix)
+    end
+    R-->>VM: ReportDraft (exact text, blockers, nearby camera notes)
+    opt unsure, or adding detail
+        User->>VM: hold PTT and speak
+        VM->>R: withComment(draft, words)
+    end
+    User->>VM: wheel press, then PTT to confirm
+    VM->>R: post(draft)
+    R->>N: create(point, text)
+```
+
+1. Claude gets the photo only; OpenStreetMap gets the position and text only
+   on confirm; nothing is stored (ADR-0021).
+2. Claude's answer is read into closed sets and one cleaned line; OSM tags
+   are built by `NoteComposer`, never copied from model output.
+3. Unsure or "not a camera" answers need the person's own words before a
+   post; `post` re-checks the draft against current settings.
 
 ## 6. Quality attribute scenarios
 
