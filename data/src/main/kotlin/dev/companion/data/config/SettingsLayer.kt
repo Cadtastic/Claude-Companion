@@ -21,6 +21,7 @@ public data class SettingsLayer(
     val dock: DockLayer? = null,
     val gestures: GesturesLayer? = null,
     val capture: CaptureLayer? = null,
+    val reminders: ReminderLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -194,6 +195,31 @@ public data class CaptureLayer(
     val sinks: List<String>? = null,
     val localMaxCaptures: Int? = null,
     val includeTranscript: Boolean? = null,
+    val maxTokens: Long? = null,
+    val maxListenMs: Long? = null,
+)
+
+/**
+ * `config/reminders.json` (docs/configuration.md#location-reminders). An empty
+ * [modeId] means the default mode. Places are never part of a layer: they are
+ * saved by voice on the device.
+ */
+@Serializable
+public data class ReminderLayer(
+    val enabled: Boolean? = null,
+    val modeId: String? = null,
+    val defaultRadiusMeters: Int? = null,
+    val exitHysteresisMeters: Int? = null,
+    val maxFixAccuracyMeters: Int? = null,
+    val minIntervalMs: Long? = null,
+    val maxIntervalMs: Long? = null,
+    val travelSpeedKmh: Int? = null,
+    val lowBatteryPercent: Int? = null,
+    val lowBatteryIntervalFactor: Int? = null,
+    val maxPlaces: Int? = null,
+    val maxReminders: Int? = null,
+    val speak: Boolean? = null,
+    val fixTimeoutMs: Long? = null,
     val maxTokens: Long? = null,
     val maxListenMs: Long? = null,
 )
