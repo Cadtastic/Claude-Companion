@@ -79,6 +79,7 @@ import dev.companion.domain.port.SpeechToText
 import dev.companion.domain.port.TextToSpeech
 import dev.companion.domain.port.ToolServerClient
 import dev.companion.domain.port.ToolServerStore
+import dev.companion.domain.power.PowerPolicy
 import dev.companion.domain.speech.Dictation
 import dev.companion.domain.tools.ToolCatalog
 import dev.companion.domain.usecase.AskClaude
@@ -373,17 +374,24 @@ object AppModule {
     @Singleton
     fun batterySaver(@ApplicationContext context: Context): BatterySaver = AndroidBatterySaver(context)
 
+    // Power policy (ADR-0019): one tier for every feature, from battery level, system saver and config/power.json.
+    @Provides
+    @Singleton
+    fun powerPolicy(power: PowerMonitor, batterySaver: BatterySaver, settings: SettingsRepository): PowerPolicy =
+        PowerPolicy(power, batterySaver, settings)
+
     @Provides
     @Singleton
     fun motionGestures(
         accelerometer: Accelerometer,
         silencer: NotificationSilencer,
-        batterySaver: BatterySaver,
+        powerPolicy: PowerPolicy,
         settings: SettingsRepository,
     ): MotionGestures = MotionGestures(
         accelerometer = accelerometer,
         silencer = silencer,
-        batterySaver = batterySaver,
+        // Gestures pause in any tier but NORMAL, not only in the system battery saver.
+        batterySaver = powerPolicy.asBatterySaver(),
         settings = settings.settings.map { it.gestures }.distinctUntilChanged(),
     )
 

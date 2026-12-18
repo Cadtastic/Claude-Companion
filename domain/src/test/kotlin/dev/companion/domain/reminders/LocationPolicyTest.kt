@@ -2,6 +2,7 @@ package dev.companion.domain.reminders
 
 import dev.companion.domain.model.FixQuality
 import dev.companion.domain.model.PowerStatus
+import dev.companion.domain.model.PowerTier
 import dev.companion.domain.model.ReminderSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -51,5 +52,16 @@ class LocationPolicyTest {
         val charging = LocationPolicy.next(200.0, low.copy(charging = true), settings)
         assertEquals(FixQuality.HIGH, charging.quality)
         assertTrue(charging.intervalMs < request.intervalMs)
+    }
+
+    @Test
+    fun `a saver tier acts like low battery even when the level is fine`() {
+        val request = LocationPolicy.next(200.0, battery, settings, PowerTier.SAVER)
+        assertEquals(90_000, request.intervalMs)
+        assertEquals(FixQuality.BALANCED, request.quality)
+        assertEquals(
+            LocationPolicy.next(200.0, battery, settings),
+            LocationPolicy.next(200.0, battery, settings, PowerTier.NORMAL),
+        )
     }
 }

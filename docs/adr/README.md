@@ -25,3 +25,4 @@ supersedes the old one.
 | [0017](0017-location-reminders.md) | Location reminders with on-device geofencing | Accepted |
 | [0016](0016-your-own-tools-via-mcp.md) | Your own tools through MCP, run from the device | Accepted |
 | [0018](0018-cellular-data-saver-and-offline-queue.md) | Mobile data, a data saver and an offline queue | Accepted |
+| [0019](0019-power-policy-and-still-pause.md) | A shared power policy, and pausing location while still | Accepted |

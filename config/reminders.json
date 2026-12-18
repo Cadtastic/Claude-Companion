@@ -14,5 +14,8 @@
   "speak": true,
   "fixTimeoutMs": 60000,
   "maxTokens": 1024,
-  "maxListenMs": 30000
+  "maxListenMs": 30000,
+  "pauseWhenStill": true,
+  "stillAfterMs": 300000,
+  "stillRadiusMeters": 100
 }

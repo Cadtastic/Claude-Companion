@@ -47,3 +47,19 @@ public interface BatterySaver {
     /** Emits the current state on collection, then every change. */
     public val active: Flow<Boolean>
 }
+
+/**
+ * A one-shot "the device started moving" signal, such as Android's
+ * significant-motion sensor (ADR-0019). It runs in the sensor hub and wakes
+ * the device when it fires, so waiting on it costs almost nothing.
+ */
+public interface MotionTrigger {
+    /** False when the device has no such sensor; callers must not wait on it then. */
+    public val available: Boolean
+
+    /**
+     * Suspends until the device moves, then returns. Cancelling disarms the
+     * trigger. Returns at once when [available] is false.
+     */
+    public suspend fun awaitMotion()
+}

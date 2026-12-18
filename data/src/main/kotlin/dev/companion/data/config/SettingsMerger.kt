@@ -24,6 +24,7 @@ import dev.companion.domain.model.LookSettings
 import dev.companion.domain.model.Mode
 import dev.companion.domain.model.NetworkSettings
 import dev.companion.domain.model.OutboxSettings
+import dev.companion.domain.model.PowerSettings
 import dev.companion.domain.model.ReminderSettings
 import dev.companion.domain.model.RepoRef
 import dev.companion.domain.model.SaverSettings
@@ -88,7 +89,28 @@ public object SettingsMerger {
         network = overlayNetwork(base.network, top.network),
         reminders = overlayReminders(base.reminders, top.reminders),
         tools = overlayTools(base.tools, top.tools),
+        power = overlayPower(base.power, top.power),
     )
+
+    private fun overlayPower(base: PowerLayer?, top: PowerLayer?): PowerLayer? {
+        if (base == null || top == null) return top ?: base
+        return PowerLayer(
+            saverBelowPercent = top.saverBelowPercent ?: base.saverBelowPercent,
+            criticalBelowPercent = top.criticalBelowPercent ?: base.criticalBelowPercent,
+            followSystemSaver = top.followSystemSaver ?: base.followSystemSaver,
+            pauseRemindersWhenCritical = top.pauseRemindersWhenCritical ?: base.pauseRemindersWhenCritical,
+        )
+    }
+
+    private fun PowerLayer.toPowerSettings(): PowerSettings {
+        val defaults = PowerSettings()
+        return PowerSettings(
+            saverBelowPercent = saverBelowPercent ?: defaults.saverBelowPercent,
+            criticalBelowPercent = criticalBelowPercent ?: defaults.criticalBelowPercent,
+            followSystemSaver = followSystemSaver ?: defaults.followSystemSaver,
+            pauseRemindersWhenCritical = pauseRemindersWhenCritical ?: defaults.pauseRemindersWhenCritical,
+        )
+    }
 
     private fun overlayTools(base: ToolsLayer?, top: ToolsLayer?): ToolsLayer? {
         if (base == null || top == null) return top ?: base
@@ -354,6 +376,9 @@ public object SettingsMerger {
             fixTimeoutMs = top.fixTimeoutMs ?: base.fixTimeoutMs,
             maxTokens = top.maxTokens ?: base.maxTokens,
             maxListenMs = top.maxListenMs ?: base.maxListenMs,
+            pauseWhenStill = top.pauseWhenStill ?: base.pauseWhenStill,
+            stillAfterMs = top.stillAfterMs ?: base.stillAfterMs,
+            stillRadiusMeters = top.stillRadiusMeters ?: base.stillRadiusMeters,
         )
     }
 
@@ -395,6 +420,7 @@ public object SettingsMerger {
             network = (network ?: NetworkLayer()).toNetworkSettings(),
             reminders = (reminders ?: ReminderLayer()).toReminderSettings(),
             tools = (tools ?: ToolsLayer()).toToolSettings(),
+            power = (power ?: PowerLayer()).toPowerSettings(),
         )
     }
 
@@ -585,6 +611,9 @@ public object SettingsMerger {
             fixTimeoutMs = fixTimeoutMs ?: defaults.fixTimeoutMs,
             maxTokens = maxTokens ?: defaults.maxTokens,
             maxListenMs = maxListenMs ?: defaults.maxListenMs,
+            pauseWhenStill = pauseWhenStill ?: defaults.pauseWhenStill,
+            stillAfterMs = stillAfterMs ?: defaults.stillAfterMs,
+            stillRadiusMeters = stillRadiusMeters ?: defaults.stillRadiusMeters,
         )
     }
 

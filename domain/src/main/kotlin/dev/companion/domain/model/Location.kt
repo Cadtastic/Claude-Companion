@@ -156,6 +156,12 @@ public data class ReminderSettings(
     val fixTimeoutMs: Long = DEFAULT_FIX_TIMEOUT_MS,
     val maxTokens: Long = DEFAULT_MAX_TOKENS,
     val maxListenMs: Long = DEFAULT_MAX_LISTEN_MS,
+    /** Stop asking for fixes once the device stays put, and resume when it moves (ADR-0019). Needs a motion sensor. */
+    val pauseWhenStill: Boolean = true,
+    /** How long fixes must stay within [stillRadiusMeters] before the watcher pauses. */
+    val stillAfterMs: Long = DEFAULT_STILL_AFTER_MS,
+    /** How far fixes may wander, on top of their accuracy, and still count as staying put. */
+    val stillRadiusMeters: Int = DEFAULT_STILL_RADIUS_METERS,
 ) {
     init {
         require(defaultRadiusMeters in RADIUS_RANGE) { "defaultRadiusMeters must be within $RADIUS_RANGE" }
@@ -171,6 +177,8 @@ public data class ReminderSettings(
         require(fixTimeoutMs > 0) { "fixTimeoutMs must be positive" }
         require(maxTokens > 0) { "reminders maxTokens must be positive" }
         require(maxListenMs > 0) { "reminders maxListenMs must be positive" }
+        require(stillAfterMs >= MIN_STILL_AFTER_MS) { "stillAfterMs must be at least $MIN_STILL_AFTER_MS" }
+        require(stillRadiusMeters in STILL_RADIUS_RANGE) { "stillRadiusMeters must be within $STILL_RADIUS_RANGE" }
     }
 
     public companion object {
@@ -191,6 +199,10 @@ public data class ReminderSettings(
         public const val DEFAULT_FIX_TIMEOUT_MS: Long = 60_000
         public const val DEFAULT_MAX_TOKENS: Long = 1_024
         public const val DEFAULT_MAX_LISTEN_MS: Long = 30_000
+        public const val DEFAULT_STILL_AFTER_MS: Long = 300_000
+        public const val MIN_STILL_AFTER_MS: Long = 60_000
+        public const val DEFAULT_STILL_RADIUS_METERS: Int = 100
+        public val STILL_RADIUS_RANGE: IntRange = 10..1_000
     }
 }
 
