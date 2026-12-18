@@ -4,6 +4,7 @@ import dev.companion.domain.model.Button
 import dev.companion.domain.model.CameraLens
 import dev.companion.domain.model.CameraMotorSettings
 import dev.companion.domain.model.CameraSettings
+import dev.companion.domain.model.CaptureSettings
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.Effort
 import dev.companion.domain.model.HistorySettings
@@ -12,6 +13,7 @@ import dev.companion.domain.model.KeyMap
 import dev.companion.domain.model.LookPrompt
 import dev.companion.domain.model.LookSettings
 import dev.companion.domain.model.Mode
+import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechSettings
 import dev.companion.domain.model.SttEngine
 import kotlinx.serialization.SerializationException
@@ -62,6 +64,7 @@ public object SettingsMerger {
         speech = overlaySpeech(base.speech, top.speech),
         camera = overlayCamera(base.camera, top.camera),
         look = overlayLook(base.look, top.look),
+        capture = overlayCapture(base.capture, top.capture),
     )
 
     private fun overlaySpeech(base: SpeechLayer?, top: SpeechLayer?): SpeechLayer? {
@@ -141,6 +144,18 @@ public object SettingsMerger {
         return LookLayer(modeId = top.modeId ?: base.modeId, prompts = top.prompts ?: base.prompts)
     }
 
+    private fun overlayCapture(base: CaptureLayer?, top: CaptureLayer?): CaptureLayer? {
+        if (base == null || top == null) return top ?: base
+        return CaptureLayer(
+            modeId = top.modeId ?: base.modeId,
+            instructions = top.instructions ?: base.instructions,
+            sinks = top.sinks ?: base.sinks,
+            localMaxCaptures = top.localMaxCaptures ?: base.localMaxCaptures,
+            webhookIncludeTranscript = top.webhookIncludeTranscript ?: base.webhookIncludeTranscript,
+            maxTokens = top.maxTokens ?: base.maxTokens,
+        )
+    }
+
     private fun SettingsLayer.toSettings(): CompanionSettings {
         val keyMapLayer = keyMap ?: KeyMapLayer()
         val modeConfigs = modes?.modes.orEmpty()
@@ -172,7 +187,26 @@ public object SettingsMerger {
             speech = (speech ?: SpeechLayer()).toSpeechSettings(),
             camera = (camera ?: CameraLayer()).toCameraSettings(),
             look = (look ?: LookLayer()).toLookSettings(),
+            capture = (capture ?: CaptureLayer()).toCaptureSettings(),
         )
+    }
+
+    private fun CaptureLayer.toCaptureSettings(): CaptureSettings {
+        val defaults = CaptureSettings()
+        return CaptureSettings(
+            modeId = modeId?.trim()?.takeIf { it.isNotEmpty() },
+            instructions = instructions?.trim().orEmpty(),
+            sinks = sinks?.map(::parseSink) ?: defaults.sinks,
+            localMaxCaptures = localMaxCaptures ?: defaults.localMaxCaptures,
+            webhookIncludeTranscript = webhookIncludeTranscript ?: defaults.webhookIncludeTranscript,
+            maxTokens = maxTokens ?: defaults.maxTokens,
+        )
+    }
+
+    private fun parseSink(value: String): SinkType {
+        val expected = SinkType.entries.joinToString { it.name.lowercase() }
+        return SinkType.entries.firstOrNull { it.name.equals(value.trim(), ignoreCase = true) }
+            ?: throw IllegalArgumentException("unknown capture sink '$value' (expected one of $expected)")
     }
 
     private fun HistoryLayer.toHistorySettings(): HistorySettings {

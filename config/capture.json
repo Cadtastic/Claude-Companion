@@ -1,0 +1,8 @@
+{
+  "modeId": "",
+  "instructions": "",
+  "sinks": ["local"],
+  "localMaxCaptures": 200,
+  "webhookIncludeTranscript": false,
+  "maxTokens": 4096
+}

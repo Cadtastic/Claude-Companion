@@ -18,6 +18,7 @@ public data class SettingsLayer(
     val speech: SpeechLayer? = null,
     val camera: CameraLayer? = null,
     val look: LookLayer? = null,
+    val capture: CaptureLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -114,3 +115,19 @@ public data class LookLayer(val modeId: String? = null, val prompts: List<LookPr
 
 @Serializable
 public data class LookPromptConfig(val id: String, val label: String, val question: String)
+
+/**
+ * `config/capture.json` (docs/configuration.md#voice-capture). [sinks] are
+ * `local`, `webhook` or `email`; a layer that lists them replaces the whole
+ * list. An empty [modeId] means the default mode. Destinations (URLs, tokens,
+ * addresses) are never part of a layer: they are entered on the device.
+ */
+@Serializable
+public data class CaptureLayer(
+    val modeId: String? = null,
+    val instructions: String? = null,
+    val sinks: List<String>? = null,
+    val localMaxCaptures: Int? = null,
+    val webhookIncludeTranscript: Boolean? = null,
+    val maxTokens: Long? = null,
+)

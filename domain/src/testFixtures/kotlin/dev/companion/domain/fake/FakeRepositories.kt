@@ -2,6 +2,7 @@ package dev.companion.domain.fake
 
 import dev.companion.domain.model.Button
 import dev.companion.domain.model.CameraSettings
+import dev.companion.domain.model.CaptureSettings
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.Conversation
 import dev.companion.domain.model.DuetInbox
@@ -108,6 +109,7 @@ fun testSettings(
     defaultModeId: String = "quick",
     camera: CameraSettings = CameraSettings(),
     look: LookSettings = LookSettings(),
+    capture: CaptureSettings = CaptureSettings(),
 ): CompanionSettings = CompanionSettings(
     keyMap =
     KeyMap(
@@ -128,4 +130,5 @@ fun testSettings(
     ),
     camera = camera,
     look = look,
+    capture = capture,
 )
