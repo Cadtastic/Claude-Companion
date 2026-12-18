@@ -21,7 +21,7 @@ Work through these once the GSI boots, roughly in order of impact.
 | Screen timeout 15–30 s, low brightness, adaptive brightness on | Settings › Display | The backlight is the largest draw while the screen is on |
 | Turn off **Wi-Fi scanning** and **Bluetooth scanning** | Settings › Location › Location services | Stops background scans for location accuracy |
 | Bluetooth off unless in use; **Turn on Wi-Fi automatically** off | Quick settings; Settings › Network & internet › Internet › Network preferences | Fewer radios awake |
-| Battery saver on a schedule (for example at 25%) | Settings › Battery › Battery saver | Doze gets stricter and motion gestures pause |
+| Battery saver on a schedule (for example at 25%) | Settings › Battery › Battery saver | Doze gets stricter and the launcher's power policy saves more |
 | Animation scales 0.5x | Developer options | Shorter CPU and GPU bursts |
 | IronFox: one Duet tab, push through Sunup, block other sites' notifications | IronFox settings | One shared push connection lets the device sleep |
 
@@ -69,8 +69,8 @@ adb shell dumpsys location | grep -i provider
 
 A de-Googled GSI usually has `gps`, `fused` and `passive` but no `network`
 provider. Without network location, `fused` falls back to GPS, so every
-location fix powers the GPS radio. Keep location reminders off if
-you don't use them.
+location fix powers the GPS radio. Location reminders pause fixes while the
+R1 sits still to limit this (see [reminders.md](reminders.md#battery)).
 
 ### Check the launcher under Doze
 
@@ -84,13 +84,19 @@ adb shell dumpsys battery reset
 
 ## 3. What the launcher does
 
+- A power policy picks a tier from the battery level and the system battery
+  saver: normal, saver (30% and below) or critical (10% and below). Features
+  follow it; thresholds are in `config/power.json`
+  ([configuration.md](configuration.md#power)).
 - Location reminders run a foreground location service while you have
-  places to watch. It is the launcher's largest standby cost; turn reminders
-  off in `config/reminders.json` (`"enabled": false`) if you don't use them.
+  places to watch. It is the launcher's largest standby cost, so it pauses
+  while the R1 stays put, waits for the significant-motion sensor, and stops
+  in the critical tier. Turn reminders off in `config/reminders.json`
+  (`"enabled": false`) if you don't use them.
 - No wake locks, no exact alarms and no always-open connection to a server.
 - Dock mode keeps the screen on only while charging.
-- Motion gestures run only while the launcher is on screen and pause in
-  battery saver.
+- Motion gestures run only while the launcher is on screen and pause in the
+  saver and critical tiers.
 - Dev pager and calendar refresh only while their screens are visible.
 
 See [configuration.md](configuration.md) for the related settings.

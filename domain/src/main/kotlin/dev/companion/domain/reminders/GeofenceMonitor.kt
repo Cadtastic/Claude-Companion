@@ -4,9 +4,11 @@ import dev.companion.domain.model.FixRequest
 import dev.companion.domain.model.GeoPoint
 import dev.companion.domain.model.LocationFix
 import dev.companion.domain.model.PowerStatus
+import dev.companion.domain.model.PowerTier
 import dev.companion.domain.model.ReminderSettings
 import dev.companion.domain.port.LocationReminderStore
 import dev.companion.domain.port.LocationSource
+import dev.companion.domain.port.MotionTrigger
 import dev.companion.domain.port.PowerMonitor
 import dev.companion.domain.port.ReminderAlerts
 import dev.companion.domain.port.SettingsRepository
@@ -17,8 +19,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
@@ -41,7 +45,15 @@ public enum class WatchEnd {
  *
  * The next fix is requested per [LocationPolicy]: rarely and coarsely while
  * every place is far, more often and precisely near an edge, and less often
- * on low battery. A new request replaces the old one only when it changes.
+ * on low battery or outside [PowerTier.NORMAL]. A new request replaces the
+ * old one only when it changes.
+ *
+ * To save power (ADR-0019), no fixes are requested while:
+ * - the device has stayed put for `stillAfterMs` (per [StillnessDetector]),
+ *   until [motion] reports movement; only when `pauseWhenStill` is on and
+ *   the device has a motion trigger;
+ * - [powerTier] is [PowerTier.CRITICAL] and `pauseRemindersWhenCritical` is
+ *   on, until the tier recovers.
  *
  * A reminder is announced before it is removed, so a crash in between can
  * repeat it but never lose it.
@@ -53,6 +65,8 @@ public class GeofenceMonitor(
     private val alerts: ReminderAlerts,
     private val settings: SettingsRepository,
     private val speech: TextToSpeech? = null,
+    private val powerTier: Flow<PowerTier> = flowOf(PowerTier.NORMAL),
+    private val motion: MotionTrigger? = null,
     private val onError: (Exception) -> Unit = {},
 ) {
     /** True while the watcher should run: reminders are on and at least one is waiting. */
@@ -66,31 +80,53 @@ public class GeofenceMonitor(
     public suspend fun run(): WatchEnd {
         // Distance to the nearest edge from the last fix, valid only for the places it was measured against.
         val edge = MutableStateFlow<Edge?>(null)
+        // True once fixes show the device has stayed put; cleared when it moves.
+        val still = MutableStateFlow(false)
+        val stillness = StillnessTracker()
         val requests =
             combine(
                 store.book,
-                settings.settings.map { it.reminders },
+                settings.settings.map { it.reminders to it.power.pauseRemindersWhenCritical },
                 power.status.onStart { emit(PowerStatus.Unknown) },
-                edge,
-            ) { book, config, battery, lastEdge ->
-                if (!config.enabled || !book.isWatching) {
-                    null
-                } else {
-                    val key = watchKey(book)
-                    Watch(LocationPolicy.next(lastEdge?.takeIf { it.key == key }?.meters, battery, config), config)
+                powerTier.distinctUntilChanged(),
+                combine(edge, still, ::Pair),
+            ) { book, (config, pauseWhenCritical), battery, tier, (lastEdge, isStill) ->
+                when {
+                    !config.enabled || !book.isWatching -> null
+                    tier == PowerTier.CRITICAL && pauseWhenCritical -> Watch.Paused(PauseReason.CRITICAL_BATTERY)
+                    isStill && canPauseWhenStill(config) -> Watch.Paused(PauseReason.STILL)
+                    else -> {
+                        val key = watchKey(book)
+                        val request = LocationPolicy.next(
+                            lastEdge?.takeIf {
+                                it.key == key
+                            }?.meters,
+                            battery,
+                            config,
+                            tier,
+                        )
+                        Watch.Fixes(request, config)
+                    }
                 }
             }.distinctUntilChanged()
 
         return requests
             .flatMapLatest { watch ->
-                if (watch == null) {
-                    flowOf(Signal.Stop(WatchEnd.NOTHING_TO_WATCH))
-                } else {
-                    location
-                        .fixes(watch.request)
-                        .map<LocationFix, Signal> { Signal.Fix(it, watch.settings) }
-                        // A normal completion means location went away; a cancellation is just a new request.
-                        .onCompletion { cause -> if (cause == null) emit(Signal.Stop(WatchEnd.LOCATION_UNAVAILABLE)) }
+                when (watch) {
+                    null -> flowOf(Signal.Stop(WatchEnd.NOTHING_TO_WATCH))
+                    is Watch.Paused -> paused(watch.reason, still, stillness)
+                    is Watch.Fixes ->
+                        location
+                            .fixes(watch.request)
+                            .map<LocationFix, Signal> { Signal.Fix(it, watch.settings) }
+                            // A normal completion means location went away; a cancellation is just a new request.
+                            .onCompletion { cause ->
+                                if (cause ==
+                                    null
+                                ) {
+                                    emit(Signal.Stop(WatchEnd.LOCATION_UNAVAILABLE))
+                                }
+                            }
                 }
             }.transformWhile { signal ->
                 when (signal) {
@@ -100,10 +136,35 @@ public class GeofenceMonitor(
                     }
                     is Signal.Fix -> {
                         onFix(signal.fix, signal.settings, edge)
+                        if (canPauseWhenStill(signal.settings) && stillness.onFix(signal.fix, signal.settings)) {
+                            still.value = true
+                        }
                         true
                     }
                 }
             }.first()
+    }
+
+    private fun canPauseWhenStill(config: ReminderSettings): Boolean =
+        config.pauseWhenStill && motion?.available == true
+
+    /**
+     * Requests no fixes. A still pause waits for [motion] and then resumes;
+     * a battery pause waits for the tier or settings to change upstream.
+     */
+    private fun paused(
+        reason: PauseReason,
+        still: MutableStateFlow<Boolean>,
+        stillness: StillnessTracker,
+    ): Flow<Signal> = when (reason) {
+        PauseReason.CRITICAL_BATTERY -> emptyFlow()
+        PauseReason.STILL ->
+            flow {
+                motion?.awaitMotion()
+                stillness.reset()
+                // Last: this changes the request, which cancels this flow.
+                still.value = false
+            }
     }
 
     private suspend fun onFix(fix: LocationFix, config: ReminderSettings, edge: MutableStateFlow<Edge?>) {
@@ -147,7 +208,35 @@ public class GeofenceMonitor(
         }
     }
 
-    private data class Watch(val request: FixRequest, val settings: ReminderSettings)
+    private sealed interface Watch {
+        data class Fixes(val request: FixRequest, val settings: ReminderSettings) : Watch
+
+        data class Paused(val reason: PauseReason) : Watch
+    }
+
+    private enum class PauseReason { STILL, CRITICAL_BATTERY }
+
+    /** A [StillnessDetector] for trusted fixes, rebuilt when its settings change. */
+    private class StillnessTracker {
+        private var detector: StillnessDetector? = null
+        private var key: Pair<Int, Long>? = null
+
+        fun onFix(fix: LocationFix, config: ReminderSettings): Boolean {
+            if (fix.accuracyMeters > config.maxFixAccuracyMeters) return false
+            val wanted = config.stillRadiusMeters to config.stillAfterMs
+            val current =
+                detector?.takeIf { key == wanted }
+                    ?: StillnessDetector(config.stillRadiusMeters, config.stillAfterMs).also {
+                        detector = it
+                        key = wanted
+                    }
+            return current.onFix(fix)
+        }
+
+        fun reset() {
+            detector?.reset()
+        }
+    }
 
     private data class Edge(val key: Set<Pair<GeoPoint, Int>>, val meters: Double)
 

@@ -3,10 +3,12 @@ package dev.companion.domain.fake
 import dev.companion.domain.model.AccelerationSample
 import dev.companion.domain.port.Accelerometer
 import dev.companion.domain.port.BatterySaver
+import dev.companion.domain.port.MotionTrigger
 import dev.companion.domain.port.NotificationSilencer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 
@@ -62,4 +64,28 @@ class FakeNotificationSilencer(var access: Boolean = true) : NotificationSilence
 
 class FakeBatterySaver(initial: Boolean = false) : BatterySaver {
     override val active: MutableStateFlow<Boolean> = MutableStateFlow(initial)
+}
+
+/**
+ * Significant-motion trigger driven by tests: [awaitMotion] suspends until
+ * [move] is called. [armed] counts waiters, so a test can check the watcher
+ * is waiting for motion.
+ */
+class FakeMotionTrigger(override val available: Boolean = true) : MotionTrigger {
+    private val moves = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val armed = MutableStateFlow(0)
+
+    override suspend fun awaitMotion() {
+        if (!available) return
+        armed.value++
+        try {
+            moves.first()
+        } finally {
+            armed.value--
+        }
+    }
+
+    fun move() {
+        check(moves.tryEmit(Unit)) { "move buffer full" }
+    }
 }

@@ -58,13 +58,29 @@ flowchart TD
   doesn't trigger it repeatedly.
 - The first position after you set a reminder never fires it. Set "when I
   get to X" before you get there.
-- On low battery (20% by default, unless charging) the watcher checks less
-  often.
+- On low battery (20% by default, or the power policy's saver tier, unless
+  charging) the watcher checks less often. Below 10% it stops checking
+  until you charge (see [Battery](#battery)).
+- Once the R1 has stayed put for about five minutes, the watcher stops
+  asking for positions until the motion sensor notices you moving.
 - If the launcher is closed by the system, watching resumes the next time
   you go to the home screen.
 
 Tuning lives in `config/reminders.json`; see
 [configuration.md](configuration.md#location-reminders).
+
+## Battery
+
+The R1 usually has no network location, so each position check uses GPS.
+To keep that cheap ([ADR-0019](adr/0019-power-policy-and-still-pause.md)):
+
+- The watcher pauses while the R1 stays put and resumes on the
+  significant-motion sensor. Tune or turn this off with `pauseWhenStill`,
+  `stillAfterMs` and `stillRadiusMeters` in `config/reminders.json`.
+- In the power policy's critical tier (10% by default), it stops checking
+  until the battery recovers; see [configuration.md](configuration.md#power).
+- If you don't use location reminders, set `"enabled": false` in
+  `config/reminders.json`.
 
 ## Privacy
 

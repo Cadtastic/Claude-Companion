@@ -3,6 +3,7 @@ package dev.companion.domain.reminders
 import dev.companion.domain.model.FixQuality
 import dev.companion.domain.model.FixRequest
 import dev.companion.domain.model.PowerStatus
+import dev.companion.domain.model.PowerTier
 import dev.companion.domain.model.ReminderSettings
 
 /**
@@ -15,8 +16,9 @@ import dev.companion.domain.model.ReminderSettings
  * - satellite fixes only within [HIGH_QUALITY_WITHIN_METERS] of an edge,
  *   low-power fixes beyond [LOW_POWER_BEYOND_METERS];
  * - fixes closer than a quarter of the edge distance are not delivered;
- * - on low battery and not charging, the interval is multiplied by
- *   `lowBatteryIntervalFactor` and satellite-only fixes are not used.
+ * - on low battery and not charging, or in any power tier but NORMAL
+ *   (ADR-0019), the interval is multiplied by `lowBatteryIntervalFactor`
+ *   and satellite-only fixes are not used.
  *
  * With no edge known yet (watching just started), it asks for a prompt,
  * balanced fix.
@@ -30,8 +32,15 @@ public object LocationPolicy {
     /** Interval steps, in seconds; requests between steps round down. */
     private val LADDER_SECONDS = longArrayOf(10, 15, 30, 60, 120, 300, 600, 900, 1_800, 3_600, 7_200, 14_400)
 
-    public fun next(nearestEdgeMeters: Double?, power: PowerStatus, settings: ReminderSettings): FixRequest {
-        val lowBattery = !power.charging && (power.batteryPercent ?: 100) <= settings.lowBatteryPercent
+    public fun next(
+        nearestEdgeMeters: Double?,
+        power: PowerStatus,
+        settings: ReminderSettings,
+        tier: PowerTier = PowerTier.NORMAL,
+    ): FixRequest {
+        val lowBattery =
+            tier != PowerTier.NORMAL ||
+                (!power.charging && (power.batteryPercent ?: 100) <= settings.lowBatteryPercent)
         val factor = if (lowBattery) settings.lowBatteryIntervalFactor else 1
         if (nearestEdgeMeters == null) {
             return FixRequest(settings.minIntervalMs * factor, minDistanceMeters = 0f, quality = FixQuality.BALANCED)

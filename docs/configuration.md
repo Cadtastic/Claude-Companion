@@ -269,7 +269,7 @@ card, and which mode answers them.
 | `pickUpShakeMs2` | `2.5` | Jolt, in m/s², that counts as a lift (up to 20). |
 | `pickUpMinRestMs` | `5000` | Rest needed before a lift counts as a pick-up, so carrying the device does not keep jumping home. |
 | `pickUpConfirmMs` | `600` | How long a lift must last without turning face-down before it counts as a pick-up (0 to 5000). |
-| `pauseInBatterySaver` | `true` | Switch gestures off, and lift any quiet they set, while battery saver is on. |
+| `pauseInBatterySaver` | `true` | Switch gestures off, and lift any quiet they set, while the [power policy](#power) is in its saver or critical tier (system battery saver on, or battery at or below `saverBelowPercent`). |
 
 With `faceDownQuiet` and `pickUpShowsHome` both `false`, the accelerometer is
 never registered. Gestures only run while the launcher is on screen, so they
@@ -504,7 +504,10 @@ It holds no places: those are saved by voice on the device.
   "speak": true,
   "fixTimeoutMs": 60000,
   "maxTokens": 1024,
-  "maxListenMs": 30000
+  "maxListenMs": 30000,
+  "pauseWhenStill": true,
+  "stillAfterMs": 300000,
+  "stillRadiusMeters": 100
 }
 ```
 
@@ -526,6 +529,33 @@ It holds no places: those are saved by voice on the device.
 | `fixTimeoutMs` | `60000` | How long to wait for a fix when saving a place. |
 | `maxTokens` | `1024` | Cap on Claude's answer (also capped by the mode's `maxTokens`). |
 | `maxListenMs` | `30000` | Longest spoken request. |
+| `pauseWhenStill` | `true` | Stop asking for fixes once the device stays put, and resume when the motion sensor says it moved ([ADR-0019](adr/0019-power-policy-and-still-pause.md)). Ignored without a significant-motion sensor. |
+| `stillAfterMs` | `300000` | How long fixes must stay put before pausing (at least 60000). |
+| `stillRadiusMeters` | `100` | How far fixes may wander, on top of their accuracy, and still count as staying put (10 to 1000). |
+
+## Power
+
+`config/power.json` sets the power policy every feature follows
+([ADR-0019](adr/0019-power-policy-and-still-pause.md),
+[battery.md](battery.md)). The policy picks a tier: **normal** while
+charging or above `saverBelowPercent`, **saver** at or below it (or with the
+system battery saver on), **critical** at or below `criticalBelowPercent`.
+
+```json
+{
+  "saverBelowPercent": 30,
+  "criticalBelowPercent": 10,
+  "followSystemSaver": true,
+  "pauseRemindersWhenCritical": true
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `saverBelowPercent` | `30` | At or below this, and not charging, the tier is at least saver: gestures pause, location fixes are rarer and never satellite-only. |
+| `criticalBelowPercent` | `10` | At or below this, and not charging, the tier is critical. Must not be above `saverBelowPercent`. |
+| `followSystemSaver` | `true` | The system battery saver also means saver. |
+| `pauseRemindersWhenCritical` | `true` | In critical, location reminders stop asking for fixes until the battery recovers or the charger is plugged in. |
 
 ## Your tools
 

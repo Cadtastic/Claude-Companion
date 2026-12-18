@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Power policy (ADR-0019): one battery tier (normal, saver, critical) for
+  every feature, from the battery level, the system battery saver and
+  `config/power.json`. Gestures pause below 30%; location fixes get rarer
+  in saver and stop in critical until the battery recovers.
+- Location reminders pause GPS fixes while the R1 stays put and resume on
+  the significant-motion sensor (`pauseWhenStill`, `stillAfterMs`,
+  `stillRadiusMeters` in `config/reminders.json`).
 - Battery guide ([battery.md](battery.md)): post-flash settings ranked by
   impact, how to measure standby drain with `batterystats`, and how to
   check deep sleep and location providers on the GSI.

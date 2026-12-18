@@ -25,6 +25,7 @@ public data class SettingsLayer(
     val network: NetworkLayer? = null,
     val reminders: ReminderLayer? = null,
     val tools: ToolsLayer? = null,
+    val power: PowerLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -289,6 +290,9 @@ public data class ReminderLayer(
     val fixTimeoutMs: Long? = null,
     val maxTokens: Long? = null,
     val maxListenMs: Long? = null,
+    val pauseWhenStill: Boolean? = null,
+    val stillAfterMs: Long? = null,
+    val stillRadiusMeters: Int? = null,
 )
 
 /**
@@ -307,4 +311,13 @@ public data class ToolsLayer(
     val speakConfirmations: Boolean? = null,
     /** Added to the system prompt when tools are offered; `null` keeps the built-in text, empty adds nothing. */
     val instructions: String? = null,
+)
+
+/** `config/power.json` (docs/configuration.md#power, ADR-0019). */
+@Serializable
+public data class PowerLayer(
+    val saverBelowPercent: Int? = null,
+    val criticalBelowPercent: Int? = null,
+    val followSystemSaver: Boolean? = null,
+    val pauseRemindersWhenCritical: Boolean? = null,
 )

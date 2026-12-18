@@ -1,0 +1,6 @@
+{
+  "saverBelowPercent": 30,
+  "criticalBelowPercent": 10,
+  "followSystemSaver": true,
+  "pauseRemindersWhenCritical": true
+}

@@ -14,12 +14,14 @@ import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.LlmGateway
 import dev.companion.domain.port.LocationReminderStore
 import dev.companion.domain.port.LocationSource
+import dev.companion.domain.port.MotionTrigger
 import dev.companion.domain.port.PowerMonitor
 import dev.companion.domain.port.ReminderAlerts
 import dev.companion.domain.port.ReminderInterpreter
 import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.port.SpeechToText
 import dev.companion.domain.port.TextToSpeech
+import dev.companion.domain.power.PowerPolicy
 import dev.companion.domain.reminders.GeofenceMonitor
 import dev.companion.domain.reminders.HandleReminderCommand
 import dev.companion.domain.reminders.ReminderVoice
@@ -27,6 +29,7 @@ import dev.companion.domain.speech.Dictation
 import dev.companion.feature.reminders.RemindersViewModel
 import dev.companion.hardware.location.AndroidLocationSource
 import dev.companion.hardware.location.NotificationReminderAlerts
+import dev.companion.hardware.motion.AndroidSignificantMotion
 import javax.inject.Singleton
 
 /** Location reminders (F11, ADR-0017). Kept apart from AppModule so features stay easy to find. */
@@ -45,6 +48,11 @@ object RemindersModule {
     @Singleton
     fun locationSource(@ApplicationContext context: Context): LocationSource = AndroidLocationSource(context)
 
+    // Significant motion resumes the watcher after a still pause (ADR-0019).
+    @Provides
+    @Singleton
+    fun motionTrigger(@ApplicationContext context: Context): MotionTrigger = AndroidSignificantMotion(context)
+
     @Provides
     fun reminderInterpreter(llm: LlmGateway): ReminderInterpreter = ClaudeReminderInterpreter(llm)
 
@@ -59,7 +67,9 @@ object RemindersModule {
         alerts: ReminderAlerts,
         settings: SettingsRepository,
         speech: TextToSpeech,
-    ): GeofenceMonitor = GeofenceMonitor(store, location, power, alerts, settings, speech) {
+        powerPolicy: PowerPolicy,
+        motion: MotionTrigger,
+    ): GeofenceMonitor = GeofenceMonitor(store, location, power, alerts, settings, speech, powerPolicy.tier, motion) {
         Log.w(TAG, "Location watcher problem: ${it.javaClass.simpleName}")
     }
 
