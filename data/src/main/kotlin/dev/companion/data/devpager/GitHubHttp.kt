@@ -2,6 +2,9 @@ package dev.companion.data.devpager
 
 import dev.companion.domain.model.CodeHostError
 import dev.companion.domain.model.CodeHostToken
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -10,6 +13,7 @@ import okio.BufferedSource
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
 
 /** Outcome of one GitHub request. */
 internal sealed interface GhOutcome<out T> {
@@ -26,7 +30,9 @@ internal sealed interface GhOutcome<out T> {
  *   downloads do (they redirect to a short-lived storage URL).
  * - JSON bodies are capped, so a wrong base URL cannot exhaust memory on the R1.
  * - Responses are revalidated with their ETag; GitHub does not count a
- *   `304 Not Modified` against the rate limit, so polling stays cheap.
+ *   `304 Not Modified` against the rate limit, so polling stays cheap. The
+ *   cache is bounded by size, and large bodies are not cached.
+ * - Calls are cancellable: cancelling the coroutine cancels the HTTP call.
  */
 public class GitHubHttp(
     client: OkHttpClient = OkHttpClient(),
@@ -42,10 +48,10 @@ public class GitHubHttp(
             .followSslRedirects(false)
             .build()
 
-    private val cache = EtagCache(CACHE_ENTRIES)
+    private val cache = EtagCache(CACHE_MAX_CHARS, CACHE_MAX_ENTRY_CHARS)
 
-    /** GETs JSON text from [url]. Blocking; call it on an IO dispatcher. */
-    internal fun getJson(url: HttpUrl, token: CodeHostToken, apiVersion: String): GhOutcome<String> {
+    /** GETs JSON text from [url]. */
+    internal suspend fun getJson(url: HttpUrl, token: CodeHostToken, apiVersion: String): GhOutcome<String> {
         if (!url.isHttps) return GhOutcome.Failed(CodeHostError.INVALID_DATA)
         val tokenId = fingerprint(token)
         val cached = cache.get(url.toString(), tokenId)
@@ -63,8 +69,8 @@ public class GitHubHttp(
         }
     }
 
-    /** GETs [url] and hands the streamed body to [read]. Used for job logs, which can be large. */
-    internal fun <T> stream(
+    /** GETs [url] and hands the streamed body to [read], on OkHttp's thread. Used for job logs, which can be large. */
+    internal suspend fun <T> stream(
         url: HttpUrl,
         token: CodeHostToken,
         apiVersion: String,
@@ -85,12 +91,31 @@ public class GitHubHttp(
         .header("X-GitHub-Api-Version", apiVersion)
         .header("User-Agent", USER_AGENT)
 
-    private fun <T> execute(request: Request, handle: (Response) -> GhOutcome<T>): GhOutcome<T> = try {
-        client.newCall(request).execute().use(handle)
-    } catch (_: IOException) {
-        GhOutcome.Failed(CodeHostError.NETWORK)
-    } catch (_: IllegalArgumentException) {
-        GhOutcome.Failed(CodeHostError.INVALID_DATA)
+    private suspend fun <T> execute(request: Request, handle: (Response) -> GhOutcome<T>): GhOutcome<T> {
+        val call = client.newCall(request)
+        return suspendCancellableCoroutine { continuation ->
+            // Cancelling closes the socket, which also ends a body read in progress.
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(
+                object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        continuation.resume(GhOutcome.Failed(CodeHostError.NETWORK))
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        val outcome =
+                            try {
+                                response.use(handle)
+                            } catch (_: IOException) {
+                                GhOutcome.Failed(CodeHostError.NETWORK)
+                            } catch (_: IllegalArgumentException) {
+                                GhOutcome.Failed(CodeHostError.INVALID_DATA)
+                            }
+                        continuation.resume(outcome)
+                    }
+                },
+            )
+        }
     }
 
     private fun failure(response: Response): GhOutcome.Failed? {
@@ -105,6 +130,8 @@ public class GitHubHttp(
                         CodeHostError.FORBIDDEN
                     }
                 429 -> CodeHostError.RATE_LIMITED
+                // For example an unsupported X-GitHub-Api-Version: a configuration problem, not the network.
+                400 -> CodeHostError.INVALID_DATA
                 404, 410, 422 -> CodeHostError.NOT_FOUND
                 // An unfollowed redirect (HTTPS to HTTP) or anything else unexpected.
                 in 300..399 -> CodeHostError.INVALID_DATA
@@ -119,21 +146,27 @@ public class GitHubHttp(
         .digest(token.value.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
 
-    private class EtagCache(private val capacity: Int) {
+    /** Least recently used entries go first once the bodies together exceed [maxChars]. */
+    private class EtagCache(private val maxChars: Long, private val maxEntryChars: Int) {
         data class Entry(val tokenId: String, val etag: String, val body: String)
 
-        private val entries =
-            object : LinkedHashMap<String, Entry>(capacity, LOAD_FACTOR, true) {
-                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>?): Boolean =
-                    size > capacity
-            }
+        private val entries = LinkedHashMap<String, Entry>(INITIAL_CAPACITY, LOAD_FACTOR, true)
+        private var chars = 0L
 
         @Synchronized
         fun get(url: String, tokenId: String): Entry? = entries[url]?.takeIf { it.tokenId == tokenId }
 
         @Synchronized
         fun put(url: String, tokenId: String, etag: String, body: String) {
+            entries.remove(url)?.let { chars -= it.body.length }
+            if (body.length > maxEntryChars) return
             entries[url] = Entry(tokenId, etag, body)
+            chars += body.length
+            val oldest = entries.entries.iterator()
+            while (chars > maxChars && oldest.hasNext()) {
+                chars -= oldest.next().value.body.length
+                oldest.remove()
+            }
         }
     }
 
@@ -141,7 +174,9 @@ public class GitHubHttp(
         public const val DEFAULT_MAX_BODY_BYTES: Long = 2L * 1024 * 1024
         private const val TIMEOUT_SECONDS = 20L
         private const val CALL_TIMEOUT_SECONDS = 90L
-        private const val CACHE_ENTRIES = 128
+        private const val CACHE_MAX_CHARS = 4L * 1024 * 1024
+        private const val CACHE_MAX_ENTRY_CHARS = 256 * 1024
+        private const val INITIAL_CAPACITY = 64
         private const val LOAD_FACTOR = 0.75f
         private const val NOT_MODIFIED = 304
         private const val JSON = "application/vnd.github+json"

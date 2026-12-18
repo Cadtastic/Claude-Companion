@@ -40,6 +40,7 @@ fun DevPagerSetupScreen(onBack: () -> Unit, viewModel: DevPagerSetupViewModel = 
     var token by remember { mutableStateOf("") }
     var repos by remember { mutableStateOf<String?>(null) }
     val reposText = repos ?: state.repos.joinToString("\n")
+    LaunchedEffect(viewModel) { viewModel.refresh() }
     LaunchedEffect(state.message, state.error) {
         // Forget the typed token once it is stored.
         if (state.message != null && !state.error) token = ""

@@ -106,10 +106,11 @@ public class AskAboutCheck(private val llm: LlmGateway, private val settings: Se
             CheckState.NEUTRAL -> 3
         }
 
-        private fun fenced(text: String): String = text
-            .take(MAX_LOG_CHARS)
-            .replace(FENCE, "'''")
-            .filter { it == '\n' || it == '\t' || !it.isISOControl() }
+        /** Keeps the newest part of an over-long log: the last lines explain the failure. */
+        private fun fenced(text: String): String =
+            (if (text.length > MAX_LOG_CHARS) "(earlier lines cut)\n" + text.takeLast(MAX_LOG_CHARS) else text)
+                .replace(FENCE, "'''")
+                .filter { it == '\n' || it == '\t' || !it.isISOControl() }
 
         /** Collapses whitespace so a crafted title cannot add lines that look like instructions. */
         private fun String.oneLine(): String = replace(Regex("\\s+"), " ").trim().take(MAX_FIELD_CHARS)

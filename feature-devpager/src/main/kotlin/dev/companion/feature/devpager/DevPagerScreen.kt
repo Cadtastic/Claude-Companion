@@ -302,8 +302,12 @@ private fun HoldToAsk(onDown: () -> Unit, onUp: () -> Unit) {
                 detectTapGestures(
                     onPress = {
                         onDown()
-                        tryAwaitRelease()
-                        onUp()
+                        // Release even when the gesture is cancelled, so listening never outlives the press.
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            onUp()
+                        }
                     },
                 )
             },

@@ -8,6 +8,7 @@ import dev.companion.data.config.DevPagerLayer
 import dev.companion.data.config.SettingsMerger
 import dev.companion.data.config.SettingsOverrideStore
 import dev.companion.domain.model.CodeHostToken
+import dev.companion.domain.model.DevPagerSettings
 import dev.companion.domain.model.RepoRef
 import dev.companion.domain.port.CodeHostTokenStore
 import dev.companion.domain.port.SettingsRepository
@@ -46,7 +47,8 @@ constructor(
     private val mutableState = MutableStateFlow(State())
     val state: StateFlow<State> = mutableState.asStateFlow()
 
-    init {
+    /** Re-reads the saved state. The screen calls it each time it opens, since this ViewModel outlives it. */
+    fun refresh() {
         viewModelScope.launch { reload(message = null) }
     }
 
@@ -54,7 +56,10 @@ constructor(
     fun save(reposText: String, token: String) {
         val repos =
             try {
-                parseRepos(reposText)
+                parseRepos(reposText).also {
+                    // Validate here: an invalid override would make every setting fall back to the defaults.
+                    DevPagerSettings(repos = it)
+                }
             } catch (e: IllegalArgumentException) {
                 return fail(e.message ?: "Check the repository names.")
             }
@@ -123,8 +128,12 @@ constructor(
     }
 
     companion object {
-        /** One repository per line or comma; blank entries are skipped and duplicates dropped. */
-        fun parseRepos(text: String): List<RepoRef> =
-            text.split('\n', ',').map { it.trim() }.filter { it.isNotEmpty() }.map(RepoRef::parse).distinct()
+        /** One repository per line or comma; blank entries are skipped and duplicates (in any case) dropped. */
+        fun parseRepos(text: String): List<RepoRef> = text
+            .split('\n', ',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map(RepoRef::parse)
+            .distinctBy { it.toString().lowercase() }
     }
 }

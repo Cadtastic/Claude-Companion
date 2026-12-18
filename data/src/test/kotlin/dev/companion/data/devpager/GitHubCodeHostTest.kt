@@ -170,6 +170,7 @@ class GitHubCodeHostTest {
                 MockResponse().setResponseCode(403) to CodeHostError.FORBIDDEN,
                 MockResponse().setResponseCode(404) to CodeHostError.NOT_FOUND,
                 MockResponse().setResponseCode(500) to CodeHostError.NETWORK,
+                MockResponse().setResponseCode(400) to CodeHostError.INVALID_DATA,
                 json("<html>not json</html>") to CodeHostError.INVALID_DATA,
                 json("x".repeat(70 * 1024)) to CodeHostError.INVALID_DATA,
             )

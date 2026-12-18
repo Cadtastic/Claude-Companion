@@ -88,6 +88,8 @@ public class DevPager(
      */
     public suspend fun run(events: Flow<HardwareEvent>): Unit = coroutineScope {
         scope = this
+        // A touch refresh from an earlier visit must not cause a second fetch now.
+        while (refreshRequests.tryReceive().isSuccess) Unit
         try {
             launch {
                 settings.settings

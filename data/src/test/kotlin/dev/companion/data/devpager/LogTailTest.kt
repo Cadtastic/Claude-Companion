@@ -32,6 +32,8 @@ class LogTailTest {
         val tail = LogTail(5, maxBytes = 150).read(source(log))
 
         assertTrue(tail.startsWith("x".repeat(100)), tail)
+        assertTrue("y".repeat(100) in tail, tail)
+        assertTrue("z" !in tail.lines().map { it.trim() }, tail)
         assertTrue("cut short" in tail, tail)
     }
 
@@ -39,7 +41,14 @@ class LogTailTest {
     fun `drops control characters and caps long lines`() {
         val tail = LogTail(1).read(source("a\u0007b" + "c".repeat(1_000)))
 
-        assertEquals(400, tail.length)
+        assertEquals(240, tail.length)
         assertTrue(tail.startsWith("abc"))
+    }
+
+    @Test
+    fun `a huge single line is skipped past without holding it`() {
+        val log = "start\n" + "x".repeat(1_000_000) + "\nend\n"
+
+        assertEquals("x".repeat(240) + "\nend", LogTail(2).read(source(log)))
     }
 }

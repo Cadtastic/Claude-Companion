@@ -52,7 +52,11 @@ public class GitHubCodeHost(
         limit: Int,
         includeDrafts: Boolean,
     ): CodeHostResult<List<PullRequest>> {
-        val api = api() ?: return CodeHostResult.Failed(CodeHostError.NOT_CONFIGURED)
+        val api =
+            when (val found = api()) {
+                is CodeHostResult.Failed -> return found
+                is CodeHostResult.Ok -> found.value
+            }
         // Drafts are filtered here, so ask for more to still fill the limit.
         val perPage = if (includeDrafts) limit else (limit * DRAFT_HEADROOM).coerceAtMost(MAX_PER_PAGE)
         val url =
@@ -89,7 +93,11 @@ public class GitHubCodeHost(
     ): CodeHostResult<FailureDetails> {
         // Commit statuses carry only their description, which the card already has.
         if (check.kind != CheckKind.CHECK_RUN) return CodeHostResult.Ok(FailureDetails())
-        val api = api() ?: return CodeHostResult.Failed(CodeHostError.NOT_CONFIGURED)
+        val api =
+            when (val found = api()) {
+                is CodeHostResult.Failed -> return found
+                is CodeHostResult.Ok -> found.value
+            }
         val unavailable = mutableListOf<String>()
         val annotationsUrl =
             api.repo(repo)
@@ -128,11 +136,13 @@ public class GitHubCodeHost(
         return CodeHostResult.Ok(FailureDetails(annotations, logTail, unavailable))
     }
 
-    private suspend fun api(): Api? {
+    private suspend fun api(): CodeHostResult<Api> {
         val config = settings.settings.first().devPager
-        val token = tokens.get() ?: return null
-        val base = config.apiBaseUrl.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return null
-        return Api(base, token, config.apiVersion)
+        val base =
+            config.apiBaseUrl.toHttpUrlOrNull()?.takeIf { it.isHttps }
+                ?: return CodeHostResult.Failed(CodeHostError.INVALID_DATA)
+        val token = tokens.get() ?: return CodeHostResult.Failed(CodeHostError.NOT_CONFIGURED)
+        return CodeHostResult.Ok(Api(base, token, config.apiVersion))
     }
 
     /** One refresh's view of the API: base URL, token and version. */
@@ -141,11 +151,11 @@ public class GitHubCodeHost(
             base.newBuilder().addPathSegment("repos").addPathSegment(repo.owner).addPathSegment(repo.name)
 
         suspend fun <T> get(url: HttpUrl, serializer: KSerializer<T>): GhOutcome<T> =
-            when (val read = withContext(io) { http.getJson(url, token, version) }) {
+            when (val read = http.getJson(url, token, version)) {
                 is GhOutcome.Failed -> read
                 is GhOutcome.Ok ->
                     try {
-                        GhOutcome.Ok(gitHubJson.decodeFromString(serializer, read.value))
+                        GhOutcome.Ok(withContext(io) { gitHubJson.decodeFromString(serializer, read.value) })
                     } catch (_: SerializationException) {
                         GhOutcome.Failed(CodeHostError.INVALID_DATA)
                     } catch (_: IllegalArgumentException) {
