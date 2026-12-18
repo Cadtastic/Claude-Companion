@@ -19,7 +19,11 @@ internal class KeystoreSealer(private val alias: String) {
         return encoder.encodeToString(cipher.iv) + SEPARATOR + encoder.encodeToString(sealed)
     }
 
-    /** The plain text, or `null` when the key was invalidated or the data is damaged. */
+    /**
+     * The plain text, or `null` when the key was invalidated or the data is damaged.
+     * Transient Keystore failures still throw [java.security.ProviderException], so callers
+     * do not delete data that may be readable again later.
+     */
     fun open(sealed: String): String? = try {
         val (ivPart, sealedPart) = sealed.split(SEPARATOR, limit = 2).also { require(it.size == 2) }
         val decoder = Base64.getDecoder()
@@ -34,7 +38,7 @@ internal class KeystoreSealer(private val alias: String) {
         null
     } catch (_: IllegalArgumentException) {
         null
-    }
+
 
     private companion object {
         const val TRANSFORMATION = "AES/GCM/NoPadding"

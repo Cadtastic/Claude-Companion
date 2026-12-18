@@ -113,6 +113,8 @@ constructor(
                 accounts.get() != null
             } catch (e: IOException) {
                 false
+            } catch (e: ProviderException) {
+                false
             }
         mutableState.value = State(source = source, hasAccount = hasAccount, busy = false, message = message)
     }

@@ -101,6 +101,26 @@ class CalendarReadersTest {
     }
 
     @Test
+    fun `caldav does not follow redirects, which would turn the report into a get`() {
+        server.enqueue(MockResponse().setResponseCode(301).setHeader("Location", server.url("/cal/").toString()))
+
+        val result = CalDavCalendarReader(http).read(account("/cal", user = "me"), from, until, ZoneOffset.UTC)
+
+        assertEquals(CalendarResult.Failed(CalendarError.REDIRECTED), result)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `ics follows a same-scheme redirect`() {
+        server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", server.url("/moved.ics").toString()))
+        server.enqueue(MockResponse().setBody(ics))
+
+        val result = IcsCalendarReader(http).read(account(), from, until, ZoneOffset.UTC)
+
+        assertEquals(listOf("Standup"), assertIs<CalendarResult.Events>(result).events.map { it.title })
+    }
+
+    @Test
     fun `refuses plain http before any request`() {
         val insecure = CalendarAccount("http://calendar.example/cal.ics")
         val result = IcsCalendarReader(http).read(insecure, from, until, ZoneOffset.UTC)
@@ -156,7 +176,7 @@ class CalendarReadersTest {
     @Test
     fun `caldav reader rejects documents with a doctype`() {
         val hostile =
-            """<?xml version="1.0"?><!DOCTYPE d [<!ENTITY x SYSTEM "file:///etc/passwd">]>""" +
+            """<?xml version="1.0"?><!doctype d [<!ENTITY x SYSTEM "file:///etc/passwd">]>""" +
                 """<d:multistatus xmlns:d="DAV:"><d:response>&x;</d:response></d:multistatus>"""
         server.enqueue(MockResponse().setResponseCode(207).setBody(hostile))
 

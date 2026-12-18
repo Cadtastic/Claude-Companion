@@ -34,7 +34,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.companion.domain.dock.BriefStatus
 import dev.companion.domain.dock.CalendarStatus
@@ -55,8 +58,13 @@ fun DockScreen(onExit: () -> Unit, onOpenDuetPager: () -> Unit, viewModel: DockV
     val exit by rememberUpdatedState(onExit)
     val openPager by rememberUpdatedState(onOpenDuetPager)
 
-    // The dashboard (calendar, brief, input) runs only while this screen is composed.
-    LaunchedEffect(viewModel) { viewModel.bind() }
+    // The dashboard (calendar, brief, input) runs only while this screen is visible: the launcher
+    // stays composed when the screen turns off, so bind to the lifecycle, not the composition.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.bind() }
+    }
+    val dimmed by rememberUpdatedState(state.dimmed)
     LaunchedEffect(viewModel) {
         viewModel.commands.collect { command ->
             when (command) {
@@ -73,11 +81,22 @@ fun DockScreen(onExit: () -> Unit, onOpenDuetPager: () -> Unit, viewModel: DockV
         modifier =
         Modifier
             .fillMaxSize()
-            // Any touch wakes the dock; observing the initial pass leaves taps to their targets.
+            // Any touch wakes the dock. While dimmed the touch only wakes it (like hardware input),
+            // so it is consumed before buttons see it; otherwise taps reach their targets.
             .pointerInput(viewModel) {
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    viewModel.wake()
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (dimmed) {
+                        down.consume()
+                        viewModel.wake()
+                        // Swallow the rest of this gesture too, so its release does not click.
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            event.changes.forEach { it.consume() }
+                        } while (event.changes.any { it.pressed })
+                    } else {
+                        viewModel.wake()
+                    }
                 }
             }.safeDrawingPadding()
             .padding(10.dp)
@@ -202,6 +221,7 @@ private fun calendarStatusText(state: DockState): String? = when (val calendar =
                 CalendarError.UNAUTHORIZED -> R.string.dock_calendar_unauthorized
                 CalendarError.NOT_FOUND -> R.string.dock_calendar_not_found
                 CalendarError.NETWORK -> R.string.dock_calendar_network
+                CalendarError.REDIRECTED -> R.string.dock_calendar_redirected
                 CalendarError.INVALID_DATA -> R.string.dock_calendar_invalid
             },
         )

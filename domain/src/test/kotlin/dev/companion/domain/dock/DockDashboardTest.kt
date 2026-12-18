@@ -258,4 +258,63 @@ class DockDashboardTest {
         runCurrent()
         assertEquals(81, dock.state.value.power.batteryPercent)
     }
+
+    @Test
+    fun `a ptt press during a brief does not cancel it but queues one more`() = runTest {
+        val slow = SlowLlm()
+        val settings = settings()
+        val dashboard =
+            DockDashboard(settings, power, calendar, duet, GenerateBrief(slow, settings), {
+                base.plusMillis(testScheduler.currentTime)
+            }, { ZoneOffset.UTC })
+        backgroundScope.launch { dashboard.run(events) }
+        runCurrent()
+        click()
+        click()
+        advanceTimeBy(10_000)
+        runCurrent()
+
+        assertEquals(2, slow.started)
+        assertEquals(2, slow.finished)
+    }
+
+    @Test
+    fun `a ptt release after the dock dimmed mid-press still counts`() = runTest {
+        start(settings(dimming = DimmingSettings(dimAfterSeconds = 10, nightStart = null, nightEnd = null)))
+        press(HardwareEvent.PttDown)
+        advanceTimeBy(11_000)
+        runCurrent()
+        press(HardwareEvent.PttUp)
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(2, llm.requests.size)
+    }
+
+    @Test
+    fun `skips timer briefs while dimmed at night and catches up on wake`() = runTest {
+        val night =
+            DimmingSettings(dimAfterSeconds = 10, nightStart = LocalTime.of(0, 0), nightEnd = LocalTime.of(23, 59))
+        val dock = start(settings(dimming = night))
+        assertEquals(1, llm.requests.size)
+        advanceTimeBy(Duration.ofMinutes(BriefSettings.DEFAULT_REFRESH_MINUTES.toLong()).toMillis() + 1)
+        runCurrent()
+        assertEquals(1, llm.requests.size)
+
+        dock.wake()
+        runCurrent()
+        assertEquals(2, llm.requests.size)
+    }
+
+    /** Takes five seconds per answer and counts starts and completions. */
+    private class SlowLlm : dev.companion.domain.port.LlmGateway {
+        var started = 0
+        var finished = 0
+
+        override fun stream(request: dev.companion.domain.model.ChatRequest) = kotlinx.coroutines.flow.flow {
+            started++
+            kotlinx.coroutines.delay(5_000)
+            FakeLlmGateway.answer("Done.").forEach { emit(it) }
+            finished++
+        }
+    }
 }

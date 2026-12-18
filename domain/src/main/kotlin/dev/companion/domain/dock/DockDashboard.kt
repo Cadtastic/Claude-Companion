@@ -69,7 +69,7 @@ public class DockDashboard(
     private val mutableCommands = MutableSharedFlow<DockCommand>(extraBufferCapacity = 8)
     public val commands: SharedFlow<DockCommand> = mutableCommands.asSharedFlow()
 
-    // Conflated: requests that arrive while a brief is being written collapse into one.
+    // Conflated: requests that arrive while a brief is being written collapse into one follow-up.
     private val briefRequests = Channel<Unit>(Channel.CONFLATED)
 
     // Everything fetched for the lookahead window; the visible list is derived from it as time passes.
@@ -80,8 +80,15 @@ public class DockDashboard(
 
     @Volatile private var dock: DockSettings = DockSettings()
 
-    // A PTT press that only woke the screen: its release must not count as a click. Only the input collector touches it.
+    // A timer brief was skipped at night and is owed on the next wake.
+    @Volatile private var briefDue = false
+
+    // Only the input collector touches these two.
+    // A PTT press that only woke the screen: its release must not count as a click.
     private var swallowPtt = false
+
+    // A PTT press that was accepted: its release is forwarded even if the dock dimmed meanwhile.
+    private var pttHeld = false
 
     /**
      * Runs until cancelled. Bind it to the lifetime of the visible dock screen.
@@ -139,12 +146,14 @@ public class DockDashboard(
                     // Give the calendar a moment, so the first brief can mention the next event.
                     withTimeoutOrNull(CALENDAR_WAIT_MS) { calendarSettled.first { it } }
                     while (true) {
-                        briefRequests.trySend(Unit)
+                        // Nobody reads a brief on a dimmed screen at night; wake() catches up instead.
+                        if (!sleepingAtNight()) briefRequests.trySend(Unit) else briefDue = true
                         delay(refreshMinutes * MINUTE_MS)
                     }
                 }
         }
-        launch { briefRequests.receiveAsFlow().collectLatest { writeBrief() } }
+        // collect, not collectLatest: a press during a write queues one follow-up instead of cancelling a paid request.
+        launch { briefRequests.receiveAsFlow().collect { writeBrief() } }
 
         val accepted = MutableSharedFlow<HardwareEvent>(extraBufferCapacity = 64)
         val doublePressWindowMs = MutableStateFlow(initial.keyMap.doublePressWindowMs)
@@ -178,6 +187,20 @@ public class DockDashboard(
     public fun wake() {
         lastInput = clock()
         tick()
+        catchUpBrief()
+    }
+
+    private fun sleepingAtNight(): Boolean {
+        val state = mutableState.value
+        return state.dimmed && dock.dimming.isNight(clock().atZone(zone()).toLocalTime())
+    }
+
+    /** Writes the brief skipped during the night, once someone looks at the dock again. */
+    private fun catchUpBrief() {
+        if (briefDue) {
+            briefDue = false
+            briefRequests.trySend(Unit)
+        }
     }
 
     /** Asks for a new brief now (PTT, or a tap on the brief). */
@@ -190,13 +213,26 @@ public class DockDashboard(
         val wasDimmed = mutableState.value.dimmed
         lastInput = clock()
         tick()
+        if (wasDimmed) catchUpBrief()
+        if (pttHeld && event != HardwareEvent.PttDown) {
+            // The rest of an accepted press (hold, double, release) always belongs to it.
+            if (event == HardwareEvent.PttUp) pttHeld = false
+            return event.isPtt() || !wasDimmed
+        }
         if (event == HardwareEvent.PttDown && wasDimmed) swallowPtt = true
         if (swallowPtt) {
             if (event == HardwareEvent.PttUp) swallowPtt = false
             return false
         }
-        return !wasDimmed
+        if (wasDimmed) return false
+        if (event == HardwareEvent.PttDown) pttHeld = true
+        return true
     }
+
+    private fun HardwareEvent.isPtt(): Boolean = this == HardwareEvent.PttDown ||
+        this == HardwareEvent.PttUp ||
+        this == HardwareEvent.PttLongPress ||
+        this == HardwareEvent.DoublePtt
 
     private fun moveFocus(step: Int) {
         mutableState.update {

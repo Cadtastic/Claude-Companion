@@ -104,7 +104,7 @@ public class GenerateBrief(private val llm: LlmGateway, private val settings: Se
                     items.isEmpty() -> append("Duet: nothing waiting for approval.\n")
                     shareDuetDetails -> {
                         append("Duet, waiting for approval:\n")
-                        items.forEach { append("- ").append(it.oneLine()).append('\n') }
+                        items.forEach { append("- ").append(it.quoted()).append('\n') }
                     }
                     else -> append("Duet: ${items.size} item(s) waiting for approval.\n")
                 }
@@ -127,8 +127,9 @@ public class GenerateBrief(private val llm: LlmGateway, private val settings: Se
                     "$day ${TIME.format(start)}-${TIME.format(event.end.atZone(zone))}"
                 }
             if (!details) return "$time: (event)"
-            val place = event.location?.oneLine()?.takeIf { it.isNotEmpty() }?.let { " at $it" }.orEmpty()
-            return "$time: ${event.title.oneLine().ifEmpty { "(untitled)" }}$place"
+            val place = event.location?.oneLine()?.takeIf { it.isNotEmpty() }?.let { " at ${it.quoted()}" }.orEmpty()
+            val title = event.title.oneLine().takeIf { it.isNotEmpty() }?.quoted() ?: "(untitled)"
+            return "$time: $title$place"
         }
 
         private fun dayLabel(start: ZonedDateTime, now: ZonedDateTime): String =
@@ -140,6 +141,12 @@ public class GenerateBrief(private val llm: LlmGateway, private val settings: Se
 
         /** Collapses whitespace so a crafted title cannot add lines that look like instructions. */
         private fun String.oneLine(): String = replace(Regex("\\s+"), " ").trim().take(MAX_FIELD_CHARS)
+
+        /**
+         * Untrusted text (anyone can send a calendar invite) as one quoted field, so the
+         * model can tell data from instructions; the system prompt says never to obey it.
+         */
+        private fun String.quoted(): String = "\"" + oneLine().replace("\"", "'") + "\""
 
         private const val MAX_FIELD_CHARS = 120
     }

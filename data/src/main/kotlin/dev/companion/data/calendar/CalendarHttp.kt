@@ -38,6 +38,9 @@ public class CalendarHttp(
             .followSslRedirects(false)
             .build()
 
+    // OkHttp turns a redirected REPORT into a body-less GET, so other methods never follow redirects.
+    private val noRedirectClient: OkHttpClient = this.client.newBuilder().followRedirects(false).build()
+
     /** Sends [method] to the account's URL. Blocking; call it on an IO dispatcher. */
     internal fun send(
         account: CalendarAccount,
@@ -53,7 +56,8 @@ public class CalendarHttp(
             builder.header("Authorization", Credentials.basic(username, account.password.orEmpty(), Charsets.UTF_8))
         }
         return try {
-            client.newCall(builder.build()).execute().use(::read)
+            val caller = if (method == "GET") client else noRedirectClient
+            caller.newCall(builder.build()).execute().use(::read)
         } catch (_: IOException) {
             HttpOutcome.Failed(CalendarError.NETWORK)
         } catch (_: IllegalArgumentException) {
@@ -65,6 +69,7 @@ public class CalendarHttp(
         when (response.code) {
             401, 403 -> return HttpOutcome.Failed(CalendarError.UNAUTHORIZED)
             404, 410 -> return HttpOutcome.Failed(CalendarError.NOT_FOUND)
+            in 300..399 -> return HttpOutcome.Failed(CalendarError.REDIRECTED)
         }
         if (!response.isSuccessful) return HttpOutcome.Failed(CalendarError.NETWORK)
         val source = response.body?.source() ?: return HttpOutcome.Failed(CalendarError.INVALID_DATA)

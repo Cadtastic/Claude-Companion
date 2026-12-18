@@ -80,6 +80,11 @@ public class CalDavCalendarReader(private val http: CalendarHttp) : CalendarRead
         /** The iCalendar text of every `calendar-data` element in a successful multistatus response. */
         @Throws(InvalidCalendarException::class)
         internal fun calendarData(multistatus: String): List<String> {
+            // Android's parser ignores the hardening features below, so refuse any DTD up front:
+            // no external entities and no entity expansion bombs from a hostile server.
+            if (multistatus.contains("<!DOCTYPE", ignoreCase = true)) {
+                throw InvalidCalendarException("WebDAV responses must not contain a DTD")
+            }
             val document =
                 try {
                     secureFactory().newDocumentBuilder().parse(InputSource(StringReader(multistatus)))
@@ -112,7 +117,7 @@ public class CalDavCalendarReader(private val http: CalendarHttp) : CalendarRead
             return status.length == 0 || " 200 " in status.item(0).textContent
         }
 
-        /** No DTDs or external entities: a hostile server must not be able to read device files (XXE). */
+        /** Defence in depth on the JVM; [calendarData] already rejects any DTD before parsing. */
         private fun secureFactory(): DocumentBuilderFactory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             isExpandEntityReferences = false
@@ -127,7 +132,7 @@ public class CalDavCalendarReader(private val http: CalendarHttp) : CalendarRead
             try {
                 setFeature(name, value)
             } catch (_: ParserConfigurationException) {
-                // Android's parser does not support every feature; it never resolves external entities anyway.
+                // Android's parser supports few features; the DTD check in calendarData covers it.
             }
         }
     }

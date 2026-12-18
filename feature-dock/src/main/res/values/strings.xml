@@ -11,6 +11,7 @@
     <string name="dock_calendar_unauthorized">Calendar sign-in failed</string>
     <string name="dock_calendar_not_found">Calendar not found</string>
     <string name="dock_calendar_network">Calendar offline</string>
+    <string name="dock_calendar_redirected">Calendar URL redirects. Enter the final URL.</string>
     <string name="dock_calendar_invalid">Calendar data unreadable</string>
     <string name="dock_duet_title">Duet · %1$d waiting</string>
     <string name="dock_duet_none">No Duet requests</string>

@@ -62,7 +62,11 @@ private fun ReadyScreens(onReplaceKey: () -> Unit) {
             dockedByCharger = true
         },
         onExit = {
-            if (screen == Screen.Dock && dockedByCharger) screen = Screen.Talk
+            if (dockedByCharger) {
+                if (screen == Screen.Dock) screen = Screen.Talk
+                // The pager was opened from the dock: return to the walkie-talkie screen, not the dock.
+                if (pagerReturn == Screen.Dock) pagerReturn = Screen.Talk
+            }
             dockedByCharger = false
         },
     )

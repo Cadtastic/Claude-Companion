@@ -41,7 +41,8 @@ flowchart TB
 
 The screen dims after `dimAfterSeconds` without input, to `dimBrightness`, or
 to `nightBrightness` during night hours (22:00 to 07:00 by default). It stays
-on only while the R1 is charging.
+on only while the R1 is charging. While dimmed at night the brief is not
+rewritten on its timer; it catches up when you wake the dock.
 
 ## How it works
 
@@ -71,7 +72,8 @@ sequenceDiagram
     App->>Dock: close (stops every loop)
 ```
 
-Nothing refreshes while the dock is not on screen.
+Nothing refreshes while the dock is not on screen, including when the screen
+turns off with the dock open.
 
 ## Set up a calendar
 
@@ -101,7 +103,8 @@ Notes:
   revoke the R1 without changing your main password.
 - A CalDAV URL must point at one calendar (it usually ends in the calendar's
   name and a `/`), not at the server root. Server discovery is not supported
-  yet.
+  yet, and CalDAV requests do not follow redirects: if the dock says the URL
+  redirects, enter the final URL (often the same one with a trailing `/`).
 - **Remove calendar from this device** forgets the account and turns the
   calendar off.
 

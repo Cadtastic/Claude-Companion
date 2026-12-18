@@ -89,7 +89,8 @@ fun CalendarSetupScreen(onBack: () -> Unit, viewModel: CalendarSetupViewModel = 
                 singleLine = true,
                 label = { Text("Calendar URL") },
                 visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                // Password type: private links carry tokens, so keyboards must not learn them.
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
             )
             OutlinedTextField(
                 value = username,

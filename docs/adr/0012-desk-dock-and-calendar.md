@@ -26,24 +26,29 @@ things needed deciding.
   are entered on the device and sealed with their own non-exportable Keystore
   key, like the API key. Private iCal links contain access tokens, so the URL
   is treated as a secret too. Only `https://` (and `webcal://`, rewritten to
-  `https://`) is accepted, and HTTPS-to-HTTP redirects are refused.
+  `https://`) is accepted, and HTTPS-to-HTTP redirects are refused. CalDAV
+  REPORTs never follow redirects (HTTP clients would replay them as GET).
 - **Parsing:** [biweekly](https://github.com/mangstadt/biweekly) (BSD-2-Clause)
   parses iCalendar and expands recurrences (RRULE, RDATE, EXDATE,
   RECURRENCE-ID) in `:data`. CalDAV uses one `calendar-query` REPORT with a
-  time range and server-side `expand`, parsed with a namespace-aware DOM
-  parser that rejects DTDs (no XXE). Bodies are capped at 5 MiB.
+  time range and server-side `expand`. Responses that contain a DTD are
+  rejected before parsing (no XXE or entity expansion), then parsed with a
+  namespace-aware DOM parser. Bodies are capped at 5 MiB.
 - **Brief:** a `GenerateBrief` use case sends one stateless request with the
   configured mode's model and effort, the brief prompt and a small token cap.
   It bypasses `AskClaude`, so briefs never enter conversation history. Event
   titles and Duet titles are sent only while `shareEventDetails` and
   `shareDuetDetails` are on; otherwise only times and counts are sent.
-  Untrusted text is collapsed to single, length-capped lines.
+  Untrusted text is collapsed to single, length-capped, quoted fields, and the
+  default prompt says never to follow instructions inside them.
 - **Activation:** a `PowerMonitor` port (sticky `ACTION_BATTERY_CHANGED`
   receiver) feeds `dockTransitions`. The app enters the dock on connect only
   from an idle walkie-talkie screen, and leaves on disconnect only if charging
   opened it. A dock left open off the charger lets the screen sleep normally.
 - **Lifetime:** `DockDashboard` runs its refresh loops (clock, calendar,
-  brief, dimming) only while the dock is on screen, like the Duet pager.
+  brief, dimming) only while the dock is on screen and the activity is
+  started, so a screen that turns off stops them. Timer briefs are skipped
+  while dimmed at night and caught up on wake.
 
 ## Consequences
 

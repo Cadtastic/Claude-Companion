@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
+import java.security.ProviderException
 
 /**
  * Keeps the dock's calendar account (F6) like the API key: one JSON document
@@ -26,8 +27,14 @@ class KeystoreCalendarAccountStore(private val dataStore: DataStore<Preferences>
 
     override suspend fun get(): CalendarAccount? {
         val stored = dataStore.data.first()[ACCOUNT] ?: return null
-        val account =
-            keystoreLock.withLock { withContext(Dispatchers.IO) { sealer.open(stored) } }?.let(::decode)
+        val opened =
+            try {
+                keystoreLock.withLock { withContext(Dispatchers.IO) { sealer.open(stored) } }
+            } catch (_: ProviderException) {
+                // Keystore temporarily unavailable: report no account now, keep the data for later.
+                return null
+            }
+        val account = opened?.let(::decode)
         // Unreadable (key invalidated or data damaged): forget it, so the user is asked again.
         if (account == null) clear()
         return account
