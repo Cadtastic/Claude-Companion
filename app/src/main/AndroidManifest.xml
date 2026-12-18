@@ -28,13 +28,9 @@
         android:required="false" />
 
     <!--
-        Room check (F18, ADR-0024): Wi-Fi scans (also need location above) and listening for mDNS and
-        SSDP multicast on the joined network. All three are normal permissions, granted at install.
+        Room check (F18, ADR-0024): Wi-Fi scans also need location above. The Wi-Fi and multicast
+        permissions are normal ones, declared by :hardware and :data-android where they are used.
     -->
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-
     <uses-feature
         android:name="android.hardware.wifi"
         android:required="false" />

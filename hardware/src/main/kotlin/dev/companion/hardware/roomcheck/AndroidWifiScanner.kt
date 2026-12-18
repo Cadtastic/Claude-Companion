@@ -1,6 +1,7 @@
 package dev.companion.hardware.roomcheck
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -35,6 +36,8 @@ class AndroidWifiScanner(context: Context) : WifiScanner {
     private val wifi: WifiManager? = app.getSystemService(WifiManager::class.java)
     private val location: LocationManager? = app.getSystemService(LocationManager::class.java)
 
+    // Fine location is checked at runtime below and declared by the app (location reminders).
+    @SuppressLint("MissingPermission")
     override suspend fun scan(timeoutMs: Long): WifiScan {
         val manager = wifi ?: return WifiScan(WifiScanStatus.UNAVAILABLE)
         if (app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -56,6 +59,7 @@ class AndroidWifiScanner(context: Context) : WifiScanner {
     }
 
     /** `true` when a new scan finished; `false` when Android refused or the scan failed. */
+    @SuppressLint("MissingPermission") // Only called from scan(), after the location check.
     private suspend fun awaitFreshScan(manager: WifiManager): Boolean = suspendCancellableCoroutine { cont ->
         val receiver =
             object : BroadcastReceiver() {
