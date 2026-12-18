@@ -6,7 +6,7 @@ import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Sequence
+from typing import Callable
 
 from r1setup.errors import SetupError
 from r1setup.ports import CommandResult, CommandRunner
@@ -26,22 +26,23 @@ class DeviceIdentity:
         return f"'{self.product or 'unknown product'}', serial {self.serial}"
 
 
-def _listed(output: str) -> dict[str, str]:
-    """Serial to state from `adb devices` or `fastboot devices` output."""
-    found = {}
+def _listed(output: str, tool: str) -> list[tuple[str, str]]:
+    """(serial, state) for the one device in `adb devices` or `fastboot devices` output.
+
+    Stops if more than one device is listed. Lines are counted, not serials: many
+    MediaTek devices share a placeholder serial, and `-s` cannot tell those apart.
+    """
+    found = []
     for line in output.splitlines():
         parts = line.split()
         if len(parts) >= 2 and not line.startswith(("List of", "*")):
-            found[parts[0]] = parts[1]
-    return found
-
-
-def _only_one(serials: Sequence[str], tool: str) -> None:
-    if len(serials) > 1:
+            found.append((parts[0], parts[1]))
+    if len(found) > 1:
         raise SetupError(
-            f"{tool} sees {len(serials)} devices. Unplug every Android device except the R1, "
+            f"{tool} sees {len(found)} devices. Unplug every Android device except the R1, "
             "so nothing else can be changed by mistake."
         )
+    return found
 
 
 class Adb:
@@ -63,9 +64,7 @@ class Adb:
         result = self._runner.run(
             ["adb", "devices"], check=False, quiet=True, timeout=_QUERY_TIMEOUT
         )
-        found = _listed(result.stdout)
-        _only_one(list(found), "adb")
-        return found
+        return dict(_listed(result.stdout, "adb"))
 
     def is_ready(self) -> bool:
         if self._runner.dry_run:
@@ -133,31 +132,30 @@ class Adb:
 
 
 class Fastboot:
-    """fastboot. Once `select` is called, every command is pinned to that serial with -s."""
+    """fastboot. Once `select` is called, every command is pinned to that device with -s."""
 
     def __init__(self, runner: CommandRunner, sleep: Callable[[float], None]) -> None:
         self._runner = runner
         self._sleep = sleep
-        self._serial: str | None = None
+        self._selected: DeviceIdentity | None = None
 
     @property
-    def selected(self) -> str | None:
-        return self._serial
+    def selected(self) -> DeviceIdentity | None:
+        """The device the person confirmed in this run."""
+        return self._selected
 
-    def select(self, serial: str) -> None:
-        self._serial = serial
+    def select(self, identity: DeviceIdentity) -> None:
+        self._selected = identity
 
     def _base(self) -> list[str]:
-        return ["fastboot", "-s", self._serial] if self._serial else ["fastboot"]
+        return ["fastboot", "-s", self._selected.serial] if self._selected else ["fastboot"]
 
     def serials(self) -> list[str]:
         """Devices in fastboot mode. Stops if there are two."""
         result = self._runner.run(
             ["fastboot", "devices"], check=False, quiet=True, timeout=_QUERY_TIMEOUT
         )
-        serials = list(_listed(result.stdout))
-        _only_one(serials, "fastboot")
-        return serials
+        return [serial for serial, _state in _listed(result.stdout, "fastboot")]
 
     def is_connected(self) -> bool:
         """True when exactly one device is in fastboot mode, whichever serial is selected."""
@@ -187,6 +185,26 @@ class Fastboot:
         )
         match = re.search(rf"^{re.escape(name)}:\s*(\S+)", result.output, re.MULTILINE)
         return match.group(1).lower() if match else None
+
+    def connected_in_userspace(self) -> bool | None:
+        """Whether the one connected device is in fastbootd; None if none is connected.
+
+        Asks whichever device is listed now, not the selected one, so it can be used to
+        wait for a mode switch. A bootloader that does not know the variable counts as "no".
+        """
+        if self._runner.dry_run:
+            return None
+        serials = self.serials()
+        if not serials:
+            return None
+        return self._getvar(["fastboot", "-s", serials[0]], "is-userspace") == "yes"
+
+    def wait_for_mode(self, userspace: bool, timeout_seconds: float) -> bool:
+        """Wait until one device is connected and in the wanted mode."""
+        return _wait(
+            lambda: self.connected_in_userspace() is userspace,
+            timeout_seconds, self._sleep, self._runner.dry_run,
+        )
 
     def is_unlocked(self) -> bool:
         return self.getvar("unlocked") == "yes"

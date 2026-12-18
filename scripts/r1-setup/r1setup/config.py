@@ -101,8 +101,8 @@ def load_config(paths: Iterable[Path]) -> SetupConfig:
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as error:
-            raise SetupError(f"{path} is not valid JSON: {error}") from error
+        except (OSError, ValueError) as error:
+            raise SetupError(f"{path} cannot be read as JSON: {error}") from error
         if not isinstance(data, dict):
             raise SetupError(f"{path} must contain a JSON object.")
         raw = deep_merge(raw, data)

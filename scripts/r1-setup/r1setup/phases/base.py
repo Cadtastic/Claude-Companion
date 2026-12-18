@@ -53,7 +53,8 @@ def confirm_adb_target(ctx: Context) -> None:
 def confirm_fastboot_target(ctx: Context, warning: str, word: str) -> None:
     """Show which device is in fastboot mode and require a typed word before changing it.
 
-    Afterwards every fastboot command is pinned to that device's serial number.
+    Afterwards every fastboot command is pinned to that device's serial number. The
+    serial is remembered only here, from the bootloader, never from fastbootd.
     """
     identity = ctx.fastboot.identify()
     lines = [warning]
@@ -80,7 +81,7 @@ def confirm_fastboot_target(ctx: Context, warning: str, word: str) -> None:
         raise Aborted("Cancelled. Nothing was changed.")
     if identity is not None:
         ctx.state.set(FASTBOOT_SERIAL_KEY, identity.serial)
-        ctx.fastboot.select(identity.serial)
+        ctx.fastboot.select(identity)
 
 
 def enter_fastboot(ctx: Context) -> None:
@@ -126,37 +127,42 @@ def enter_bootloader(ctx: Context) -> None:
     named = identity.describe() if identity else "The device"
     ctx.console.info(f"{named} is in fastbootd. Restarting it into the bootloader.")
     ctx.fastboot.run("reboot", "bootloader")
-    await_fastboot(ctx, word="CONTINUE")
+    await_fastboot(ctx, userspace=False, word="CONTINUE")
 
 
-def await_fastboot(ctx: Context, word: str) -> None:
-    """Wait for the device to come back in fastboot mode after a reboot we asked for.
+def await_fastboot(ctx: Context, *, userspace: bool, word: str) -> None:
+    """Wait for the device to come back in the wanted fastboot mode after a reboot we sent.
 
-    If a device with a different serial appears, nothing more is sent until the person
-    has seen it and typed `word`: it may be the R1 reporting another serial in this
-    mode, or it may be something else that was plugged in meanwhile.
+    If the device that comes back does not report the same serial and product as the
+    one the person confirmed, nothing more is sent until they have seen it and typed
+    `word`: it may be the R1 describing itself differently in this mode, or it may be
+    something else that was plugged in meanwhile.
     """
     if ctx.dry_run:
         return
     ctx.sleep(5)
-    if not ctx.fastboot.wait_until_connected(180):
-        raise SetupError("The R1 did not come back in fastboot mode. Run again to retry.")
+    # Waiting for the mode, not just for a device, so the device as it was before the
+    # restart is not mistaken for the one that came back.
+    if not ctx.fastboot.wait_for_mode(userspace, 180):
+        mode = "fastbootd" if userspace else "the bootloader"
+        raise SetupError(f"The R1 did not come back in {mode}. Run again to retry.")
     identity = ctx.fastboot.identify()
     if identity is None:
         raise SetupError("The R1 left fastboot mode again. Run again to retry.")
-    previous = ctx.fastboot.selected
-    if previous is None or identity.serial == previous:
+    confirmed = ctx.fastboot.selected
+    if confirmed is None or identity == confirmed:
         return
     if not ctx.console.confirm_typed(
         f"The device in fastboot mode is now {identity.describe()}.\n"
-        f"Before the restart it was serial {previous}. Some devices report a different\n"
-        "serial after switching mode, but this could also be a different device.\n"
-        "Check that the R1 is the only device connected.",
+        f"Before the restart it was {confirmed.describe()}. Some devices describe\n"
+        "themselves differently after switching mode, but this could also be a different\n"
+        "device. Check that the R1 is the only device connected.",
         word,
     ):
         raise Aborted("Stopped. Nothing more was sent. Run again to continue.")
-    ctx.state.set(FASTBOOT_SERIAL_KEY, identity.serial)
-    ctx.fastboot.select(identity.serial)
+    # Only pinned for the rest of this run. The remembered serial stays the one confirmed
+    # in the bootloader, so the "not the device from before" note keeps its meaning.
+    ctx.fastboot.select(identity)
 
 
 def require_adb(ctx: Context) -> None:

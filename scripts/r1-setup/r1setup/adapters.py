@@ -258,7 +258,7 @@ class JsonStateStore:
         if path.is_file():
             try:
                 loaded = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError) as error:
+            except (OSError, ValueError) as error:
                 raise SetupError(
                     f"Cannot read {path}: {error}\nFix or delete the file to start again."
                 ) from error
@@ -305,7 +305,7 @@ class MemoryStateStore:
             return cls()
         try:
             loaded = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, ValueError):
             return cls()
         return cls(list(loaded.get("phases", {})), dict(loaded.get("values", {})))
 

@@ -120,15 +120,17 @@ number, so read it before sharing.
   product name and serial number that the device in fastboot mode reports,
   and says so if the serial differs from the one this work folder was used
   with before. Every fastboot command after that is pinned to that serial
-  (`-s`). If a different serial appears after the switch to fastbootd,
-  nothing more is sent until you have seen it and typed the word again. The
+  (`-s`). If the device that comes back after the switch to fastbootd
+  reports a different serial or product, nothing more is sent until you have
+  seen it and typed the word again. The
   first time adb reaches a device, the script shows its model and serial and
   asks whether it is your R1 before it reboots it or changes a setting; the
   answer is remembered per serial and model, and asked again after a wipe.
   Nobody has recorded the R1's fastboot product name yet. Once you know it,
   set `device.fastbootProducts` and any other product is refused outright.
-- **One device only.** If `adb` or `fastboot` sees more than one device, the
-  script stops. Unplug other phones anyway.
+- **One device only.** If `adb` or `fastboot` lists more than one device, the
+  script stops, even when two devices report the same serial number (many
+  MediaTek devices share a placeholder). Unplug other phones anyway.
 - **No unlock or flash without a sound backup.** Both refuse to run until
   the backup has `boot_a.bin` and a `vbmeta_a.bin` that starts with the
   verified-boot header. `vbmeta_a.bin` is compared with the backup's
@@ -161,7 +163,8 @@ page), so for APKs compare the signing certificate line.
 for an APK. The script reads the certificate from the APK's v2/v3 signature
 block, applying the same structural checks Android uses to decide whether
 that block counts, and requires every signature scheme in the file to name
-the same single certificate. It does not check the signature itself:
+the same single certificate. A v3.1 signature on its own does not count,
+because Android can skip it. It does not check the signature itself:
 Android does that when the APK is installed and refuses a file whose
 signature does not match its certificate. An app whose signing key was
 rotated shows "not established"; pin its `sha256` instead.

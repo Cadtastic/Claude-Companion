@@ -80,9 +80,11 @@ class StateTest(unittest.TestCase):
     def test_corrupt_state_is_reported(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "state.json"
-            path.write_text("{", encoding="utf-8")
-            with self.assertRaises(SetupError):
-                JsonStateStore(path)
+            for content in (b"{", b"\xff\xfe\x00"):
+                path.write_bytes(content)
+                with self.assertRaises(SetupError):
+                    JsonStateStore(path)
+                self.assertFalse(MemoryStateStore.snapshot_of(path).is_done("backup"))
 
 
 class CliTest(unittest.TestCase):

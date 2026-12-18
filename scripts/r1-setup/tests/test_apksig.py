@@ -29,6 +29,13 @@ class ApkSigTest(unittest.TestCase):
         self.assertEqual(self.read(build_apk(v3=[CERT])), FINGERPRINT)
         self.assertEqual(self.read(build_apk(v2=[CERT], v3=[CERT], v31=[CERT])), FINGERPRINT)
 
+    def test_a_v31_block_alone_does_not_count(self) -> None:
+        # Android skips a v3.1 block whose signers do not target the device and then
+        # falls back to older schemes, so v3.1 by itself establishes nothing.
+        self.assertIsNone(self.read(build_apk(v31=[CERT])))
+        self.assertEqual(self.read(build_apk(v3=[CERT], v31=[CERT])), FINGERPRINT)
+        self.assertIsNone(self.read(build_apk(v3=[CERT], v31=[b"rotated"])))
+
     def test_built_file_is_still_a_valid_zip(self) -> None:
         self.path.write_bytes(build_apk(v2=[CERT], comment=b"hello"))
         with zipfile.ZipFile(self.path) as archive:

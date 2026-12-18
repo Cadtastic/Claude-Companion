@@ -50,7 +50,7 @@ def verified_backup_file(ctx: Context, name: str) -> Path:
     try:
         manifest = json.loads((ctx.workspace.backup / _MANIFEST).read_text(encoding="utf-8"))
         actual = file_digests(path)["sha256"]
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, ValueError) as error:  # ValueError covers bad JSON and bad encoding
         raise SetupError(f"The backup cannot be read: {error}") from error
     if not isinstance(manifest, dict) or manifest.get(name) != actual:
         raise SetupError(
