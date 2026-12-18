@@ -24,6 +24,7 @@ Secrets are never part of layers 1 or 2.
 | Secret | Where it lives | How to set it |
 |--------|----------------|---------------|
 | Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (a Settings screen comes later) |
+| Voice capture webhook URL, webhook token and email address | Same as above, under their own key | **Note** → **Setup** on the device ([Voice capture](#voice-capture)) |
 | Other tokens (code host, proxy) | Same as above | Settings → Integrations |
 
 - Never put keys in `gradle.properties`, `local.properties`, `BuildConfig` or
@@ -224,6 +225,65 @@ card, and which mode answers them.
 - A layer that lists `prompts` replaces the whole list. `label` is what the
   card shows; `question` is what Claude receives with the photo.
 
+## Voice capture
+
+`config/capture.json` turns sinks on and tunes how Claude organises a
+capture (F9, [ADR-0012](adr/0012-voice-capture-and-sinks.md)). It holds no
+destinations: those are personal and are entered on the device.
+
+```json
+{
+  "modeId": "",
+  "instructions": "",
+  "sinks": ["local"],
+  "localMaxCaptures": 200,
+  "includeTranscript": false,
+  "maxTokens": 4096
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `modeId` | empty (default mode) | Mode whose model and effort organise captures. Its system prompt is not used. |
+| `instructions` | empty | Extra guidance for Claude, such as "Write in German" or "Use the tags work, home, errands". |
+| `sinks` | `["local"]` | Any of `local`, `webhook`, `email`, in the order they are tried. A layer that lists sinks replaces the whole list. |
+| `localMaxCaptures` | `200` | Size of the on-device list; the oldest captures drop off. Up to 2000. |
+| `includeTranscript` | `false` | Also send the raw transcript to the webhook and email sinks. The local list always keeps it. |
+| `maxTokens` | `4096` | Cap on Claude's answer (also capped by the mode's `maxTokens`). |
+
+**Setting destinations.** Open **Note**, then **Setup**, and enter the
+webhook URL (must be `https://`), an optional token, and the email address.
+They are encrypted with a Keystore key and excluded from backups. To type
+them from a computer, tap a field and use
+`read -rs V && adb shell input text "$V"; unset V`. A sink that is on but has
+no destination shows "not set up" and the capture stays on the device.
+
+**Webhook body.** Sent as `POST` with `Content-Type: application/json` and,
+if a token is set, `Authorization: Bearer <token>`. Any `2xx` reply counts as
+delivered. Redirects are not followed.
+
+```json
+{
+  "source": "claude-companion",
+  "version": 1,
+  "id": "4f6c…",
+  "createdAt": "2026-12-18T09:30:00Z",
+  "structured": true,
+  "transcript": null,
+  "items": [
+    { "kind": "task", "title": "Call the plumber", "details": "about the kitchen sink", "due": "Friday", "tags": ["home"] }
+  ]
+}
+```
+
+`kind` is `task` or `note`. `due` is in the speaker's words, or `null`.
+`structured` is `false` when Claude could not organise the ramble and the
+whole transcript arrived as one note.
+
+**Email.** Opens your mail app with the capture filled in; you press Send.
+The de-Googled OS has no mail app, so install one first (for example K-9 Mail
+or Thunderbird from F-Droid).
+
 ## Privacy checklist for forkers
 
 Before you push your fork, make sure you have not committed:
@@ -232,6 +292,8 @@ Before you push your fork, make sure you have not committed:
 - Device backups or images (`*.img`, `r1-stock-backup/`).
 - Device identifiers (IMEI, serial, GSF ID), account emails or home locations,
   including in screenshots and `getevent` logs.
+- Webhook URLs or email addresses for voice capture. Enter them on the device
+  instead.
 
 The `.gitignore` covers the file types above, but it cannot catch secrets
 pasted into source or docs.

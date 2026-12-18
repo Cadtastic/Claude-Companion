@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.companion.app.ui.capture.CaptureRoute
 import dev.companion.app.ui.debug.DebugScreen
 import dev.companion.app.ui.look.LookRoute
 import dev.companion.app.ui.setup.ApiKeyScreen
@@ -37,7 +38,7 @@ fun CompanionApp(viewModel: AppViewModel = viewModel()) {
     }
 }
 
-private enum class Screen { Talk, Debug, DuetPager, Look }
+private enum class Screen { Talk, Debug, DuetPager, Look, Capture }
 
 // Minimal navigation until a home screen lands: walkie-talkie by default, Back returns to it.
 @Composable
@@ -49,6 +50,7 @@ private fun ReadyScreens(onReplaceKey: () -> Unit) {
                 onOpenDebug = { screen = Screen.Debug },
                 onOpenDuetPager = { screen = Screen.DuetPager },
                 onOpenLook = { screen = Screen.Look },
+                onOpenCapture = { screen = Screen.Capture },
             )
         Screen.Debug -> {
             BackHandler { screen = Screen.Talk }
@@ -64,5 +66,7 @@ private fun ReadyScreens(onReplaceKey: () -> Unit) {
             BackHandler { screen = Screen.Talk }
             LookRoute(onBack = { screen = Screen.Talk })
         }
+        // Capture handles Back itself, to leave its setup page first.
+        Screen.Capture -> CaptureRoute(onBack = { screen = Screen.Talk })
     }
 }

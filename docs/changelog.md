@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Voice capture (F9): `:feature-capture` screen (**Note** on the
+  walkie-talkie screen). Hold PTT and ramble; Claude turns it into tasks and
+  notes that go to the configured sinks: an encrypted list on the device, an
+  HTTPS webhook with an optional bearer token, and email-to-self through the
+  mail app. Destinations are entered on the device and sealed with a Keystore
+  key; the transcript is kept as a note if Claude can't organise it, and on
+  the device if no sink takes it. `config/capture.json` (ADR-0012).
 - Conversation history that survives restarts (F1, PRD FR-5): Room 3 database,
   each message sealed with AES-256-GCM under a Keystore key, 7-day and
   100-message retention by default, images not saved unless enabled,

@@ -70,7 +70,7 @@ class WebhookCaptureSinkTest {
 
     @Test
     fun `includes the transcript only when configured`() = runTest {
-        settings.settings.value = testSettings(capture = CaptureSettings(webhookIncludeTranscript = true))
+        settings.settings.value = testSettings(capture = CaptureSettings(includeTranscript = true))
         val poster = RecordingPoster()
 
         sink(poster).deliver(capture)
@@ -101,5 +101,19 @@ class WebhookCaptureSinkTest {
     @Test
     fun `the HTTPS poster refuses plain HTTP`() {
         assertFailsWith<IOException> { HttpsJsonPoster().post("http://hooks.example", "{}", null) }
+    }
+}
+
+class CaptureDestinationsCodecTest {
+    @Test
+    fun `round trips and tolerates damage`() {
+        val all = CaptureDestinations("https://hooks.example/x", "tok", "me@example.org")
+        assertEquals(all, CaptureDestinationsCodec.decode(CaptureDestinationsCodec.encode(all)))
+        assertEquals(
+            CaptureDestinations(),
+            CaptureDestinationsCodec.decode(CaptureDestinationsCodec.encode(CaptureDestinations())),
+        )
+        assertEquals(CaptureDestinations(), CaptureDestinationsCodec.decode("{ broken"))
+        assertEquals(CaptureDestinations(), CaptureDestinationsCodec.decode("""{"webhookUrl":"http://insecure"}"""))
     }
 }

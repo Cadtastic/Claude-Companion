@@ -26,14 +26,14 @@ class CaptureLayerTest {
         val capture =
             merge(
                 """{ "capture": { "modeId": "b", "sinks": ["local", "webhook"], "instructions": " Tag work items " } }""",
-                """{ "capture": { "sinks": ["Email"], "localMaxCaptures": 5, "webhookIncludeTranscript": true } }""",
+                """{ "capture": { "sinks": ["Email"], "localMaxCaptures": 5, "includeTranscript": true } }""",
             ).capture
 
         assertEquals("b", capture.modeId)
         assertEquals("Tag work items", capture.instructions)
         assertEquals(listOf(SinkType.EMAIL), capture.sinks)
         assertEquals(5, capture.localMaxCaptures)
-        assertEquals(true, capture.webhookIncludeTranscript)
+        assertEquals(true, capture.includeTranscript)
     }
 
     @Test

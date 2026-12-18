@@ -29,7 +29,7 @@ public fun interface JsonPoster {
  * POSTs a capture as JSON to the webhook set on the device (F9,
  * docs/configuration.md#voice-capture). The body is documented there and kept
  * stable with a `version` field. The transcript is left out unless
- * `webhookIncludeTranscript` is on.
+ * `includeTranscript` is on.
  */
 public class WebhookCaptureSink(
     private val destinations: CaptureDestinationStore,
@@ -42,7 +42,7 @@ public class WebhookCaptureSink(
     override suspend fun deliver(capture: Capture): SinkOutcome {
         val target: CaptureDestinations = destinations.destinations.first()
         val url = target.webhookUrl ?: return SinkOutcome.NotConfigured
-        val includeTranscript = settings.settings.first().capture.webhookIncludeTranscript
+        val includeTranscript = settings.settings.first().capture.includeTranscript
         val body = encode(capture, includeTranscript)
         return withContext(ioContext) {
             try {

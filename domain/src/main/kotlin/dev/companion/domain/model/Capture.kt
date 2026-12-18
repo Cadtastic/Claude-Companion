@@ -82,8 +82,8 @@ public data class CaptureSettings(
     val sinks: List<SinkType> = listOf(SinkType.LOCAL),
     /** Oldest captures are dropped from the local list beyond this many. */
     val localMaxCaptures: Int = DEFAULT_LOCAL_MAX_CAPTURES,
-    /** Send the raw transcript to the webhook as well as the items. */
-    val webhookIncludeTranscript: Boolean = false,
+    /** Send the raw transcript with the items to the webhook and email sinks. */
+    val includeTranscript: Boolean = false,
     /** Upper bound on the organising answer's length. */
     val maxTokens: Long = DEFAULT_MAX_TOKENS,
 ) {

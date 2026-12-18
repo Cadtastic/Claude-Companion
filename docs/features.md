@@ -99,8 +99,19 @@ proxy (F10).
 Ramble while holding PTT; Claude turns it into tasks or notes and sends them to
 a configured target.
 
-- **Open:** which targets first (email-to-self, a webhook, a notes app share
-  intent, an MCP server via F10).
+- **Acceptance:** nothing said is lost once PTT is released; items show on
+  the small screen with where each was sent; destinations are set on the
+  device, never in the repo.
+- **Status:** implemented (ADR-0012). Tap **Note** on the walkie-talkie
+  screen, hold PTT and ramble, release. Claude splits it into tasks and notes
+  (due dates stay in your words) and sends them to the sinks in
+  `config/capture.json`: the encrypted list on the device (default), a
+  webhook (HTTPS JSON, optional bearer token) and email-to-self through the
+  mail app. Set the webhook and address on the **Setup** page. If Claude
+  can't organise it, the transcript is kept as one note; if no sink takes it,
+  it stays on the device. The wheel scrolls; a wheel press clears the result.
+- **Open:** retrying undelivered captures (F7 offline queue); an MCP target
+  through the proxy (F10); Vosk accuracy on long rambles (device test).
 
 ## F10. Your own tools (P2)
 

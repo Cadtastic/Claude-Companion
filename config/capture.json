@@ -3,6 +3,6 @@
   "instructions": "",
   "sinks": ["local"],
   "localMaxCaptures": 200,
-  "webhookIncludeTranscript": false,
+  "includeTranscript": false,
   "maxTokens": 4096
 }

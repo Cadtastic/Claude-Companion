@@ -128,6 +128,6 @@ public data class CaptureLayer(
     val instructions: String? = null,
     val sinks: List<String>? = null,
     val localMaxCaptures: Int? = null,
-    val webhookIncludeTranscript: Boolean? = null,
+    val includeTranscript: Boolean? = null,
     val maxTokens: Long? = null,
 )

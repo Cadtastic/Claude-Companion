@@ -33,6 +33,8 @@ flowchart LR
     app --> data[":data"]
     app --> featureDuet[":feature-duet"]
     featureDuet --> domain
+    app --> capture[":feature-capture"]
+    capture --> domain
     dataAndroid --> data
     data --> domain[":domain"]
     hardware --> domain
@@ -40,12 +42,13 @@ flowchart LR
 
 | Module | Type | What lives there |
 |--------|------|------------------|
-| `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, `WalkieTalkie`, sentence chunking for speech, gesture detection, fakes in `testFixtures`. |
-| `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, encrypted history logic and retention, speech model download and install. |
-| `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store, Room 3 history database (Robolectric tests). |
-| `:hardware` | Android library | Key event mapping, CameraX camera adapter and camera motor, microphone capture, Vosk speech-to-text, Android text-to-speech, Duet notification listener and browser intents. |
+| `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, `WalkieTalkie`, `VoiceCapture`, sentence chunking for speech, gesture detection, fakes in `testFixtures`. |
+| `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, encrypted history logic and retention, speech model download and install, capture organizer, webhook sink and encrypted capture list. |
+| `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store and capture destinations, Room 3 history database, capture list file (Robolectric tests). |
+| `:hardware` | Android library | Key event mapping, CameraX camera adapter and camera motor, microphone capture, Vosk speech-to-text, Android text-to-speech, Duet notification listener and browser intents, email capture sink. |
 | `:feature-duet` | Android library | Duet approval pager screen and ViewModel (F5). |
 | `:feature-look` | Android library | Look (F2) screen and ViewModel. |
+| `:feature-capture` | Android library | Voice capture (F9) screen, setup page and ViewModels. |
 | `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, walkie-talkie screen, debug screen, navigation. |
 
 Features arrive as `:feature-*` modules that depend on `:domain` only.

@@ -11,10 +11,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.security.GeneralSecurityException
-import java.util.Base64
-import javax.crypto.Cipher
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Stores the Anthropic API key encrypted with AES-256-GCM under a
@@ -28,6 +24,7 @@ import javax.crypto.spec.GCMParameterSpec
 class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : SecretStore {
     // Serialises Keystore access so two first-time callers cannot generate two different keys.
     private val keystoreLock = Mutex()
+    private val sealer = KeystoreStringSealer(KEY_ALIAS)
 
     override suspend fun apiKey(): String? {
         val stored = dataStore.data.first()[API_KEY] ?: return null
@@ -59,30 +56,12 @@ class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : Secre
         dataStore.edit { it.remove(API_KEY) }
     }
 
-    private fun encrypt(plain: String): String {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        val iv = cipher.iv
-        val sealed = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
-        val encoder = Base64.getEncoder()
-        return encoder.encodeToString(iv) + SEPARATOR + encoder.encodeToString(sealed)
-    }
+    private fun encrypt(plain: String): String = sealer.seal(plain)
 
-    private fun decrypt(stored: String): String {
-        val (ivPart, sealedPart) = stored.split(SEPARATOR, limit = 2).also { require(it.size == 2) }
-        val decoder = Base64.getDecoder()
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(GCM_TAG_BITS, decoder.decode(ivPart)))
-        return String(cipher.doFinal(decoder.decode(sealedPart)), Charsets.UTF_8)
-    }
-
-    private fun secretKey(): SecretKey = KeystoreKeys.aesGcmKey(KEY_ALIAS)
+    private fun decrypt(stored: String): String = sealer.open(stored)
 
     private companion object {
         const val KEY_ALIAS = "companion_api_key"
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
-        const val GCM_TAG_BITS = 128
-        const val SEPARATOR = ":"
         val API_KEY = stringPreferencesKey("anthropic_api_key_encrypted")
     }
 }

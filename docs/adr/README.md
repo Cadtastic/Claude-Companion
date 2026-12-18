@@ -18,3 +18,4 @@ supersedes the old one.
 | [0009](0009-offline-speech.md) | Offline speech with Vosk and the platform text-to-speech API | Accepted |
 | [0010](0010-camera-and-look.md) | Camera adapter and the Look feature | Accepted |
 | [0011](0011-encrypted-conversation-history.md) | Encrypted, short-lived conversation history | Accepted |
+| [0012](0012-voice-capture-and-sinks.md) | Voice capture, organising with Claude, and capture sinks | Accepted |

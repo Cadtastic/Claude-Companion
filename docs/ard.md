@@ -74,7 +74,7 @@ flowchart TB
 | `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011). | `:domain` |
 | `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, Room 3 history database and Keystore history key. | `:data` |
 | `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, sensors, notification listener. Gesture detection itself lives in `:domain` (ADR-0008). | `:domain` |
-| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases. First: `:feature-look` (F2). | `:domain` |
+| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9). | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
 
 ### Domain ports
@@ -93,6 +93,10 @@ interface SettingsRepository     { val settings: Flow<CompanionSettings> }
 interface SecretStore       { suspend fun apiKey(): String? }
 interface DuetBridge        { suspend fun open(): DuetResult }
 interface DuetNotificationCenter { val inbox: Flow<DuetInbox>; suspend fun perform(key: String, target: DuetTarget): DuetResult; /* dismiss, requestAccess, refresh */ }
+interface CaptureOrganizer  { suspend fun organize(transcript: String, mode: Mode, instructions: String, maxTokens: Long): OrganizeResult }
+interface CaptureSink       { val type: SinkType; suspend fun deliver(capture: Capture): SinkOutcome }  // local, webhook, email
+interface CaptureInbox      { val captures: Flow<List<Capture>>; suspend fun add(capture: Capture, maxCaptures: Int); /* remove, clearAll */ }
+interface CaptureDestinationStore { val destinations: Flow<CaptureDestinations>; suspend fun save(d: CaptureDestinations); suspend fun clear() }
 ```
 
 Features depend only on these interfaces (Dependency Inversion). Each adapter
@@ -205,6 +209,52 @@ sequenceDiagram
    re-checking the live notification. The launcher never automates the browser
    or Duet's UI. Details and fallbacks: [duet-pager.md](duet-pager.md).
 
+**Voice capture (F9)**
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant VM as CaptureViewModel
+    participant VC as VoiceCapture
+    participant STT as SpeechToText (Vosk)
+    participant Org as CaptureOrganizer
+    participant LLM as LlmGateway
+    participant Sinks as CaptureSinks
+    participant Inbox as CaptureInbox
+    User->>VM: hold PTT and ramble
+    VM->>VC: pttDown()
+    VC->>STT: listen(awaitStop)
+    STT-->>VC: partial transcript (shown live)
+    User->>VM: release PTT
+    VM->>VC: pttUp()
+    STT-->>VC: final transcript
+    VC->>Org: organize(transcript, capture mode)
+    Org->>LLM: stream(capture prompt + transcript)
+    LLM-->>Org: JSON items
+    Org-->>VC: tasks and notes, or failure
+    alt organising failed
+        VC->>VC: keep transcript as one note
+    end
+    loop each configured sink
+        VC->>Sinks: deliver(capture)
+        Sinks-->>VC: delivered, not set up, or failed
+    end
+    opt no sink delivered
+        VC->>Inbox: add(capture)
+    end
+    VC-->>VM: items and per-sink results
+```
+
+1. `Dictation` records over the same `SpeechToText` port as the
+   walkie-talkie. Captures never enter conversation history.
+2. `ClaudeCaptureOrganizer` (`:data`) sends the transcript with a fixed
+   prompt using the capture mode's model and effort, and parses a small JSON
+   document. Due dates stay in the speaker's words.
+3. Sinks run in the configured order: the encrypted on-device list, an HTTPS
+   webhook and email-to-self. Their destinations live only on the device
+   (ADR-0012). Nothing said is lost: a failed organise keeps the transcript
+   as a note, and an undelivered capture stays on the device.
+
 ## 6. Quality attribute scenarios
 
 | Attribute | Scenario | Response |
@@ -241,6 +291,7 @@ sequenceDiagram
 | Persistence | Room 3 (history, per-message AES-GCM with a Keystore key, short retention), DataStore (settings) | ADR-0003, [ADR-0011](adr/0011-encrypted-conversation-history.md) |
 | Speech | Vosk on-device STT with a SHA-256-pinned, downloaded model; Android `TextToSpeech` with an F-Droid engine | [ADR-0009](adr/0009-offline-speech.md) |
 | Camera | CameraX, adapter-owned lifecycle, upright downscaled JPEGs | ADR-0003, [ADR-0010](adr/0010-camera-and-look.md) |
+| Voice capture | Claude organises transcripts into JSON items; local, webhook and email sinks; destinations sealed on the device | [ADR-0012](adr/0012-voice-capture-and-sinks.md) |
 
 ## 9. Deployment
 

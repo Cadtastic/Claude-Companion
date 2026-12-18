@@ -11,7 +11,7 @@ class CaptureSettingsTest {
     fun `defaults keep captures on the device only`() {
         val settings = CaptureSettings()
         assertTrue(settings.sinks == listOf(SinkType.LOCAL))
-        assertFalse(settings.webhookIncludeTranscript)
+        assertFalse(settings.includeTranscript)
     }
 
     @Test

@@ -151,7 +151,7 @@ public object SettingsMerger {
             instructions = top.instructions ?: base.instructions,
             sinks = top.sinks ?: base.sinks,
             localMaxCaptures = top.localMaxCaptures ?: base.localMaxCaptures,
-            webhookIncludeTranscript = top.webhookIncludeTranscript ?: base.webhookIncludeTranscript,
+            includeTranscript = top.includeTranscript ?: base.includeTranscript,
             maxTokens = top.maxTokens ?: base.maxTokens,
         )
     }
@@ -198,7 +198,7 @@ public object SettingsMerger {
             instructions = instructions?.trim().orEmpty(),
             sinks = sinks?.map(::parseSink) ?: defaults.sinks,
             localMaxCaptures = localMaxCaptures ?: defaults.localMaxCaptures,
-            webhookIncludeTranscript = webhookIncludeTranscript ?: defaults.webhookIncludeTranscript,
+            includeTranscript = includeTranscript ?: defaults.includeTranscript,
             maxTokens = maxTokens ?: defaults.maxTokens,
         )
     }
