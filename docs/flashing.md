@@ -91,6 +91,9 @@ Known GSI issues:
 - If the camera stops working, community reports suggest reflashing the newest
   stock `boot.img`/`vendor.img`.
 
+Optional: to use the R1 away from Wi-Fi, insert a nano-SIM and follow
+[cellular.md](cellular.md) (mobile data, APN, what the launcher does offline).
+
 ## 5. Capture your hardware key codes
 
 The PTT button and wheel codes are not documented and may differ between

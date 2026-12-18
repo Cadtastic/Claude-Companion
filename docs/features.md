@@ -122,6 +122,23 @@ Duet items, a short brief.
 Works on cellular data with a SIM. Shows connection state clearly and queues
 voice captures when offline.
 
+- **Acceptance:** works on mobile data with no settings changed; connection
+  state visible on the home screen; nothing said offline is lost; uploads are
+  smaller on metered networks.
+- **Status:** implemented (ADR-0018), untested on the R1's modem. The
+  walkie-talkie header shows **Mobile data**, **Roaming**, **Saving data** or
+  **Offline** and how many items wait. On metered networks Look photos shrink
+  to 1024 px and the speech model download waits for Wi-Fi. Offline,
+  walkie-talkie questions and Look photos are queued (encrypted) and asked
+  once back online, oldest first; answers show on the talk screen. Voice
+  captures are kept as a note and organised and sent to the webhook later.
+  SIM and APN setup, behaviour and troubleshooting:
+  [cellular.md](cellular.md); settings in `config/network.json`
+  ([configuration](configuration.md#network)).
+- **Open:** whether the GSI brings up mobile data on the R1 without extra
+  radio setup; a background job so the queue drains even if the launcher
+  process is stopped.
+
 ## F8. Dev pager (P2)
 
 PR, CI and coding-session status on the wheel; hold PTT to ask about a failing

@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Away from Wi-Fi (F7): connection state in the walkie-talkie header
+  (mobile data, roaming, saving data, offline, items waiting); a data saver
+  on metered networks that shrinks Look photos, can swap the default mode and
+  holds the speech model download for Wi-Fi; and an encrypted offline queue
+  for walkie-talkie questions, Look photos and voice captures, sent oldest
+  first with backoff once back online. SIM and APN setup in
+  [cellular.md](cellular.md); `config/network.json` (ADR-0018).
 - Voice capture (F9): `:feature-capture` screen (**Note** on the
   walkie-talkie screen). Hold PTT and ramble; Claude turns it into tasks and
   notes that go to the configured sinks: an encrypted list on the device, an
