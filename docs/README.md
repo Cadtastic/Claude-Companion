@@ -7,8 +7,7 @@
 | [adr/](adr/README.md) | Architecture decision records. |
 | [features.md](features.md) | Feature catalogue with acceptance criteria. |
 | [roadmap.md](roadmap.md) | Milestones and exit criteria. |
-| [flashing.md](flashing.md) | Runbook: stock R1 to Android GSI, and back. |
-| [flashing-walkthrough.md](flashing-walkthrough.md) | Illustrated walkthrough of the runbook, with a tools checklist and troubleshooting flow. |
+| [flashing.md](flashing.md) | Runbook: downloads, stock R1 to Android GSI, and back. An [interactive walkthrough](https://claude.ai/artifact/LBBNWCQ6U1ZJv3Dwkvfq7N) covers the same steps. |
 | [security.md](security.md) | Threat model and hardening checklist for a de-Googled R1. |
 | [duet-pager.md](duet-pager.md) | Duet approval pager: setup, controls, how notifications are matched, fallbacks. |
 | [dock.md](dock.md) | Desk dock mode: when it appears, controls, calendar setup, privacy. |
