@@ -9,6 +9,8 @@ import dev.companion.domain.model.CameraMotorSettings
 import dev.companion.domain.model.CameraSettings
 import dev.companion.domain.model.CaptureSettings
 import dev.companion.domain.model.CompanionSettings
+import dev.companion.domain.model.DevAskSettings
+import dev.companion.domain.model.DevPagerSettings
 import dev.companion.domain.model.DimmingSettings
 import dev.companion.domain.model.DockSettings
 import dev.companion.domain.model.Effort
@@ -19,6 +21,7 @@ import dev.companion.domain.model.KeyMap
 import dev.companion.domain.model.LookPrompt
 import dev.companion.domain.model.LookSettings
 import dev.companion.domain.model.Mode
+import dev.companion.domain.model.RepoRef
 import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechSettings
 import dev.companion.domain.model.SttEngine
@@ -75,7 +78,35 @@ public object SettingsMerger {
         dock = overlayDock(base.dock, top.dock),
         gestures = overlayGestures(base.gestures, top.gestures),
         capture = overlayCapture(base.capture, top.capture),
+        devPager = overlayDevPager(base.devPager, top.devPager),
     )
+
+    private fun overlayDevPager(base: DevPagerLayer?, top: DevPagerLayer?): DevPagerLayer? {
+        if (base == null || top == null) return top ?: base
+        return DevPagerLayer(
+            apiBaseUrl = top.apiBaseUrl ?: base.apiBaseUrl,
+            apiVersion = top.apiVersion ?: base.apiVersion,
+            repos = top.repos ?: base.repos,
+            maxPullRequestsPerRepo = top.maxPullRequestsPerRepo ?: base.maxPullRequestsPerRepo,
+            includeDrafts = top.includeDrafts ?: base.includeDrafts,
+            sessionBranchPrefixes = top.sessionBranchPrefixes ?: base.sessionBranchPrefixes,
+            refreshMinutes = top.refreshMinutes ?: base.refreshMinutes,
+            ask = overlayDevAsk(base.ask, top.ask),
+        )
+    }
+
+    private fun overlayDevAsk(base: DevAskLayer?, top: DevAskLayer?): DevAskLayer? {
+        if (base == null || top == null) return top ?: base
+        return DevAskLayer(
+            modeId = top.modeId ?: base.modeId,
+            prompt = top.prompt ?: base.prompt,
+            maxTokens = top.maxTokens ?: base.maxTokens,
+            includeLogTail = top.includeLogTail ?: base.includeLogTail,
+            logTailLines = top.logTailLines ?: base.logTailLines,
+            defaultQuestion = top.defaultQuestion ?: base.defaultQuestion,
+            maxListenMs = top.maxListenMs ?: base.maxListenMs,
+        )
+    }
 
     private fun overlayDock(base: DockLayer?, top: DockLayer?): DockLayer? {
         if (base == null || top == null) return top ?: base
@@ -266,6 +297,35 @@ public object SettingsMerger {
             dock = (dock ?: DockLayer()).toDockSettings(),
             gestures = (gestures ?: GesturesLayer()).toGestureSettings(),
             capture = (capture ?: CaptureLayer()).toCaptureSettings(),
+            devPager = (devPager ?: DevPagerLayer()).toDevPagerSettings(),
+        )
+    }
+
+    private fun DevPagerLayer.toDevPagerSettings(): DevPagerSettings {
+        val defaults = DevPagerSettings()
+        return DevPagerSettings(
+            apiBaseUrl = apiBaseUrl?.trim()?.removeSuffix("/")?.takeIf { it.isNotEmpty() } ?: defaults.apiBaseUrl,
+            apiVersion = apiVersion?.trim()?.takeIf { it.isNotEmpty() } ?: defaults.apiVersion,
+            repos = repos?.filter { it.isNotBlank() }?.map(RepoRef::parse) ?: defaults.repos,
+            maxPullRequestsPerRepo = maxPullRequestsPerRepo ?: defaults.maxPullRequestsPerRepo,
+            includeDrafts = includeDrafts ?: defaults.includeDrafts,
+            sessionBranchPrefixes =
+            sessionBranchPrefixes?.map { it.trim() }?.filter { it.isNotEmpty() } ?: defaults.sessionBranchPrefixes,
+            refreshMinutes = refreshMinutes ?: defaults.refreshMinutes,
+            ask = (ask ?: DevAskLayer()).toDevAskSettings(),
+        )
+    }
+
+    private fun DevAskLayer.toDevAskSettings(): DevAskSettings {
+        val defaults = DevAskSettings()
+        return DevAskSettings(
+            modeId = modeId?.trim()?.takeIf { it.isNotEmpty() },
+            prompt = prompt?.takeIf { it.isNotBlank() } ?: defaults.prompt,
+            maxTokens = maxTokens ?: defaults.maxTokens,
+            includeLogTail = includeLogTail ?: defaults.includeLogTail,
+            logTailLines = logTailLines ?: defaults.logTailLines,
+            defaultQuestion = defaultQuestion?.takeIf { it.isNotBlank() } ?: defaults.defaultQuestion,
+            maxListenMs = maxListenMs ?: defaults.maxListenMs,
         )
     }
 
