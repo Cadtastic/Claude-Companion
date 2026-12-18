@@ -1,5 +1,6 @@
 package dev.companion.app.guard
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.util.Log
@@ -30,6 +32,8 @@ import javax.inject.Inject
  * detection for auto mode and every guarded feature. A foreground service of
  * type `location`, started while the launcher is visible, like the location
  * reminder watcher (ADR-0017), so background location is never requested.
+ * Also of type `connectedDevice` when Bluetooth is allowed, for the tracker
+ * watch (ADR-0026).
  *
  * It stops itself when the switch is turned off, and is not sticky.
  */
@@ -51,7 +55,7 @@ class GuardService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         try {
-            startForeground(ONGOING_ID, notification(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            startForeground(ONGOING_ID, notification(null), foregroundTypes())
         } catch (e: RuntimeException) {
             // Missing location permission, or started from the background: nothing to do until next time.
             Log.w(TAG, "Guard not started: ${e.javaClass.simpleName}")
@@ -80,6 +84,22 @@ class GuardService : Service() {
                 }
         }
         return START_NOT_STICKY
+    }
+
+    /**
+     * Location always (home detection, ADR-0020). Connected device too once a Bluetooth permission is granted:
+     * the tracker watch scans and may connect to a tag (ADR-0026). Android refuses that type without one.
+     */
+    private fun foregroundTypes(): Int {
+        val bluetooth =
+            listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT).any {
+                checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+            }
+        return if (bluetooth) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        }
     }
 
     override fun onDestroy() {

@@ -29,6 +29,7 @@ public data class SettingsLayer(
     val guard: GuardLayer? = null,
     val cameraReport: CameraReportLayer? = null,
     val roomCheck: RoomCheckLayer? = null,
+    val trackers: TrackersLayer? = null,
     val alpr: AlprLayer? = null,
     val panic: PanicLayer? = null,
 )
@@ -396,6 +397,37 @@ public data class CameraVendorLayer(
 /** A case-insensitive regular expression matched against network and device names. */
 @Serializable
 public data class NamePatternLayer(val label: String, val regex: String, val confidence: String = "weak")
+
+/**
+ * `config/trackers.json` (docs/configuration.md#unknown-trackers, ADR-0026).
+ * [kinds] replaces the lower layer's list as a whole; names are `find_my`,
+ * `find_hub`, `smarttag`, `tile` and `dult`. [scanPower] is `low_power` or
+ * `balanced`.
+ */
+@Serializable
+public data class TrackersLayer(
+    val kinds: List<String>? = null,
+    val includeNearOwner: Boolean? = null,
+    val scanPower: String? = null,
+    val scanWindowMs: Long? = null,
+    val scanPauseMs: Long? = null,
+    val saverScanWindowMs: Long? = null,
+    val saverScanPauseMs: Long? = null,
+    val reportDelayMs: Long? = null,
+    val minRssiDbm: Int? = null,
+    val fixIntervalMs: Long? = null,
+    val maxFixAccuracyMeters: Int? = null,
+    val maxFixAgeMs: Long? = null,
+    val pairWindowMs: Long? = null,
+    val placeSeparationMeters: Int? = null,
+    val minPlaces: Int? = null,
+    val minSpreadMeters: Int? = null,
+    val minFollowMs: Long? = null,
+    val forgetAfterMs: Long? = null,
+    val linkGapMs: Long? = null,
+    val realertAfterMs: Long? = null,
+    val maxTracked: Int? = null,
+)
 
 /**
  * `config/alpr.json` (docs/configuration.md#plate-reader-alerts, ADR-0027).

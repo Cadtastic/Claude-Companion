@@ -25,9 +25,20 @@
 
     <!--
         Security guard (F12, ADR-0020): home Bluetooth devices are matched on connect. Runtime permission,
-        asked on the guard screen. No scanning permission: the guard itself never scans.
+        asked on the guard screen. Home detection never scans; tracker detection (F14) does, below.
     -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!--
+        Unknown trackers (F14, ADR-0026): the guard service also scans for tracker adverts and may connect
+        to a tag to play its sound, so it is a connectedDevice foreground service too. BLUETOOTH_SCAN is
+        declared by :hardware without neverForLocation, which would make Android drop beacon-like adverts.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="false" />
 
     <uses-feature
         android:name="android.hardware.location.gps"
@@ -88,7 +99,7 @@
         <service
             android:name=".guard.GuardService"
             android:exported="false"
-            android:foregroundServiceType="location" />
+            android:foregroundServiceType="location|connectedDevice" />
 
         <service
             android:name=".panic.PanicService"

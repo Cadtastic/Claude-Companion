@@ -21,6 +21,7 @@ public data class CompanionSettings(
     val guard: GuardSettings = GuardSettings(),
     val cameraReport: CameraReportSettings = CameraReportSettings(),
     val roomCheck: RoomCheckSettings = RoomCheckSettings(),
+    val trackers: TrackerSettings = TrackerSettings(),
     val alpr: AlprSettings = AlprSettings(),
     val panic: PanicSettings = PanicSettings(),
 ) {

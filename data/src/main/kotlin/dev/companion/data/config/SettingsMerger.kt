@@ -35,10 +35,13 @@ import dev.companion.domain.model.ReminderSettings
 import dev.companion.domain.model.RepoRef
 import dev.companion.domain.model.RoomCheckSettings
 import dev.companion.domain.model.SaverSettings
+import dev.companion.domain.model.ScanPower
 import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechSettings
 import dev.companion.domain.model.SttEngine
 import dev.companion.domain.model.ToolSettings
+import dev.companion.domain.model.TrackerKind
+import dev.companion.domain.model.TrackerSettings
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.time.LocalTime
@@ -100,9 +103,74 @@ public object SettingsMerger {
         guard = overlayGuard(base.guard, top.guard),
         cameraReport = overlayCameraReport(base.cameraReport, top.cameraReport),
         roomCheck = overlayRoomCheck(base.roomCheck, top.roomCheck),
+        trackers = overlayTrackers(base.trackers, top.trackers),
         alpr = overlayAlpr(base.alpr, top.alpr),
         panic = overlayPanic(base.panic, top.panic),
     )
+
+    private fun overlayTrackers(base: TrackersLayer?, top: TrackersLayer?): TrackersLayer? {
+        if (base == null || top == null) return top ?: base
+        return TrackersLayer(
+            kinds = top.kinds ?: base.kinds,
+            includeNearOwner = top.includeNearOwner ?: base.includeNearOwner,
+            scanPower = top.scanPower ?: base.scanPower,
+            scanWindowMs = top.scanWindowMs ?: base.scanWindowMs,
+            scanPauseMs = top.scanPauseMs ?: base.scanPauseMs,
+            saverScanWindowMs = top.saverScanWindowMs ?: base.saverScanWindowMs,
+            saverScanPauseMs = top.saverScanPauseMs ?: base.saverScanPauseMs,
+            reportDelayMs = top.reportDelayMs ?: base.reportDelayMs,
+            minRssiDbm = top.minRssiDbm ?: base.minRssiDbm,
+            fixIntervalMs = top.fixIntervalMs ?: base.fixIntervalMs,
+            maxFixAccuracyMeters = top.maxFixAccuracyMeters ?: base.maxFixAccuracyMeters,
+            maxFixAgeMs = top.maxFixAgeMs ?: base.maxFixAgeMs,
+            pairWindowMs = top.pairWindowMs ?: base.pairWindowMs,
+            placeSeparationMeters = top.placeSeparationMeters ?: base.placeSeparationMeters,
+            minPlaces = top.minPlaces ?: base.minPlaces,
+            minSpreadMeters = top.minSpreadMeters ?: base.minSpreadMeters,
+            minFollowMs = top.minFollowMs ?: base.minFollowMs,
+            forgetAfterMs = top.forgetAfterMs ?: base.forgetAfterMs,
+            linkGapMs = top.linkGapMs ?: base.linkGapMs,
+            realertAfterMs = top.realertAfterMs ?: base.realertAfterMs,
+            maxTracked = top.maxTracked ?: base.maxTracked,
+        )
+    }
+
+    private fun TrackersLayer.toTrackerSettings(): TrackerSettings {
+        val defaults = TrackerSettings()
+        return TrackerSettings(
+            kinds = kinds?.map(::trackerKind)?.toSet() ?: defaults.kinds,
+            includeNearOwner = includeNearOwner ?: defaults.includeNearOwner,
+            scanPower = scanPower?.let(::scanPower) ?: defaults.scanPower,
+            scanWindowMs = scanWindowMs ?: defaults.scanWindowMs,
+            scanPauseMs = scanPauseMs ?: defaults.scanPauseMs,
+            saverScanWindowMs = saverScanWindowMs ?: defaults.saverScanWindowMs,
+            saverScanPauseMs = saverScanPauseMs ?: defaults.saverScanPauseMs,
+            reportDelayMs = reportDelayMs ?: defaults.reportDelayMs,
+            minRssiDbm = minRssiDbm ?: defaults.minRssiDbm,
+            fixIntervalMs = fixIntervalMs ?: defaults.fixIntervalMs,
+            maxFixAccuracyMeters = maxFixAccuracyMeters ?: defaults.maxFixAccuracyMeters,
+            maxFixAgeMs = maxFixAgeMs ?: defaults.maxFixAgeMs,
+            pairWindowMs = pairWindowMs ?: defaults.pairWindowMs,
+            placeSeparationMeters = placeSeparationMeters ?: defaults.placeSeparationMeters,
+            minPlaces = minPlaces ?: defaults.minPlaces,
+            minSpreadMeters = minSpreadMeters ?: defaults.minSpreadMeters,
+            minFollowMs = minFollowMs ?: defaults.minFollowMs,
+            forgetAfterMs = forgetAfterMs ?: defaults.forgetAfterMs,
+            linkGapMs = linkGapMs ?: defaults.linkGapMs,
+            realertAfterMs = realertAfterMs ?: defaults.realertAfterMs,
+            maxTracked = maxTracked ?: defaults.maxTracked,
+        )
+    }
+
+    private fun trackerKind(name: String): TrackerKind =
+        TrackerKind.entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+            ?: throw IllegalArgumentException(
+                "trackers kind '$name' is unknown; use ${TrackerKind.entries.joinToString { it.name.lowercase() }}",
+            )
+
+    private fun scanPower(name: String): ScanPower =
+        ScanPower.entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+            ?: throw IllegalArgumentException("trackers scanPower must be low_power or balanced, not '$name'")
 
     private fun overlayGuard(base: GuardLayer?, top: GuardLayer?): GuardLayer? {
         if (base == null || top == null) return top ?: base
@@ -645,6 +713,7 @@ public object SettingsMerger {
             guard = (guard ?: GuardLayer()).toGuardSettings(),
             cameraReport = (cameraReport ?: CameraReportLayer()).toCameraReportSettings(),
             roomCheck = (roomCheck ?: RoomCheckLayer()).toRoomCheckSettings(),
+            trackers = (trackers ?: TrackersLayer()).toTrackerSettings(),
             alpr = (alpr ?: AlprLayer()).toAlprSettings(),
             panic = panic.toPanicSettings(),
         )
