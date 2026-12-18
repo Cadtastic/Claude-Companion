@@ -40,10 +40,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.companion.app.ui.debug.toMessage
 import dev.companion.domain.mode.DialPosition
+import dev.companion.domain.model.NetworkStatus
 import dev.companion.domain.model.SpeechError
 import dev.companion.domain.model.SpeechModelState
 import dev.companion.domain.model.TalkError
 import dev.companion.domain.model.TalkPhase
+import dev.companion.domain.model.Transport
 import kotlinx.coroutines.delay
 
 /**
@@ -63,6 +65,8 @@ fun TalkScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val model by viewModel.model.collectAsStateWithLifecycle()
     val dial by viewModel.dial.collectAsStateWithLifecycle()
+    val network by viewModel.network.collectAsStateWithLifecycle()
+    val waitingAnswers by viewModel.waitingAnswers.collectAsStateWithLifecycle()
 
     MicrophonePermissionRequest()
     LaunchedEffect(viewModel) { viewModel.openDuetPager.collect { onOpenDuetPager() } }
@@ -84,16 +88,32 @@ fun TalkScreen(
                 TextButton(onClick = onOpenDevPager) { Text("Dev") }
                 TextButton(onClick = onOpenSettings) { Text("⚙") }
             }
-            Text(
-                statusText(state.phase, model),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    statusText(state.phase, model),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                network?.let { NetworkChip(it) }
+            }
+            if (waitingAnswers > 0) {
+                TextButton(onClick = { viewModel.showQueuedAnswers() }) {
+                    Text(if (waitingAnswers == 1) "Show 1 new answer" else "Show $waitingAnswers new answers")
+                }
+            }
 
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                if (state.fromQueue) {
+                    Text(
+                        "Asked while you were offline",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
                 if (state.transcript.isNotEmpty()) {
                     Text(
                         state.transcript,
@@ -112,6 +132,35 @@ fun TalkScreen(
         }
         ModeFlash(dial)
     }
+}
+
+/**
+ * The connection at a glance (F7): nothing on plain Wi-Fi with an empty
+ * queue, otherwise how the device is connected, whether data is being saved
+ * and how much is waiting to be sent.
+ */
+@Composable
+private fun NetworkChip(status: NetworkStatus) {
+    val text = networkText(status) ?: return
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (status.online) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
+        maxLines = 1,
+    )
+}
+
+internal fun networkText(status: NetworkStatus): String? {
+    val connection =
+        when {
+            !status.online -> "Offline"
+            status.connectivity.roaming -> "Roaming"
+            status.connectivity.transport == Transport.CELLULAR -> "Mobile data"
+            status.dataSaver -> "Saving data"
+            else -> null
+        }
+    val queued = if (status.queued > 0) "${status.queued} waiting" else null
+    return listOfNotNull(connection, queued).joinToString(" · ").ifEmpty { null }
 }
 
 /** The current mode and its place on the dial. Tap for the next mode, like a wheel step. */
@@ -217,6 +266,7 @@ private fun idleText(model: SpeechModelState): String = when (model) {
     is SpeechModelState.Downloading -> "Downloading speech model" + (model.percent?.let { " $it%" } ?: "…")
     SpeechModelState.Installing -> "Installing speech model…"
     is SpeechModelState.Failed -> "Speech model unavailable"
+    SpeechModelState.WaitingForWifi -> "Speech model downloads on Wi-Fi"
     SpeechModelState.Missing, SpeechModelState.NotRequired, is SpeechModelState.Ready -> "Hold PTT and speak"
 }
 
@@ -226,6 +276,7 @@ private fun TalkError.toMessage(): String = when (this) {
     is TalkError.Speech -> error.toMessage()
     is TalkError.Llm -> error.toMessage()
     is TalkError.Refused -> "Claude declined to answer" + (category?.let { " ($it)" } ?: "")
+    TalkError.Queued -> "No connection. Saved; I'll ask when you're back online."
 }
 
 private fun SpeechError.toMessage(): String = when (this) {
@@ -235,6 +286,7 @@ private fun SpeechError.toMessage(): String = when (this) {
     is SpeechError.ModelNotReady ->
         when (val model = state) {
             is SpeechModelState.Failed -> "Speech model failed: ${model.reason}"
+            SpeechModelState.WaitingForWifi -> "Speech model downloads on Wi-Fi first"
             else -> "Speech model still downloading"
         }
     is SpeechError.Engine -> "Speech error: $detail"

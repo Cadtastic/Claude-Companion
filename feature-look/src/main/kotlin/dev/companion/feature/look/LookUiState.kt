@@ -31,6 +31,9 @@ sealed interface LookPhase {
     data object Answered : LookPhase
 
     data class Failed(val error: LookError) : LookPhase
+
+    /** Offline: the photo and question are queued and will be asked once back online (F7). */
+    data object Queued : LookPhase
 }
 
 sealed interface LookError {

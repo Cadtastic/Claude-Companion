@@ -70,10 +70,10 @@ flowchart TB
 
 | Module | Responsibility | May depend on |
 |--------|----------------|---------------|
-| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `DuetPager`, `MotionGestures`, `VoiceCapture`, `DockDashboard`, `GenerateBrief`), posture detection, port interfaces. | Kotlin stdlib, coroutines |
-| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011), capture organizer and webhook sink (ADR-0013), iCal and CalDAV calendar readers (ADR-0014). | `:domain` |
+| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `DuetPager`, `MotionGestures`, `VoiceCapture`, `DockDashboard`, `GenerateBrief`, `OfflineQueue`, `OutboxDrainer`), network policy and data saver, posture detection, port interfaces. | Kotlin stdlib, coroutines |
+| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011), capture organizer and webhook sink (ADR-0013), iCal and CalDAV calendar readers (ADR-0014), encrypted offline queue (ADR-0018). | `:domain` |
 | `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, capture destinations and calendar account store, Room 3 history database and Keystore history key. | `:data` |
-| `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, accelerometer, Do Not Disturb and battery saver adapters, charger monitor, notification listener. Button gestures and posture detection live in `:domain` (ADR-0008, ADR-0012). | `:domain` |
+| `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, accelerometer, Do Not Disturb and battery saver adapters, charger monitor, connectivity monitor, notification listener. Button gestures and posture detection live in `:domain` (ADR-0008, ADR-0012). | `:domain` |
 | `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9), `:feature-dock` (F6), `:feature-devpager` (F8). | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
 
@@ -106,6 +106,8 @@ interface CalendarAccountStore { suspend fun get(): CalendarAccount?; suspend fu
 interface CodeHost          { suspend fun openPullRequests(repo: RepoRef, limit: Int, includeDrafts: Boolean): CodeHostResult<List<PullRequest>>; suspend fun failureDetails(/* repo, check, logTailLines */): CodeHostResult<FailureDetails> }  // F8
 interface CodeHostTokenStore { suspend fun get(): CodeHostToken?; suspend fun set(token: CodeHostToken); suspend fun clear() }
 interface LinkOpener        { suspend fun open(url: String): Boolean }
+interface ConnectivityMonitor { val connectivity: StateFlow<Connectivity> }  // F7: transport, validated, metered, roaming
+interface Outbox            { val entries: Flow<List<OutboxEntry>>; suspend fun add(entry: OutboxEntry); /* update, remove, clearAll */ }
 interface LocationSource    { fun status(): LocationStatus; fun fixes(request: FixRequest): Flow<LocationFix>; suspend fun currentFix(timeoutMs: Long): LocationFix? }
 interface LocationReminderStore { val book: Flow<ReminderBook>; suspend fun update(change: (ReminderBook) -> ReminderBook): ReminderBook; suspend fun clearAll() }
 interface ReminderInterpreter { suspend fun interpret(transcript: String, placeNames: List<String>, mode: Mode, maxTokens: Long): InterpretResult }
@@ -412,7 +414,7 @@ sequenceDiagram
 | Performance | PTT release on Wi-Fi | First token on screen ≤ 2 s; streaming, no blocking UI work. |
 | Modifiability | Port to another device | Replace `:hardware` key map and adapters only. |
 | Security | Device lost | API key not extractable by copying storage (Keystore, non-exportable); revoke in console if lost or tampering is suspected. Hardening baseline in [security.md](security.md). |
-| Availability | No network | Clear offline state; queued voice capture (P1). |
+| Availability | No network | Offline state in the header; questions, Look photos and voice captures queued encrypted and sent once online ([ADR-0018](adr/0018-cellular-data-saver-and-offline-queue.md)). |
 | Testability | CI run | Domain and ViewModel tests run on JVM without a device. |
 
 ## 7. Cross-cutting concerns

@@ -17,6 +17,13 @@ All notable changes to this project are documented here. The format follows
   read-only token sealed with its own Keystore key and entered on the device;
   ETag revalidation keeps polling off the rate limit. `config/devpager.json`
   (ADR-0015, [dev-pager.md](dev-pager.md)).
+- Away from Wi-Fi (F7): connection state in the walkie-talkie header
+  (mobile data, roaming, saving data, offline, items waiting); a data saver
+  on metered networks that shrinks Look photos, can swap the default mode and
+  holds the speech model download for Wi-Fi; and an encrypted offline queue
+  for walkie-talkie questions, Look photos and voice captures, sent oldest
+  first with backoff once back online. SIM and APN setup in
+  [cellular.md](cellular.md); `config/network.json` (ADR-0018).
 - Location reminders (F11): `:feature-reminders` screen (**⚙ Settings ›
   Places and reminders**). Say "remember this place as the gym", "when I get
   to the gym, remind me to stretch" or "when I leave here, remind me to take

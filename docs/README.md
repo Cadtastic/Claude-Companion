@@ -12,6 +12,7 @@
 | [duet-pager.md](duet-pager.md) | Duet approval pager: setup, controls, how notifications are matched, fallbacks. |
 | [dev-pager.md](dev-pager.md) | Dev pager: token setup, controls, what Claude sees. |
 | [dock.md](dock.md) | Desk dock mode: when it appears, controls, calendar setup, privacy. |
+| [cellular.md](cellular.md) | Away from Wi-Fi: SIM and APN setup, data saver, offline queue, troubleshooting. |
 | [configuration.md](configuration.md) | Everything a forker sets: secrets, key map, modes, integrations. |
 | [development.md](development.md) | Build, test and run the launcher; module map. |
 | [contributing.md](contributing.md) | Ground rules, doc conventions, PR process. |

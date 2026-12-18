@@ -2,22 +2,28 @@ package dev.companion.feature.look
 
 import dev.companion.domain.fake.FakeCameraMotor
 import dev.companion.domain.fake.FakeCameraPort
+import dev.companion.domain.fake.FakeConnectivityMonitor
 import dev.companion.domain.fake.FakeHardwareInput
 import dev.companion.domain.fake.FakeLlmGateway
 import dev.companion.domain.fake.FakeSettingsRepository
 import dev.companion.domain.fake.InMemoryConversationRepositoryFake
 import dev.companion.domain.fake.InMemoryModeSelectionStore
+import dev.companion.domain.fake.InMemoryOutbox
 import dev.companion.domain.fake.testSettings
 import dev.companion.domain.mode.ModeDial
 import dev.companion.domain.model.CameraException
 import dev.companion.domain.model.CameraFailure
 import dev.companion.domain.model.CameraPosition
 import dev.companion.domain.model.ChatDelta
+import dev.companion.domain.model.Connectivity
 import dev.companion.domain.model.ContentPart
 import dev.companion.domain.model.HardwareEvent
 import dev.companion.domain.model.LlmError
 import dev.companion.domain.model.LookPrompt
 import dev.companion.domain.model.LookSettings
+import dev.companion.domain.model.OutboxPayload
+import dev.companion.domain.model.QuestionOrigin
+import dev.companion.domain.network.OfflineQueue
 import dev.companion.domain.port.CameraPort
 import dev.companion.domain.usecase.AskClaude
 import dev.companion.domain.usecase.DescribeImage
@@ -235,6 +241,46 @@ class LookViewModelTest {
         assertTrue(llm.requests.isEmpty())
     }
 
-    private fun lookViewModel(cameraPort: CameraPort) =
-        LookViewModel(cameraPort, motor, hardware, settings, modeDial, DescribeImage(askClaude), { "look-test" })
+    private fun lookViewModel(cameraPort: CameraPort, queue: OfflineQueue? = null) = LookViewModel(
+        cameraPort,
+        motor,
+        hardware,
+        settings,
+        modeDial,
+        DescribeImage(askClaude),
+        queue = queue,
+        newConversationId = { "look-test" },
+    )
+
+    @Test
+    fun `offline, the photo and question are queued without calling Claude`() = runTest {
+        val outbox = InMemoryOutbox()
+        val vm = lookViewModel(camera, OfflineQueue(outbox, FakeConnectivityMonitor(Connectivity.OFFLINE), settings))
+        vm.start()
+
+        vm.shutterDown()
+        vm.shutterUp()
+
+        assertEquals(LookPhase.Queued, vm.state.value.phase)
+        assertTrue(llm.requests.isEmpty())
+        val question = outbox.entries.value.single().payload as OutboxPayload.Question
+        assertEquals("look-test", question.conversationId)
+        assertEquals("deep", question.modeId)
+        assertEquals(QuestionOrigin.LOOK, question.origin)
+        assertTrue(question.message.content.first() is ContentPart.Image)
+    }
+
+    @Test
+    fun `a lost connection before any answer queues the question`() = runTest {
+        val outbox = InMemoryOutbox()
+        val vm = lookViewModel(camera, OfflineQueue(outbox, FakeConnectivityMonitor(Connectivity.CELLULAR), settings))
+        llm.script = listOf(ChatDelta.Failed(LlmError.Network))
+        vm.start()
+
+        vm.shutterDown()
+        vm.shutterUp()
+
+        assertEquals(LookPhase.Queued, vm.state.value.phase)
+        assertEquals(1, outbox.entries.value.size)
+    }
 }

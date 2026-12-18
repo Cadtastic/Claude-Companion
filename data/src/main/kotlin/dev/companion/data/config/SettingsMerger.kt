@@ -9,6 +9,7 @@ import dev.companion.domain.model.CameraMotorSettings
 import dev.companion.domain.model.CameraSettings
 import dev.companion.domain.model.CaptureSettings
 import dev.companion.domain.model.CompanionSettings
+import dev.companion.domain.model.DataSaverMode
 import dev.companion.domain.model.DevAskSettings
 import dev.companion.domain.model.DevPagerSettings
 import dev.companion.domain.model.DimmingSettings
@@ -21,8 +22,11 @@ import dev.companion.domain.model.KeyMap
 import dev.companion.domain.model.LookPrompt
 import dev.companion.domain.model.LookSettings
 import dev.companion.domain.model.Mode
+import dev.companion.domain.model.NetworkSettings
+import dev.companion.domain.model.OutboxSettings
 import dev.companion.domain.model.ReminderSettings
 import dev.companion.domain.model.RepoRef
+import dev.companion.domain.model.SaverSettings
 import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechSettings
 import dev.companion.domain.model.SttEngine
@@ -80,6 +84,7 @@ public object SettingsMerger {
         gestures = overlayGestures(base.gestures, top.gestures),
         capture = overlayCapture(base.capture, top.capture),
         devPager = overlayDevPager(base.devPager, top.devPager),
+        network = overlayNetwork(base.network, top.network),
         reminders = overlayReminders(base.reminders, top.reminders),
     )
 
@@ -107,6 +112,41 @@ public object SettingsMerger {
             logTailLines = top.logTailLines ?: base.logTailLines,
             defaultQuestion = top.defaultQuestion ?: base.defaultQuestion,
             maxListenMs = top.maxListenMs ?: base.maxListenMs,
+        )
+    }
+
+    private fun overlayNetwork(base: NetworkLayer?, top: NetworkLayer?): NetworkLayer? {
+        if (base == null || top == null) return top ?: base
+        return NetworkLayer(
+            dataSaver = top.dataSaver ?: base.dataSaver,
+            requireValidated = top.requireValidated ?: base.requireValidated,
+            saver = overlayNetworkSaver(base.saver, top.saver),
+            outbox = overlayNetworkOutbox(base.outbox, top.outbox),
+        )
+    }
+
+    private fun overlayNetworkSaver(base: NetworkSaverLayer?, top: NetworkSaverLayer?): NetworkSaverLayer? {
+        if (base == null || top == null) return top ?: base
+        return NetworkSaverLayer(
+            maxLongEdgePx = top.maxLongEdgePx ?: base.maxLongEdgePx,
+            jpegQuality = top.jpegQuality ?: base.jpegQuality,
+            modeId = top.modeId ?: base.modeId,
+            downloadSpeechModel = top.downloadSpeechModel ?: base.downloadSpeechModel,
+        )
+    }
+
+    private fun overlayNetworkOutbox(base: NetworkOutboxLayer?, top: NetworkOutboxLayer?): NetworkOutboxLayer? {
+        if (base == null || top == null) return top ?: base
+        return NetworkOutboxLayer(
+            queueQuestions = top.queueQuestions ?: base.queueQuestions,
+            queueLook = top.queueLook ?: base.queueLook,
+            retryCaptures = top.retryCaptures ?: base.retryCaptures,
+            maxItems = top.maxItems ?: base.maxItems,
+            maxPhotos = top.maxPhotos ?: base.maxPhotos,
+            maxAgeHours = top.maxAgeHours ?: base.maxAgeHours,
+            maxAttempts = top.maxAttempts ?: base.maxAttempts,
+            retryDelayMs = top.retryDelayMs ?: base.retryDelayMs,
+            maxRetryDelayMs = top.maxRetryDelayMs ?: base.maxRetryDelayMs,
         )
     }
 
@@ -322,6 +362,7 @@ public object SettingsMerger {
             gestures = (gestures ?: GesturesLayer()).toGestureSettings(),
             capture = (capture ?: CaptureLayer()).toCaptureSettings(),
             devPager = (devPager ?: DevPagerLayer()).toDevPagerSettings(),
+            network = (network ?: NetworkLayer()).toNetworkSettings(),
             reminders = (reminders ?: ReminderLayer()).toReminderSettings(),
         )
     }
@@ -352,6 +393,47 @@ public object SettingsMerger {
             defaultQuestion = defaultQuestion?.takeIf { it.isNotBlank() } ?: defaults.defaultQuestion,
             maxListenMs = maxListenMs ?: defaults.maxListenMs,
         )
+    }
+
+    private fun NetworkLayer.toNetworkSettings(): NetworkSettings {
+        val defaults = NetworkSettings()
+        return NetworkSettings(
+            dataSaver = dataSaver?.let(::parseDataSaver) ?: defaults.dataSaver,
+            saver = (saver ?: NetworkSaverLayer()).toSaverSettings(),
+            outbox = (outbox ?: NetworkOutboxLayer()).toOutboxSettings(),
+            requireValidated = requireValidated ?: defaults.requireValidated,
+        )
+    }
+
+    private fun NetworkSaverLayer.toSaverSettings(): SaverSettings {
+        val defaults = SaverSettings()
+        return SaverSettings(
+            maxLongEdgePx = maxLongEdgePx ?: defaults.maxLongEdgePx,
+            jpegQuality = jpegQuality ?: defaults.jpegQuality,
+            modeId = modeId?.trim()?.takeIf { it.isNotEmpty() },
+            downloadSpeechModel = downloadSpeechModel ?: defaults.downloadSpeechModel,
+        )
+    }
+
+    private fun NetworkOutboxLayer.toOutboxSettings(): OutboxSettings {
+        val defaults = OutboxSettings()
+        return OutboxSettings(
+            queueQuestions = queueQuestions ?: defaults.queueQuestions,
+            queueLook = queueLook ?: defaults.queueLook,
+            retryCaptures = retryCaptures ?: defaults.retryCaptures,
+            maxItems = maxItems ?: defaults.maxItems,
+            maxPhotos = maxPhotos ?: defaults.maxPhotos,
+            maxAgeHours = maxAgeHours ?: defaults.maxAgeHours,
+            maxAttempts = maxAttempts ?: defaults.maxAttempts,
+            retryDelayMs = retryDelayMs ?: defaults.retryDelayMs,
+            maxRetryDelayMs = maxRetryDelayMs ?: defaults.maxRetryDelayMs,
+        )
+    }
+
+    private fun parseDataSaver(value: String): DataSaverMode {
+        val expected = DataSaverMode.entries.joinToString { it.name.lowercase() }
+        return DataSaverMode.entries.firstOrNull { it.name.equals(value.trim(), ignoreCase = true) }
+            ?: throw IllegalArgumentException("unknown dataSaver '$value' (expected one of $expected)")
     }
 
     private fun GesturesLayer.toGestureSettings(): GestureSettings {
