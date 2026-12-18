@@ -71,6 +71,7 @@ dependencies {
     implementation(project(":feature-capture"))
     implementation(project(":feature-devpager"))
     implementation(project(":feature-reminders"))
+    implementation(project(":feature-panic"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

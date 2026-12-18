@@ -74,7 +74,7 @@ flowchart TB
 | `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011), capture organizer and webhook sink (ADR-0013), iCal and CalDAV calendar readers (ADR-0014), encrypted offline queue (ADR-0018). | `:domain` |
 | `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, capture destinations and calendar account store, Room 3 history database and Keystore history key. | `:data` |
 | `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, accelerometer, Do Not Disturb and battery saver adapters, charger monitor, connectivity monitor, notification listener. Button gestures and posture detection live in `:domain` (ADR-0008, ADR-0012). | `:domain` |
-| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9), `:feature-dock` (F6), `:feature-devpager` (F8). | `:domain` |
+| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9), `:feature-dock` (F6), `:feature-devpager` (F8), `:feature-reminders` (F11), `:feature-panic` (F17). | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
 
 ### Domain ports
@@ -116,6 +116,10 @@ interface ReminderAlerts    { suspend fun alert(reminder: LocationReminder, plac
 interface ToolServerStore   { val servers: Flow<List<ToolServer>>; suspend fun save(servers: List<ToolServer>) }  // F10, sealed
 interface ToolServerClient  { suspend fun listTools(server: ToolServer): ToolListing; suspend fun callTool(server: ToolServer, tool: McpTool, argumentsJson: String): ToolResult }
 fun interface ToolApprover  { suspend fun approve(approval: ToolApproval): Boolean }  // PTT allows, wheel or timeout declines
+interface PanicStore        { val setup: Flow<PanicSetup>; suspend fun saveSetup(s: PanicSetup); suspend fun activeAlert(): ActiveAlert?; /* saveActiveAlert, clearAll */ }  // F17, sealed
+fun interface PanicSender   { suspend fun send(contact: PanicContact, message: PanicMessage): DeliveryOutcome }  // ntfy or JSON webhook
+interface PinHasher         { fun hash(pin: String): PinHash; fun matches(pin: String, hash: PinHash): Boolean }  // PBKDF2
+interface PanicFeedback     { fun countdownTick(); fun sent(); fun stopped() }  // vibration
 ```
 
 Features depend only on these interfaces (Dependency Inversion). Each adapter
@@ -411,6 +415,44 @@ sequenceDiagram
    `LocationPolicy` asks for rarer, cheaper fixes the farther the nearest
    place is, and on low battery.
 
+**Panic button (F17)**
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant HW as HardwareInput
+    participant PB as PanicButton
+    participant Loc as LocationSource
+    participant Lanes as PanicDelivery (one lane per contact)
+    participant S as PanicSender (ntfy / webhook)
+    participant Store as PanicStore
+    User->>HW: 5 PTT presses within 3 s
+    HW->>PB: panicPresses fires
+    PB-->>User: countdown (wheel cancels)
+    PB->>Store: save ActiveAlert
+    PB->>Loc: currentFix(3 s)
+    PB->>Lanes: offer(ALERT)
+    Lanes->>S: send, retry with backoff while offline
+    loop every update interval until safe or max duration
+        PB->>Loc: currentFix(fixTimeoutMs)
+        PB->>Lanes: offer(UPDATE), replacing a waiting one
+    end
+    User->>PB: end(PIN)
+    alt safe PIN
+        PB->>Lanes: offer(SAFE)
+    else duress PIN
+        PB->>Lanes: offer(DURESS), updates continue hidden
+    end
+```
+
+1. `panicPresses` and `PanicButton` are pure `:domain` code; the trigger is
+   watched for the whole app by `CompanionApplication`, and the countdown and
+   alert screens cover every other screen.
+2. The R1 is data-only: messages go over HTTPS to the user's own contacts,
+   never to emergency services, and every screen says so (ADR-0023).
+3. `PanicService`, a sticky `location`/`dataSync` foreground service, keeps
+   the alert running with the screen off and resumes it after a restart.
+
 ## 6. Quality attribute scenarios
 
 | Attribute | Scenario | Response |
@@ -451,6 +493,7 @@ sequenceDiagram
 | Motion gestures | Platform accelerometer, posture logic in `:domain`, foreground-only sensing, system Do Not Disturb | [ADR-0012](adr/0012-motion-gestures.md) |
 | Voice capture | Claude organises transcripts into JSON items; local, webhook and email sinks; destinations sealed on the device | [ADR-0013](adr/0013-voice-capture-and-sinks.md) |
 | Calendar | Private iCal link or CalDAV over HTTPS, parsed with biweekly; account sealed with a Keystore key | [ADR-0014](adr/0014-desk-dock-and-calendar.md) |
+| Panic button | Data-only alerts over HTTPS to ntfy topics or JSON webhooks; PBKDF2 PIN hashes; setup sealed with its own Keystore key | [ADR-0023](adr/0023-panic-and-duress-button.md) |
 
 ## 9. Deployment
 

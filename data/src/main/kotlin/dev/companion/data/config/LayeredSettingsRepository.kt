@@ -81,6 +81,7 @@ public class LayeredSettingsRepository(
                     { text -> SettingsLayer(reminders = decode(ReminderLayer.serializer(), text, "reminders.json")) },
                 "tools.json" to { text -> SettingsLayer(tools = decode(ToolsLayer.serializer(), text, "tools.json")) },
                 "power.json" to { text -> SettingsLayer(power = decode(PowerLayer.serializer(), text, "power.json")) },
+                "panic.json" to { text -> SettingsLayer(panic = decode(PanicLayer.serializer(), text, "panic.json")) },
             )
 
         public val REPO_FILE_NAMES: List<String> = REPO_FILES.map { it.first }

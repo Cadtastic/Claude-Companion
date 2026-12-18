@@ -28,6 +28,7 @@ Secrets are never part of layers 1 or 2.
 | Dock calendar URL, username and password | Android Keystore-encrypted storage on the device, separate key | **⚙ Settings › Debug screen › Calendar** ([dock.md](dock.md#set-up-a-calendar)) |
 | Tool server addresses, tokens and per-tool permissions | Same as above, under their own key | **⚙ Settings › Set up tools** ([Your tools](#your-tools)) |
 | Dev pager GitHub token | Android Keystore-encrypted storage on the device, separate key | **Dev** › **Set up**, or **⚙ Settings › Debug screen › Dev pager setup** ([dev-pager.md](dev-pager.md#set-it-up)) |
+| Panic contacts (URLs, tokens), message, and safe and duress PIN hashes | Android Keystore-encrypted storage on the device, separate key | **⚙ Settings › Panic button** ([panic.md](panic.md#set-it-up)) |
 
 - Never put keys in `gradle.properties`, `local.properties`, `BuildConfig` or
   source. They are excluded from Android backups.
@@ -556,6 +557,47 @@ system battery saver on), **critical** at or below `criticalBelowPercent`.
 | `criticalBelowPercent` | `10` | At or below this, and not charging, the tier is critical. Must not be above `saverBelowPercent`. |
 | `followSystemSaver` | `true` | The system battery saver also means saver. |
 | `pauseRemindersWhenCritical` | `true` | In critical, location reminders stop asking for fixes until the battery recovers or the charger is plugged in. |
+
+## Panic button
+
+`config/panic.json` sets the panic and duress button's policy (F17,
+[ADR-0023](adr/0023-panic-and-duress-button.md), [panic.md](panic.md)).
+Contacts, URLs, tokens, the message and PINs are never configuration: they
+are entered on the device and sealed there.
+
+```json
+{
+  "enabled": true,
+  "triggerPresses": 5,
+  "triggerWindowMs": 3000,
+  "countdownSeconds": 5,
+  "discreet": false,
+  "updateIntervalSeconds": 120,
+  "maxDurationMinutes": 60,
+  "fixTimeoutMs": 20000,
+  "retryDelayMs": 5000,
+  "maxRetryDelayMs": 60000,
+  "mapUrlTemplate": "https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=17/{lat}/{lon}",
+  "includeBattery": true,
+  "maxContacts": 5
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `enabled` | `true` | Off ignores the PTT trigger. Setup, tests and **Start a real alert** still work. |
+| `triggerPresses` | `5` | PTT presses that start the countdown (4 to 10). |
+| `triggerWindowMs` | `3000` | The presses must all fall within this time (500 to 10000). |
+| `countdownSeconds` | `5` | Time to cancel before anything is sent (0 to 60). 0 sends at once. |
+| `discreet` | `false` | No vibration, a dark countdown, no alert screen once sent, and a neutral notification. |
+| `updateIntervalSeconds` | `120` | Time between location updates (30 to 3600). |
+| `maxDurationMinutes` | `60` | Updates stop after this long, with an "updates stopped" message (1 to 1440). |
+| `fixTimeoutMs` | `20000` | How long each update waits for a location fix (1000 to 120000). The first alert waits at most 3 s. |
+| `retryDelayMs` | `5000` | First retry delay for a contact that can't be reached; it doubles each time. |
+| `maxRetryDelayMs` | `60000` | Longest retry delay (up to 600000). |
+| `mapUrlTemplate` | OpenStreetMap | Link sent with a location; `{lat}` and `{lon}` are replaced. Must be `https://`; empty sends no link. |
+| `includeBattery` | `true` | Add the battery level to messages. |
+| `maxContacts` | `5` | Most contacts (1 to 20). |
 
 ## Your tools
 

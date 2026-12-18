@@ -216,3 +216,23 @@ on the device.
 - **Open:** device test of providers, time to first fix and battery drain;
   a shortcut from the walkie-talkie screen; editing a place's radius on the
   device.
+
+## F17. Panic and duress button (P2)
+
+Alert people you trust, with your location, without looking at the screen.
+The R1 is data-only, so this never calls or texts anyone, emergency
+services included, and says so on every panic screen.
+
+- **Acceptance:** five quick PTT presses start a cancellable countdown on any
+  screen; nothing is sent if cancelled; the alert reaches every reachable
+  contact over data with a location when one is available and keeps retrying
+  offline; ending needs the safe PIN when set; the duress PIN looks the same
+  on the device but tells contacts and keeps updating in secret; contacts and
+  PINs never leave the device except as alerts.
+- **Status:** implemented (ADR-0023, [panic.md](panic.md)). Set up in
+  **⚙ Settings › Panic button**: ntfy topics or JSON webhooks as contacts, a
+  message, optional safe and duress PINs, optional wipe of the launcher's
+  data on duress, and a test message. Policy in `config/panic.json`.
+- **Open:** device test of the trigger with the screen off, vibration and
+  location with the screen off; a way to trigger from the dock; tying it to
+  the security features' master switch if one lands.

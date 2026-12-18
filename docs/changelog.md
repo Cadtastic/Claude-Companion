@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Panic and duress button (F17, ADR-0023, [panic.md](panic.md)): five quick
+  PTT presses on any screen start a five-second countdown (wheel, Cancel or
+  Back stops it), then an alert with your message, location, a map link and
+  battery goes to your own ntfy topics or JSON webhooks, followed by
+  location updates until you mark yourself safe. Data only: it never calls
+  or texts anyone, and every screen and message says so. Optional safe PIN,
+  a duress PIN that looks like "safe" but tells contacts and keeps updating
+  in secret, optional wipe of the launcher's data on duress, discreet mode,
+  and a test message. Contacts and PIN hashes sealed with their own Keystore
+  key; `config/panic.json`; `:feature-panic`.
 - Power policy (ADR-0019): one battery tier (normal, saver, critical) for
   every feature, from the battery level, the system battery saver and
   `config/power.json`. Gestures pause below 30%; location fixes get rarer

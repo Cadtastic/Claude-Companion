@@ -26,6 +26,7 @@ public data class SettingsLayer(
     val reminders: ReminderLayer? = null,
     val tools: ToolsLayer? = null,
     val power: PowerLayer? = null,
+    val panic: PanicLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */

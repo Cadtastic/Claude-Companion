@@ -43,6 +43,7 @@ fun SettingsScreen(
     onOpenDebug: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenTools: () -> Unit,
+    onOpenPanic: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val dial by viewModel.dial.collectAsStateWithLifecycle()
@@ -79,6 +80,14 @@ fun SettingsScreen(
 
         Section("Location reminders") {
             TextButton(onClick = onOpenReminders) { Text("Places and reminders") }
+        }
+
+        Section("Panic button") {
+            Text(
+                "Alert your own contacts over data with your location. Does not call 911.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenPanic) { Text("Set up panic button") }
         }
 
         Section("Your tools") {

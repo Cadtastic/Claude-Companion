@@ -70,6 +70,7 @@ everything else moves to v2.
 | F8 | Dev pager | P2 | PR, CI and coding-session status; ask about a failing check. |
 | F10 | Your own tools | P2 | Claude uses the user's own MCP servers, asking before actions (ADR-0016). |
 | F11 | Location reminders | P2 | GPS-triggered reminders. |
+| F17 | Panic and duress button | P2 | Five PTT presses alert your own contacts over data with your location; never calls 911 (ADR-0023). |
 
 \* F5 depends on what Duet puts into its Android notifications. If they lack
 the needed content, F5 falls back to "notify and open Duet" (see Risks).

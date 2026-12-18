@@ -90,6 +90,7 @@ public object SettingsMerger {
         reminders = overlayReminders(base.reminders, top.reminders),
         tools = overlayTools(base.tools, top.tools),
         power = overlayPower(base.power, top.power),
+        panic = overlayPanic(base.panic, top.panic),
     )
 
     private fun overlayPower(base: PowerLayer?, top: PowerLayer?): PowerLayer? {
@@ -421,6 +422,7 @@ public object SettingsMerger {
             reminders = (reminders ?: ReminderLayer()).toReminderSettings(),
             tools = (tools ?: ToolsLayer()).toToolSettings(),
             power = (power ?: PowerLayer()).toPowerSettings(),
+            panic = panic.toPanicSettings(),
         )
     }
 
