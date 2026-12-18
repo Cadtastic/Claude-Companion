@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.shareIn
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Bluetooth devices connected right now, for the guard's home rule (F12,
@@ -92,13 +93,13 @@ class AndroidBluetoothPresence(context: Context, scope: CoroutineScope) : Blueto
             }
         val proxies = CopyOnWriteArrayList<Pair<Int, BluetoothProfile>>()
 
-        @Volatile var closed = false
+        val closed = AtomicBoolean(false)
         val seed =
             object : BluetoothProfile.ServiceListener {
                 // Only reached after permitted(); a later revocation throws and is caught.
                 @SuppressLint("MissingPermission")
                 override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                    if (closed) {
+                    if (closed.get()) {
                         // Connected after collection ended: nothing will close it later.
                         adapter?.closeProfileProxy(profile, proxy)
                         return
@@ -125,7 +126,7 @@ class AndroidBluetoothPresence(context: Context, scope: CoroutineScope) : Blueto
         adapter?.getProfileProxy(app, seed, BluetoothProfile.A2DP)
         adapter?.getProfileProxy(app, seed, BluetoothProfile.HEADSET)
         awaitClose {
-            closed = true
+            closed.set(true)
             app.unregisterReceiver(receiver)
             proxies.forEach { (profile, proxy) -> adapter?.closeProfileProxy(profile, proxy) }
         }
