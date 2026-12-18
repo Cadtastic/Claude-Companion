@@ -81,9 +81,14 @@ public class LayeredSettingsRepository(
                     { text -> SettingsLayer(reminders = decode(ReminderLayer.serializer(), text, "reminders.json")) },
                 "tools.json" to { text -> SettingsLayer(tools = decode(ToolsLayer.serializer(), text, "tools.json")) },
                 "power.json" to { text -> SettingsLayer(power = decode(PowerLayer.serializer(), text, "power.json")) },
+                "guard.json" to { text -> SettingsLayer(guard = decode(GuardLayer.serializer(), text, "guard.json")) },
                 "camerareport.json" to { text ->
                     SettingsLayer(cameraReport = decode(CameraReportLayer.serializer(), text, "camerareport.json"))
                 },
+                "roomcheck.json" to
+                    { text -> SettingsLayer(roomCheck = decode(RoomCheckLayer.serializer(), text, "roomcheck.json")) },
+                "alpr.json" to { text -> SettingsLayer(alpr = decode(AlprLayer.serializer(), text, "alpr.json")) },
+                "panic.json" to { text -> SettingsLayer(panic = decode(PanicLayer.serializer(), text, "panic.json")) },
                 "privacy.json" to
                     { text -> SettingsLayer(privacy = decode(PrivacyLayer.serializer(), text, "privacy.json")) },
             )

@@ -1,5 +1,6 @@
 package dev.companion.data.config
 
+import dev.companion.domain.model.AlprSettings
 import dev.companion.domain.model.BriefSettings
 import dev.companion.domain.model.Button
 import dev.companion.domain.model.CalendarSettings
@@ -8,6 +9,7 @@ import dev.companion.domain.model.CameraLens
 import dev.companion.domain.model.CameraMotorSettings
 import dev.companion.domain.model.CameraReportSettings
 import dev.companion.domain.model.CameraSettings
+import dev.companion.domain.model.CameraVendor
 import dev.companion.domain.model.CaptureSettings
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.DataSaverMode
@@ -15,9 +17,11 @@ import dev.companion.domain.model.DetectorModel
 import dev.companion.domain.model.DevAskSettings
 import dev.companion.domain.model.DevPagerSettings
 import dev.companion.domain.model.DimmingSettings
+import dev.companion.domain.model.DistanceUnits
 import dev.companion.domain.model.DockSettings
 import dev.companion.domain.model.Effort
 import dev.companion.domain.model.GestureSettings
+import dev.companion.domain.model.GuardSettings
 import dev.companion.domain.model.GuardedSense
 import dev.companion.domain.model.HistorySettings
 import dev.companion.domain.model.Integrations
@@ -25,6 +29,7 @@ import dev.companion.domain.model.KeyMap
 import dev.companion.domain.model.LookPrompt
 import dev.companion.domain.model.LookSettings
 import dev.companion.domain.model.Mode
+import dev.companion.domain.model.NamePattern
 import dev.companion.domain.model.NetworkSettings
 import dev.companion.domain.model.OutboxSettings
 import dev.companion.domain.model.PowerSettings
@@ -33,6 +38,7 @@ import dev.companion.domain.model.RedactionStyle
 import dev.companion.domain.model.RegionKind
 import dev.companion.domain.model.ReminderSettings
 import dev.companion.domain.model.RepoRef
+import dev.companion.domain.model.RoomCheckSettings
 import dev.companion.domain.model.SaverSettings
 import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechSettings
@@ -97,9 +103,47 @@ public object SettingsMerger {
         reminders = overlayReminders(base.reminders, top.reminders),
         tools = overlayTools(base.tools, top.tools),
         power = overlayPower(base.power, top.power),
+        guard = overlayGuard(base.guard, top.guard),
         cameraReport = overlayCameraReport(base.cameraReport, top.cameraReport),
+        roomCheck = overlayRoomCheck(base.roomCheck, top.roomCheck),
+        alpr = overlayAlpr(base.alpr, top.alpr),
+        panic = overlayPanic(base.panic, top.panic),
         privacy = overlayPrivacy(base.privacy, top.privacy),
     )
+
+    private fun overlayGuard(base: GuardLayer?, top: GuardLayer?): GuardLayer? {
+        if (base == null || top == null) return top ?: base
+        return GuardLayer(
+            enabled = top.enabled ?: base.enabled,
+            pauseWhenCritical = top.pauseWhenCritical ?: base.pauseWhenCritical,
+            pauseInSaver = top.pauseInSaver ?: base.pauseInSaver,
+            homeRadiusMeters = top.homeRadiusMeters ?: base.homeRadiusMeters,
+            exitHysteresisMeters = top.exitHysteresisMeters ?: base.exitHysteresisMeters,
+            maxFixAccuracyMeters = top.maxFixAccuracyMeters ?: base.maxFixAccuracyMeters,
+            homeCheckIntervalMs = top.homeCheckIntervalMs ?: base.homeCheckIntervalMs,
+            awayGraceMs = top.awayGraceMs ?: base.awayGraceMs,
+            features = if (base.features == null || top.features == null) {
+                top.features ?: base.features
+            } else {
+                base.features + top.features
+            },
+        )
+    }
+
+    private fun GuardLayer.toGuardSettings(): GuardSettings {
+        val defaults = GuardSettings()
+        return GuardSettings(
+            enabled = enabled ?: defaults.enabled,
+            pauseWhenCritical = pauseWhenCritical ?: defaults.pauseWhenCritical,
+            pauseInSaver = pauseInSaver ?: defaults.pauseInSaver,
+            homeRadiusMeters = homeRadiusMeters ?: defaults.homeRadiusMeters,
+            exitHysteresisMeters = exitHysteresisMeters ?: defaults.exitHysteresisMeters,
+            maxFixAccuracyMeters = maxFixAccuracyMeters ?: defaults.maxFixAccuracyMeters,
+            homeCheckIntervalMs = homeCheckIntervalMs ?: defaults.homeCheckIntervalMs,
+            awayGraceMs = awayGraceMs ?: defaults.awayGraceMs,
+            features = features ?: defaults.features,
+        )
+    }
 
     private fun overlayCameraReport(base: CameraReportLayer?, top: CameraReportLayer?): CameraReportLayer? {
         if (base == null || top == null) return top ?: base
@@ -193,6 +237,143 @@ public object SettingsMerger {
             ?: throw IllegalArgumentException(
                 "unknown $what '$value' (expected one of ${entries.joinToString { it.name.lowercase() }})",
             )
+    }
+
+    private fun overlayAlpr(base: AlprLayer?, top: AlprLayer?): AlprLayer? {
+        if (base == null || top == null) return top ?: base
+        return AlprLayer(
+            enabled = top.enabled ?: base.enabled,
+            overpassUrl = top.overpassUrl ?: base.overpassUrl,
+            areaRadiusMeters = top.areaRadiusMeters ?: base.areaRadiusMeters,
+            areaGridMeters = top.areaGridMeters ?: base.areaGridMeters,
+            edgeMarginMeters = top.edgeMarginMeters ?: base.edgeMarginMeters,
+            refreshAfterMs = top.refreshAfterMs ?: base.refreshAfterMs,
+            retryAfterMs = top.retryAfterMs ?: base.retryAfterMs,
+            refreshWhenSavingData = top.refreshWhenSavingData ?: base.refreshWhenSavingData,
+            alertDistanceMeters = top.alertDistanceMeters ?: base.alertDistanceMeters,
+            facingToleranceDegrees = top.facingToleranceDegrees ?: base.facingToleranceDegrees,
+            aheadToleranceDegrees = top.aheadToleranceDegrees ?: base.aheadToleranceDegrees,
+            alertWhenDirectionUnknown = top.alertWhenDirectionUnknown ?: base.alertWhenDirectionUnknown,
+            minHeadingMoveMeters = top.minHeadingMoveMeters ?: base.minHeadingMoveMeters,
+            headingStaleMs = top.headingStaleMs ?: base.headingStaleMs,
+            maxFixAccuracyMeters = top.maxFixAccuracyMeters ?: base.maxFixAccuracyMeters,
+            manufacturers = top.manufacturers ?: base.manufacturers,
+            speak = top.speak ?: base.speak,
+            notify = top.notify ?: base.notify,
+            units = top.units ?: base.units,
+            minIntervalMs = top.minIntervalMs ?: base.minIntervalMs,
+            maxIntervalMs = top.maxIntervalMs ?: base.maxIntervalMs,
+            travelSpeedKmh = top.travelSpeedKmh ?: base.travelSpeedKmh,
+            saverIntervalFactor = top.saverIntervalFactor ?: base.saverIntervalFactor,
+            maxCameras = top.maxCameras ?: base.maxCameras,
+        )
+    }
+
+    private fun AlprLayer.toAlprSettings(): AlprSettings {
+        val defaults = AlprSettings()
+        return AlprSettings(
+            enabled = enabled ?: defaults.enabled,
+            overpassUrl = overpassUrl?.trim()?.takeIf { it.isNotEmpty() } ?: defaults.overpassUrl,
+            areaRadiusMeters = areaRadiusMeters ?: defaults.areaRadiusMeters,
+            areaGridMeters = areaGridMeters ?: defaults.areaGridMeters,
+            edgeMarginMeters = edgeMarginMeters ?: defaults.edgeMarginMeters,
+            refreshAfterMs = refreshAfterMs ?: defaults.refreshAfterMs,
+            retryAfterMs = retryAfterMs ?: defaults.retryAfterMs,
+            refreshWhenSavingData = refreshWhenSavingData ?: defaults.refreshWhenSavingData,
+            alertDistanceMeters = alertDistanceMeters ?: defaults.alertDistanceMeters,
+            facingToleranceDegrees = facingToleranceDegrees ?: defaults.facingToleranceDegrees,
+            aheadToleranceDegrees = aheadToleranceDegrees ?: defaults.aheadToleranceDegrees,
+            alertWhenDirectionUnknown = alertWhenDirectionUnknown ?: defaults.alertWhenDirectionUnknown,
+            minHeadingMoveMeters = minHeadingMoveMeters ?: defaults.minHeadingMoveMeters,
+            headingStaleMs = headingStaleMs ?: defaults.headingStaleMs,
+            maxFixAccuracyMeters = maxFixAccuracyMeters ?: defaults.maxFixAccuracyMeters,
+            manufacturers = manufacturers?.map { it.trim() }?.filter { it.isNotEmpty() } ?: defaults.manufacturers,
+            speak = speak ?: defaults.speak,
+            notify = notify ?: defaults.notify,
+            units = units?.let(::distanceUnits) ?: defaults.units,
+            minIntervalMs = minIntervalMs ?: defaults.minIntervalMs,
+            maxIntervalMs = maxIntervalMs ?: defaults.maxIntervalMs,
+            travelSpeedKmh = travelSpeedKmh ?: defaults.travelSpeedKmh,
+            saverIntervalFactor = saverIntervalFactor ?: defaults.saverIntervalFactor,
+            maxCameras = maxCameras ?: defaults.maxCameras,
+        )
+    }
+
+    private fun distanceUnits(value: String): DistanceUnits = when (value.trim().lowercase()) {
+        "metric" -> DistanceUnits.METRIC
+        "imperial" -> DistanceUnits.IMPERIAL
+        else -> throw IllegalArgumentException("alpr units must be metric or imperial, not '$value'")
+    }
+
+    private fun overlayRoomCheck(base: RoomCheckLayer?, top: RoomCheckLayer?): RoomCheckLayer? {
+        if (base == null || top == null) return top ?: base
+        return RoomCheckLayer(
+            listenMs = top.listenMs ?: base.listenMs,
+            wifiScanTimeoutMs = top.wifiScanTimeoutMs ?: base.wifiScanTimeoutMs,
+            sendDiscoveryQueries = top.sendDiscoveryQueries ?: base.sendDiscoveryQueries,
+            explainWithClaude = top.explainWithClaude ?: base.explainWithClaude,
+            shareNamesWithClaude = top.shareNamesWithClaude ?: base.shareNamesWithClaude,
+            modeId = top.modeId ?: base.modeId,
+            maxTokens = top.maxTokens ?: base.maxTokens,
+            prompt = top.prompt ?: base.prompt,
+            nearSignalDbm = top.nearSignalDbm ?: base.nearSignalDbm,
+            vendors = top.vendors ?: base.vendors,
+            namePatterns = top.namePatterns ?: base.namePatterns,
+            videoServiceTypes = top.videoServiceTypes ?: base.videoServiceTypes,
+        )
+    }
+
+    private fun RoomCheckLayer.toRoomCheckSettings(): RoomCheckSettings {
+        val defaults = RoomCheckSettings()
+        return RoomCheckSettings(
+            listenMs = listenMs ?: defaults.listenMs,
+            wifiScanTimeoutMs = wifiScanTimeoutMs ?: defaults.wifiScanTimeoutMs,
+            sendDiscoveryQueries = sendDiscoveryQueries ?: defaults.sendDiscoveryQueries,
+            explainWithClaude = explainWithClaude ?: defaults.explainWithClaude,
+            shareNamesWithClaude = shareNamesWithClaude ?: defaults.shareNamesWithClaude,
+            modeId = modeId?.takeIf { it.isNotBlank() },
+            maxTokens = maxTokens ?: defaults.maxTokens,
+            prompt = prompt?.trim()?.takeIf { it.isNotEmpty() } ?: defaults.prompt,
+            nearSignalDbm = nearSignalDbm ?: defaults.nearSignalDbm,
+            vendors =
+            vendors?.map { vendor ->
+                require(vendor.name.isNotBlank()) { "roomCheck vendor name must not be blank" }
+                CameraVendor(
+                    name = vendor.name.trim(),
+                    strong = isStrong(vendor.confidence, "vendor ${vendor.name}"),
+                    ouis = vendor.ouis.map { it.trim().lowercase().replace('-', ':') }.toSet(),
+                )
+            } ?: defaults.vendors,
+            namePatterns =
+            namePatterns?.map { pattern ->
+                require(pattern.label.isNotBlank()) { "roomCheck name pattern label must not be blank" }
+                NamePattern(
+                    label = pattern.label.trim(),
+                    regex = pattern.regex,
+                    strong = isStrong(pattern.confidence, "pattern ${pattern.label}"),
+                )
+            } ?: defaults.namePatterns,
+            videoServiceTypes =
+            videoServiceTypes
+                ?.map { it.trim().lowercase().removeSuffix(".").removeSuffix(".local") }
+                ?.filter { it.isNotEmpty() }
+                ?.onEach { type ->
+                    require(SERVICE_TYPE.matches(type)) {
+                        "roomCheck videoServiceTypes entry '$type' must look like _name._tcp or _name._udp"
+                    }
+                }
+                ?.toSet()
+                ?: defaults.videoServiceTypes,
+        )
+    }
+
+    /** An RFC 6763 service type: an underscore label of up to 15 characters, then `_tcp` or `_udp`. */
+    private val SERVICE_TYPE = Regex("_[a-z0-9]([a-z0-9-]{0,14})\\._(tcp|udp)")
+
+    private fun isStrong(confidence: String, what: String): Boolean = when (confidence.trim().lowercase()) {
+        "strong" -> true
+        "weak" -> false
+        else -> throw IllegalArgumentException("roomCheck $what: confidence must be strong or weak, not '$confidence'")
     }
 
     private fun overlayPower(base: PowerLayer?, top: PowerLayer?): PowerLayer? {
@@ -524,7 +705,11 @@ public object SettingsMerger {
             reminders = (reminders ?: ReminderLayer()).toReminderSettings(),
             tools = (tools ?: ToolsLayer()).toToolSettings(),
             power = (power ?: PowerLayer()).toPowerSettings(),
+            guard = (guard ?: GuardLayer()).toGuardSettings(),
             cameraReport = (cameraReport ?: CameraReportLayer()).toCameraReportSettings(),
+            roomCheck = (roomCheck ?: RoomCheckLayer()).toRoomCheckSettings(),
+            alpr = (alpr ?: AlprLayer()).toAlprSettings(),
+            panic = panic.toPanicSettings(),
             privacy = (privacy ?: PrivacyLayer()).toPrivacySettings(),
         )
     }

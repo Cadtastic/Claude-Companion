@@ -8,6 +8,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Security guard (F12, ADR-0020): one switch (off, on, auto) for the
+  battery-heavy privacy and security features, under **⚙ Settings ›
+  Security guard**. Auto pauses them at home, recognised by home Wi-Fi, a
+  home Bluetooth device or a marked place, all sealed on the device. The
+  critical battery tier pauses the guard. Features join through
+  `GuardedFeature`; `config/guard.json` tunes timings and per-feature
+  switches ([guard.md](guard.md)).
+- Plate-reader alerts (F13, ADR-0027): the first guarded feature. A spoken
+  warning and a notification when you approach a licence plate reader
+  mapped in OpenStreetMap that is near, ahead and facing you. Cameras are
+  downloaded from an Overpass server for 25 km around a 5 km grid point
+  (never your position), kept sealed on the device for offline use and
+  refreshed weekly on Wi-Fi. Fix rate follows the nearest camera and the
+  power tier. `config/alpr.json` ([alpr.md](alpr.md)).
 - Report a camera (F15, ADR-0021): `:feature-camerareport` screen
   (**⚙ Settings › Report a camera**). Photograph a surveillance camera or
   ALPR; Claude classifies the photo into closed sets; the draft OpenStreetMap
@@ -17,6 +31,34 @@ All notable changes to this project are documented here. The format follows
   and a PTT confirmation. Anonymous notes, no photo upload, Claude never gets
   the location. `config/camerareport.json`
   ([camera-report.md](camera-report.md)).
+- Hotel room check (F18, ADR-0024): **⚙ Settings › Room check** scans
+  nearby Wi-Fi and listens for mDNS and SSDP on the joined network, flags
+  camera makers' access points, camera set-up hotspots, devices offering
+  video and look-alike networks, and has Claude explain the findings
+  without sending addresses. Lists of makers and patterns live in
+  `config/roomcheck.json`.
+
+- Panic and duress button (F17, ADR-0023, [panic.md](panic.md)): five quick
+  PTT presses on any screen start a five-second countdown (wheel, Cancel or
+  Back stops it), then an alert with your message, location, a map link and
+  battery goes to your own ntfy topics or JSON webhooks, followed by
+  location updates until you mark yourself safe. Data only: it never calls
+  or texts anyone, and every screen and message says so. Optional safe PIN,
+  a duress PIN that looks like "safe" but tells contacts and keeps updating
+  in secret, optional wipe of the launcher's data on duress, discreet mode,
+  and a test message. Contacts and PIN hashes sealed with their own Keystore
+  key; `config/panic.json`; `:feature-panic`.
+
+- Setup script (`scripts/r1-setup`, ADR-0025,
+  [setup-script.md](setup-script.md)): one resumable tool for the stock
+  backup, bootloader unlock, GSI flash, first-boot settings, security and
+  battery hardening and app installs. Dry-run mode, typed confirmation
+  before anything is erased, verified downloads, and pauses for the steps
+  only a person can do. PowerShell and bash launchers over one Python
+  package; CI tests it on Windows, macOS and Linux. It refuses to act when
+  two devices are attached (counted by line, so a shared placeholder serial
+  cannot hide one), re-asks if the device describes itself differently
+  after a mode switch, and does not trust a v3.1-only APK signature.
 
 - Photo privacy guard (F16, ADR-0022, [privacy.md](privacy.md)): faces and
   number plates are covered on the device before a Look photo is sent,

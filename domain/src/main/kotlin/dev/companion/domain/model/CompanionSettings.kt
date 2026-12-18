@@ -18,7 +18,11 @@ public data class CompanionSettings(
     val reminders: ReminderSettings = ReminderSettings(),
     val tools: ToolSettings = ToolSettings(),
     val power: PowerSettings = PowerSettings(),
+    val guard: GuardSettings = GuardSettings(),
     val cameraReport: CameraReportSettings = CameraReportSettings(),
+    val roomCheck: RoomCheckSettings = RoomCheckSettings(),
+    val alpr: AlprSettings = AlprSettings(),
+    val panic: PanicSettings = PanicSettings(),
     val privacy: PrivacyGuardSettings = PrivacyGuardSettings(),
 ) {
     init {
@@ -45,6 +49,9 @@ public data class CompanionSettings(
         }
         require(cameraReport.modeId == null || modes.any { it.id == cameraReport.modeId }) {
             "cameraReport modeId '${cameraReport.modeId}' is not a defined mode"
+        }
+        require(roomCheck.modeId == null || modes.any { it.id == roomCheck.modeId }) {
+            "roomCheck modeId '${roomCheck.modeId}' is not a defined mode"
         }
     }
 

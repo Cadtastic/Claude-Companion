@@ -42,9 +42,12 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenDebug: () -> Unit,
     onOpenReminders: () -> Unit,
+    onOpenGuard: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenTools: () -> Unit,
     onOpenCameraReport: () -> Unit,
+    onOpenRoomCheck: () -> Unit,
+    onOpenPanic: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val dial by viewModel.dial.collectAsStateWithLifecycle()
@@ -89,6 +92,30 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
             TextButton(onClick = onOpenPrivacy) { Text("Privacy guard") }
+        }
+
+        Section("Security guard") {
+            Text(
+                "One switch for the battery-heavy privacy and security features, with auto off at home.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenGuard) { Text("Security guard") }
+        }
+
+        Section("Room check") {
+            Text(
+                "Look for hidden cameras and fake Wi-Fi in a hotel room or rental.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenRoomCheck) { Text("Check this room") }
+        }
+
+        Section("Panic button") {
+            Text(
+                "Alert your own contacts over data with your location. Does not call 911.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenPanic) { Text("Set up panic button") }
         }
 
         Section("Your tools") {

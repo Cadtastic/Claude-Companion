@@ -26,7 +26,11 @@ public data class SettingsLayer(
     val reminders: ReminderLayer? = null,
     val tools: ToolsLayer? = null,
     val power: PowerLayer? = null,
+    val guard: GuardLayer? = null,
     val cameraReport: CameraReportLayer? = null,
+    val roomCheck: RoomCheckLayer? = null,
+    val alpr: AlprLayer? = null,
+    val panic: PanicLayer? = null,
     val privacy: PrivacyLayer? = null,
 )
 
@@ -324,6 +328,21 @@ public data class PowerLayer(
     val pauseRemindersWhenCritical: Boolean? = null,
 )
 
+/** `config/guard.json` (docs/configuration.md#security-guard, ADR-0020). Home rules are kept on the device. */
+@Serializable
+public data class GuardLayer(
+    val enabled: Boolean? = null,
+    val pauseWhenCritical: Boolean? = null,
+    val pauseInSaver: Boolean? = null,
+    val homeRadiusMeters: Int? = null,
+    val exitHysteresisMeters: Int? = null,
+    val maxFixAccuracyMeters: Int? = null,
+    val homeCheckIntervalMs: Long? = null,
+    val awayGraceMs: Long? = null,
+    /** Per-feature switches; a later layer overrides one feature at a time. */
+    val features: Map<String, Boolean>? = null,
+)
+
 /**
  * `config/camerareport.json` (docs/configuration.md#report-a-camera, ADR-0021).
  * An empty [modeId] means the default mode. A `null` [disclosure] or
@@ -343,6 +362,73 @@ public data class CameraReportLayer(
     val confirmTimeoutMs: Long? = null,
     val disclosure: String? = null,
     val hashtags: String? = null,
+)
+
+/**
+ * `config/roomcheck.json` (docs/configuration.md#room-check, ADR-0024). The
+ * lists ([vendors], [namePatterns], [videoServiceTypes]) replace the lower
+ * layer's list as a whole.
+ */
+@Serializable
+public data class RoomCheckLayer(
+    val listenMs: Long? = null,
+    val wifiScanTimeoutMs: Long? = null,
+    val sendDiscoveryQueries: Boolean? = null,
+    val explainWithClaude: Boolean? = null,
+    val shareNamesWithClaude: Boolean? = null,
+    val modeId: String? = null,
+    val maxTokens: Long? = null,
+    /** `null` keeps the built-in prompt. */
+    val prompt: String? = null,
+    val nearSignalDbm: Int? = null,
+    val vendors: List<CameraVendorLayer>? = null,
+    val namePatterns: List<NamePatternLayer>? = null,
+    val videoServiceTypes: List<String>? = null,
+)
+
+/** A camera or camera-chip maker. [confidence] is `strong` (makes cameras) or `weak` (also makes other things). */
+@Serializable
+public data class CameraVendorLayer(
+    val name: String,
+    val confidence: String = "strong",
+    val ouis: List<String> = emptyList(),
+)
+
+/** A case-insensitive regular expression matched against network and device names. */
+@Serializable
+public data class NamePatternLayer(val label: String, val regex: String, val confidence: String = "weak")
+
+/**
+ * `config/alpr.json` (docs/configuration.md#plate-reader-alerts, ADR-0027).
+ * [manufacturers] replaces the lower layer's list as a whole; [units] is
+ * `metric` or `imperial`.
+ */
+@Serializable
+public data class AlprLayer(
+    val enabled: Boolean? = null,
+    val overpassUrl: String? = null,
+    val areaRadiusMeters: Int? = null,
+    val areaGridMeters: Int? = null,
+    val edgeMarginMeters: Int? = null,
+    val refreshAfterMs: Long? = null,
+    val retryAfterMs: Long? = null,
+    val refreshWhenSavingData: Boolean? = null,
+    val alertDistanceMeters: Int? = null,
+    val facingToleranceDegrees: Int? = null,
+    val aheadToleranceDegrees: Int? = null,
+    val alertWhenDirectionUnknown: Boolean? = null,
+    val minHeadingMoveMeters: Int? = null,
+    val headingStaleMs: Long? = null,
+    val maxFixAccuracyMeters: Int? = null,
+    val manufacturers: List<String>? = null,
+    val speak: Boolean? = null,
+    val notify: Boolean? = null,
+    val units: String? = null,
+    val minIntervalMs: Long? = null,
+    val maxIntervalMs: Long? = null,
+    val travelSpeedKmh: Int? = null,
+    val saverIntervalFactor: Int? = null,
+    val maxCameras: Int? = null,
 )
 
 /** `config/privacy.json` (docs/configuration.md#privacy-guard, ADR-0022). Places are marked on the device only. */

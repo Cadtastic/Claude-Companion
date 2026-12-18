@@ -1,0 +1,15 @@
+{
+  "enabled": true,
+  "triggerPresses": 5,
+  "triggerWindowMs": 3000,
+  "countdownSeconds": 5,
+  "discreet": false,
+  "updateIntervalSeconds": 120,
+  "maxDurationMinutes": 60,
+  "fixTimeoutMs": 20000,
+  "retryDelayMs": 5000,
+  "maxRetryDelayMs": 60000,
+  "mapUrlTemplate": "https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=17/{lat}/{lon}",
+  "includeBattery": true,
+  "maxContacts": 5
+}

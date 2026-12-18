@@ -28,6 +28,7 @@ Secrets are never part of layers 1 or 2.
 | Dock calendar URL, username and password | Android Keystore-encrypted storage on the device, separate key | **⚙ Settings › Debug screen › Calendar** ([dock.md](dock.md#set-up-a-calendar)) |
 | Tool server addresses, tokens and per-tool permissions | Same as above, under their own key | **⚙ Settings › Set up tools** ([Your tools](#your-tools)) |
 | Dev pager GitHub token | Android Keystore-encrypted storage on the device, separate key | **Dev** › **Set up**, or **⚙ Settings › Debug screen › Dev pager setup** ([dev-pager.md](dev-pager.md#set-it-up)) |
+| Panic contacts (URLs, tokens), message, and safe and duress PIN hashes | Android Keystore-encrypted storage on the device, separate key | **⚙ Settings › Panic button** ([panic.md](panic.md#set-it-up)) |
 
 - Never put keys in `gradle.properties`, `local.properties`, `BuildConfig` or
   source. They are excluded from Android backups.
@@ -600,6 +601,187 @@ system battery saver on), **critical** at or below `criticalBelowPercent`.
 | `followSystemSaver` | `true` | The system battery saver also means saver. |
 | `pauseRemindersWhenCritical` | `true` | In critical, location reminders stop asking for fixes until the battery recovers or the charger is plugged in. |
 
+## Room check
+
+`config/roomcheck.json` tunes the hotel room check
+([ADR-0024](adr/0024-hotel-room-check.md), [roomcheck.md](roomcheck.md)).
+Fields override one by one; the three lists replace the lower layer's list
+as a whole.
+
+```json
+{
+  "listenMs": 6000,
+  "wifiScanTimeoutMs": 10000,
+  "sendDiscoveryQueries": true,
+  "explainWithClaude": true,
+  "shareNamesWithClaude": false,
+  "modeId": null,
+  "maxTokens": 700,
+  "nearSignalDbm": -55,
+  "videoServiceTypes": ["_rtsp._tcp", "_axis-video._tcp", "_psia._tcp"],
+  "namePatterns": [
+    { "label": "EZVIZ camera set-up hotspot", "regex": "^EZVIZ_", "confidence": "strong" }
+  ],
+  "vendors": [
+    { "name": "Hikvision", "confidence": "strong", "ouis": ["00:bc:99", "04:03:12"] }
+  ]
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `listenMs` | `6000` | How long to listen for mDNS and SSDP on the joined network (1000 to 60000). |
+| `wifiScanTimeoutMs` | `10000` | How long to wait for a fresh Wi-Fi scan before using Android's latest results. |
+| `sendDiscoveryQueries` | `true` | Send one mDNS query and one SSDP M-SEARCH (standard multicast discovery). `false` listens only and misses quiet devices. |
+| `explainWithClaude` | `true` | Ask Claude to explain the findings after each check. |
+| `shareNamesWithClaude` | `false` | Include network and device names in that request. MAC and IP addresses are never sent. |
+| `modeId` | `null` | Mode whose model and effort explain the report; `null` uses the default mode. |
+| `maxTokens` | `700` | Length limit of the explanation. |
+| `prompt` | built in | System prompt for the explanation; omit to keep the built-in one. |
+| `nearSignalDbm` | `-55` | At or above this signal a network is described as very close. |
+| `videoServiceTypes` | RTSP, Axis, PSIA | mDNS service types that mean live video. HomeKit cameras and doorbells are always recognised. |
+| `namePatterns` | see file | `label`, case-insensitive `regex` and `confidence` (`strong` or `weak`), matched against network names, device names and SSDP server strings. |
+| `vendors` | see file | Maker `name`, `confidence` (`strong` for camera makers, `weak` for chip or smart-home makers) and IEEE `ouis` as `aa:bb:cc`. |
+
+## Security guard
+
+`config/guard.json` tunes the security guard, the master switch for
+battery-heavy privacy and security features
+([ADR-0020](adr/0020-security-guard-master-switch.md), [guard.md](guard.md)).
+The switch position and the home rules (place, Wi-Fi names, Bluetooth
+devices) are personal: they are set on the device and never belong here.
+
+```json
+{
+  "enabled": true,
+  "pauseWhenCritical": true,
+  "pauseInSaver": false,
+  "homeRadiusMeters": 150,
+  "exitHysteresisMeters": 50,
+  "maxFixAccuracyMeters": 200,
+  "homeCheckIntervalMs": 300000,
+  "awayGraceMs": 120000,
+  "features": {}
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `enabled` | `true` | `false` removes the guard and every guarded feature, whatever the switch says. |
+| `pauseWhenCritical` | `true` | Pause guarded features in the critical power tier ([Power](#power)). |
+| `pauseInSaver` | `false` | Also pause them in the saver tier. |
+| `homeRadiusMeters` | `150` | Radius given to a home marked with **Mark here as home** (50 to 5000). |
+| `exitHysteresisMeters` | `50` | A fix must be this far beyond the radius, after its own error, to count as away. |
+| `maxFixAccuracyMeters` | `200` | Fixes less accurate than this never change home presence. |
+| `homeCheckIntervalMs` | `300000` | How often to check the home place with a low-power fix, only while Wi-Fi and Bluetooth don't already say home. At least 30000. |
+| `awayGraceMs` | `120000` | How long home Wi-Fi or Bluetooth must stay gone before it no longer counts as home. |
+| `features` | `{}` | Per-feature switches by feature id, for example `{ "alpr": false }`. A feature not listed is on. |
+
+## Plate-reader alerts
+
+`config/alpr.json` tunes plate-reader alerts (F13,
+[ADR-0027](adr/0027-plate-reader-camera-alerts.md), [alpr.md](alpr.md)).
+They run as the guarded feature `alpr`: the [security guard](#security-guard)
+decides when, and `guard.json` `"features": { "alpr": false }` turns them
+off without touching this file.
+
+```json
+{
+  "enabled": true,
+  "overpassUrl": "https://overpass-api.de/api/interpreter",
+  "areaRadiusMeters": 25000,
+  "areaGridMeters": 5000,
+  "edgeMarginMeters": 5000,
+  "refreshAfterMs": 604800000,
+  "retryAfterMs": 1800000,
+  "refreshWhenSavingData": false,
+  "alertDistanceMeters": 400,
+  "facingToleranceDegrees": 60,
+  "aheadToleranceDegrees": 60,
+  "alertWhenDirectionUnknown": true,
+  "minHeadingMoveMeters": 20,
+  "headingStaleMs": 60000,
+  "maxFixAccuracyMeters": 50,
+  "manufacturers": [],
+  "speak": true,
+  "notify": true,
+  "units": "imperial",
+  "minIntervalMs": 3000,
+  "maxIntervalMs": 120000,
+  "travelSpeedKmh": 110,
+  "saverIntervalFactor": 2,
+  "maxCameras": 5000
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `enabled` | `true` | `false` turns plate-reader alerts off, whatever the guard says. |
+| `overpassUrl` | `https://overpass-api.de/api/interpreter` | Overpass API endpoint for OpenStreetMap data. HTTPS only; set a mirror or your own server. |
+| `areaRadiusMeters` | `25000` | Radius of the area downloaded and cached (2000 to 100000). |
+| `areaGridMeters` | `5000` | The area's centre is snapped to a grid this coarse, so the server never sees your position. `0` sends your exact position. At most half the radius. |
+| `edgeMarginMeters` | `5000` | Download a new area once you are this close to the cached one's edge. Must be below radius minus grid. |
+| `refreshAfterMs` | `604800000` | A cached area older than this (7 days) is refreshed. At least one hour. |
+| `retryAfterMs` | `1800000` | After any download attempt, wait this long before the next. At least one minute. |
+| `refreshWhenSavingData` | `false` | Also refresh a stale area while the data saver is on ([Network](#network)). A missing area is always fetched when online. |
+| `alertDistanceMeters` | `400` | Warn when a camera is this close (50 to 3000). |
+| `facingToleranceDegrees` | `60` | A camera faces you when its mapped direction is within this many degrees of the line to you. `180` ignores direction. |
+| `aheadToleranceDegrees` | `60` | A camera is ahead when it is within this many degrees of your direction of travel. `180` ignores it. |
+| `alertWhenDirectionUnknown` | `true` | Also warn about cameras with no mapped direction. |
+| `minHeadingMoveMeters` | `20` | Move at least this far (and more than the fixes' error) before a direction of travel is worked out. |
+| `headingStaleMs` | `60000` | Forget the direction of travel after this long without moving. |
+| `maxFixAccuracyMeters` | `50` | Fixes less accurate than this are ignored. |
+| `manufacturers` | `[]` | Only warn about these makers (case-insensitive, part of the name, for example `["Flock"]`). Empty means all. A layer's list replaces the one below. |
+| `speak` | `true` | Read warnings aloud. |
+| `notify` | `true` | Also show a notification. |
+| `units` | `imperial` | `imperial` (feet, miles) or `metric` (metres, kilometres) for spoken distances. |
+| `minIntervalMs` | `3000` | Shortest time between fixes, near a camera. At least 1000. |
+| `maxIntervalMs` | `120000` | Longest time between fixes, when every camera is far away or none is known. |
+| `travelSpeedKmh` | `110` | Fastest assumed speed; sets how soon a far camera could be reached. |
+| `saverIntervalFactor` | `2` | How much longer the fix interval is in the power saver tier (1 to 10). |
+| `maxCameras` | `5000` | Cameras kept per area, nearest first. |
+
+## Panic button
+
+`config/panic.json` sets the panic and duress button's policy (F17,
+[ADR-0023](adr/0023-panic-and-duress-button.md), [panic.md](panic.md)).
+Contacts, URLs, tokens, the message and PINs are never configuration: they
+are entered on the device and sealed there.
+
+```json
+{
+  "enabled": true,
+  "triggerPresses": 5,
+  "triggerWindowMs": 3000,
+  "countdownSeconds": 5,
+  "discreet": false,
+  "updateIntervalSeconds": 120,
+  "maxDurationMinutes": 60,
+  "fixTimeoutMs": 20000,
+  "retryDelayMs": 5000,
+  "maxRetryDelayMs": 60000,
+  "mapUrlTemplate": "https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=17/{lat}/{lon}",
+  "includeBattery": true,
+  "maxContacts": 5
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `enabled` | `true` | Off ignores the PTT trigger. Setup, tests and **Start a real alert** still work. |
+| `triggerPresses` | `5` | PTT presses that start the countdown (4 to 10). |
+| `triggerWindowMs` | `3000` | The presses must all fall within this time (500 to 10000). |
+| `countdownSeconds` | `5` | Time to cancel before anything is sent (0 to 60). 0 sends at once. |
+| `discreet` | `false` | No vibration, a dark countdown, no alert screen once sent, and a neutral notification. |
+| `updateIntervalSeconds` | `120` | Time between location updates (30 to 3600). |
+| `maxDurationMinutes` | `60` | Updates stop after this long, with an "updates stopped" message (1 to 1440). |
+| `fixTimeoutMs` | `20000` | How long each update waits for a location fix (1000 to 120000). The first alert waits at most 3 s. |
+| `retryDelayMs` | `5000` | First retry delay for a contact that can't be reached; it doubles each time. |
+| `maxRetryDelayMs` | `60000` | Longest retry delay (up to 600000). |
+| `mapUrlTemplate` | OpenStreetMap | Link sent with a location; `{lat}` and `{lon}` are replaced. Must be `https://`; empty sends no link. |
+| `includeBattery` | `true` | Add the battery level to messages. |
+| `maxContacts` | `5` | Most contacts (1 to 20). |
+
 ## Your tools
 
 `config/tools.json` sets the policy for F10 ([tools.md](tools.md),
@@ -685,6 +867,8 @@ Before you push your fork, make sure you have not committed:
   instead.
 - Coordinates or names of your places. Location reminders save them on the
   device only.
+- Home Wi-Fi names or Bluetooth addresses. The security guard saves them on
+  the device only.
 
 The `.gitignore` covers the file types above, but it cannot catch secrets
 pasted into source or docs.

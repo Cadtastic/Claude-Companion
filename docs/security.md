@@ -38,7 +38,9 @@ it and has time can get at what's on it.
 ## Hardening checklist
 
 Do these after [flashing](flashing.md). Each one is optional, but the defaults
-in this repo assume all of them.
+in this repo assume all of them. The [setup script](setup-script.md) applies the
+ones `adb` can set (scanning, screen timeout, private DNS, Bluetooth, USB
+debugging) and lists the rest for you to do by hand.
 
 ### Image and apps
 
@@ -124,6 +126,14 @@ in this repo assume all of them.
 - Places, reminders and presence are sealed with their own Keystore key and
   are not in backups. Claude sees place names, never coordinates, and no
   geocoding service is used ([ADR-0017](adr/0017-location-reminders.md)).
+
+### Plate-reader alerts
+
+- The map server gets a circle around a point on a 5 km grid, never your
+  position, plus the device's IP address. The downloaded copy is sealed with
+  its own key and not in backups. Claude is not involved. See
+  [alpr.md](alpr.md#privacy) and
+  [ADR-0027](adr/0027-plate-reader-camera-alerts.md).
 
 ### Report a camera
 
