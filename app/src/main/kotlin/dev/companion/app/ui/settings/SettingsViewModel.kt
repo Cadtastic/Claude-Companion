@@ -1,0 +1,71 @@
+package dev.companion.app.ui.settings
+
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.companion.domain.mode.DialPosition
+import dev.companion.domain.mode.ModeDial
+import dev.companion.domain.model.HistorySettings
+import dev.companion.domain.port.SettingsRepository
+import dev.companion.domain.usecase.ClearHistory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+private const val TAG = "Companion"
+
+/** Backs the settings screen: pick a mode by touch and clear conversation history. */
+@HiltViewModel
+class SettingsViewModel
+@Inject
+constructor(
+    settings: SettingsRepository,
+    private val modeDial: ModeDial,
+    private val clearHistory: ClearHistory,
+) : ViewModel() {
+    val dial: StateFlow<DialPosition?> =
+        modeDial.position.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    val history: StateFlow<HistorySettings?> =
+        settings.settings
+            .map<_, HistorySettings?> { it.history }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    private val mutableClearing = MutableStateFlow(ClearState.IDLE)
+    val clearing: StateFlow<ClearState> = mutableClearing.asStateFlow()
+
+    fun selectMode(modeId: String) {
+        viewModelScope.launch { modeDial.select(modeId) }
+    }
+
+    fun clearHistory() {
+        if (mutableClearing.value == ClearState.CLEARING) return
+        mutableClearing.value = ClearState.CLEARING
+        viewModelScope.launch {
+            mutableClearing.value =
+                try {
+                    clearHistory.invoke()
+                    ClearState.CLEARED
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // UI boundary: a storage or Keystore failure must be reported, not crash the HOME app.
+                    Log.w(TAG, "Could not clear history: ${e.javaClass.simpleName}")
+                    ClearState.FAILED
+                }
+        }
+    }
+
+    enum class ClearState { IDLE, CLEARING, CLEARED, FAILED }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}

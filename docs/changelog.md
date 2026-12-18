@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Mode dial (F3): the scroll wheel steps through the modes in
+  `config/modes.json` on the walkie-talkie screen, the next PTT press uses the
+  mode shown, and the pick survives restarts. The mode is shown in the header
+  and flashes large on each change; Look uses it unless `look.modeId` pins a
+  mode. New default modes **Coder** and **Coach**. `ModeDial` use case and
+  `ModeSelectionStore` port.
+- Settings screen (**⚙**): pick a mode by touch, clear conversation history
+  with a confirmation (`ClearHistory` use case), and reach the debug screen.
+
 - Conversation history that survives restarts (F1, PRD FR-5): Room 3 database,
   each message sealed with AES-256-GCM under a Keystore key, 7-day and
   100-message retention by default, images not saved unless enabled,

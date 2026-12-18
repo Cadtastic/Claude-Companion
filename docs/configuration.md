@@ -23,7 +23,7 @@ Secrets are never part of layers 1 or 2.
 
 | Secret | Where it lives | How to set it |
 |--------|----------------|---------------|
-| Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (a Settings screen comes later) |
+| Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (**⚙ Settings › Debug screen**) |
 | Other tokens (code host, proxy) | Same as above | Settings → Integrations |
 
 - Never put keys in `gradle.properties`, `local.properties`, `BuildConfig` or
@@ -61,8 +61,10 @@ name and number.
 
 ## Modes and models
 
-`config/modes.json` defines the modes shown on the mode dial (F3). Model IDs
-are plain strings, so new Claude models need no code change.
+`config/modes.json` defines the modes shown on the mode dial (F3), in dial
+order. Model IDs are plain strings, so new Claude models need no code change.
+The repo ships **Quick**, **Deep**, **Coder** and **Coach**; replace them
+with your own.
 
 ```json
 {
@@ -86,6 +88,10 @@ are plain strings, so new Claude models need no code change.
 
 A layer that lists `modes` replaces the whole list, so your fork's modes are
 exactly the ones you wrote.
+
+`defaultMode` is used until a mode is picked on the dial. The pick is stored
+on the device (only its ID) and survives restarts; if you later remove that
+mode from the config, the dial falls back to `defaultMode`.
 
 ## Speech
 
@@ -220,7 +226,8 @@ card, and which mode answers them.
 }
 ```
 
-- `modeId` names a mode from `modes.json`; empty uses the default mode.
+- `modeId` names a mode from `modes.json`; empty uses the mode picked on the
+  mode dial (F3).
 - A layer that lists `prompts` replaces the whole list. `label` is what the
   card shows; `question` is what Claude receives with the photo.
 
