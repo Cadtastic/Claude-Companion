@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Location reminders (F11): `:feature-reminders` screen (**⚙ Settings ›
+  Places and reminders**). Say "remember this place as the gym", "when I get
+  to the gym, remind me to stretch" or "when I leave here, remind me to take
+  my keys". Claude reads the request from the words and place names only;
+  places are saved from a local fix, sealed with their own Keystore key, and
+  watched by a foreground service over the platform `LocationManager` with a
+  battery-aware polling policy, hysteresis and no Google services.
+  `config/reminders.json` (ADR-0017, [reminders.md](reminders.md)).
 - Voice capture (F9): `:feature-capture` screen (**Note** on the
   walkie-talkie screen). Hold PTT and ramble; Claude turns it into tasks and
   notes that go to the configured sinks: an encrypted list on the device, an
