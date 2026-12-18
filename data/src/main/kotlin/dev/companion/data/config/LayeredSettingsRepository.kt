@@ -33,11 +33,17 @@ public class LayeredSettingsRepository(
     override val settings: Flow<CompanionSettings> =
         overrideStore.overrides.map { overrideJson ->
             val base = listOf(BuiltInDefaults.layer) + repoLayers()
-            try {
-                SettingsMerger.merge(base + SettingsMerger.parse(overrideJson))
-            } catch (e: ConfigException) {
-                onInvalidOverride(e)
-                SettingsMerger.merge(base)
+            // Validate the shipped defaults on their own first, so their errors are never blamed on the device.
+            val defaults = SettingsMerger.merge(base)
+            if (overrideJson.isNullOrBlank()) {
+                defaults
+            } else {
+                try {
+                    SettingsMerger.merge(base + SettingsMerger.parse(overrideJson))
+                } catch (e: ConfigException) {
+                    onInvalidOverride(e)
+                    defaults
+                }
             }
         }
 

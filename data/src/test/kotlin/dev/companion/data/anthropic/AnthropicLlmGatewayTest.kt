@@ -155,6 +155,32 @@ class AnthropicLlmGatewayTest {
         assertEquals(0, server.requestCount)
     }
 
+    @Test
+    fun `an error event inside the stream maps to its type`() = runTest {
+        val body =
+            event(
+                "error",
+                """{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}""",
+            )
+        server.enqueue(MockResponse().setHeader("content-type", "text/event-stream").setBody(body))
+
+        assertEquals(listOf<ChatDelta>(ChatDelta.Failed(LlmError.Overloaded)), gateway.stream(request).toList())
+    }
+
+    @Test
+    fun `malformed stream data fails instead of throwing`() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setHeader("content-type", "text/event-stream")
+                .setBody(event("message_start", "{ not json")),
+        )
+
+        val deltas = gateway.stream(request).toList()
+
+        assertEquals(1, deltas.size)
+        assertTrue(deltas.single() is ChatDelta.Failed)
+    }
+
     private fun textEvents(vararg chunks: String): List<String> = chunks.map { chunk ->
         event(
             "content_block_delta",

@@ -1,13 +1,16 @@
 package dev.companion.data.anthropic
 
 import com.anthropic.core.http.StreamResponse
+import com.anthropic.errors.AnthropicException
 import com.anthropic.errors.AnthropicIoException
 import com.anthropic.errors.AnthropicServiceException
 import com.anthropic.errors.BadRequestException
 import com.anthropic.errors.OverloadedException
 import com.anthropic.errors.PermissionDeniedException
 import com.anthropic.errors.RateLimitException
+import com.anthropic.errors.SseException
 import com.anthropic.errors.UnauthorizedException
+import com.anthropic.models.ErrorType
 import com.anthropic.models.beta.AnthropicBeta
 import com.anthropic.models.beta.messages.BetaBase64ImageSource
 import com.anthropic.models.beta.messages.BetaContentBlockParam
@@ -30,6 +33,7 @@ import dev.companion.domain.port.LlmGateway
 import dev.companion.domain.port.SecretStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -63,7 +67,15 @@ public class AnthropicLlmGateway(
         val failure =
             try {
                 val client = clients.client(apiKey, baseUrl()?.takeIf { it.isNotBlank() })
-                client.beta().messages().createStreaming(request.toParams()).use { emitStream(it) }
+                client.beta().messages().createStreaming(request.toParams()).use { response ->
+                    // Reading the stream blocks on the socket; closing it unblocks the read when the collector cancels.
+                    val closeOnCancel = currentCoroutineContext()[Job]?.invokeOnCompletion { response.close() }
+                    try {
+                        emitStream(response)
+                    } finally {
+                        closeOnCancel?.dispose()
+                    }
+                }
                 null
             } catch (e: AnthropicServiceException) {
                 e.toLlmError()
@@ -71,6 +83,9 @@ public class AnthropicLlmGateway(
                 LlmError.Network
             } catch (e: java.io.IOException) {
                 LlmError.Network
+            } catch (e: AnthropicException) {
+                // Malformed stream data or other SDK failures: never let them escape the flow.
+                LlmError.Unknown(e.message ?: e.javaClass.simpleName)
             }
         if (failure != null) emit(ChatDelta.Failed(failure))
     }.flowOn(ioDispatcher)
@@ -168,9 +183,19 @@ private fun BetaStopReason.toDomain(): StopReason = when (this) {
 }
 
 private fun AnthropicServiceException.toLlmError(): LlmError = when (this) {
+    // Errors sent inside an HTTP 200 event stream carry only their error type.
+    is SseException -> errorType().map { it.toLlmError(this) }.orElse(LlmError.Unknown(message ?: "stream error"))
     is UnauthorizedException, is PermissionDeniedException -> LlmError.Unauthorized
     is RateLimitException -> LlmError.RateLimited
     is OverloadedException -> LlmError.Overloaded
     is BadRequestException -> LlmError.InvalidRequest(apiMessage().orElse("bad request"))
     else -> LlmError.Unknown("HTTP ${statusCode()}: ${apiMessage().orElse("unexpected error")}")
+}
+
+private fun ErrorType.toLlmError(source: AnthropicServiceException): LlmError = when (this) {
+    ErrorType.OVERLOADED_ERROR -> LlmError.Overloaded
+    ErrorType.RATE_LIMIT_ERROR -> LlmError.RateLimited
+    ErrorType.AUTHENTICATION_ERROR, ErrorType.PERMISSION_ERROR -> LlmError.Unauthorized
+    ErrorType.INVALID_REQUEST_ERROR -> LlmError.InvalidRequest(source.apiMessage().orElse("invalid request"))
+    else -> LlmError.Unknown(source.apiMessage().orElse(asString()))
 }

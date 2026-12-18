@@ -23,7 +23,7 @@ Secrets are never part of layers 1 or 2.
 
 | Secret | Where it lives | How to set it |
 |--------|----------------|---------------|
-| Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup or Settings → Claude |
+| Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (a Settings screen comes later) |
 | Other tokens (code host, proxy) | Same as above | Settings → Integrations |
 
 - Never put keys in `gradle.properties`, `local.properties`, `BuildConfig` or
@@ -51,7 +51,10 @@ device in Settings → Hardware, which includes a "press a button" capture tool.
 Community reports say the wheel arrives as volume keys on the GSI; PTT is
 unconfirmed.
 
-`KEYCODE_TBD` (or an empty string) means "not mapped yet". A key code can be
+`KEYCODE_TBD` (or an empty string) means "not mapped yet". Each key code can
+be bound to one button only: if an on-device override would bind a code that
+another layer already gives to a different button, the whole override is
+rejected and logged. Unmap the other button in the same override. A key code can be
 given by name (`KEYCODE_CAMERA`) or by number (`27`). To find a button's code,
 open the launcher's debug screen and press the button: **Last key** shows its
 name and number.

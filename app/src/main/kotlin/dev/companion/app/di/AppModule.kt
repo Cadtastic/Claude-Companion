@@ -29,11 +29,13 @@ import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.usecase.AskClaude
 import dev.companion.hardware.AndroidKeyInputSource
 import dev.companion.hardware.PlaceholderCameraPort
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
@@ -58,13 +60,16 @@ object AppModule {
     @Provides
     @Singleton
     @ApplicationScope
-    fun applicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    fun applicationScope(): CoroutineScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default +
+            // A HOME app that crashes on start becomes a crash loop: log background failures instead.
+            CoroutineExceptionHandler { _, e -> Log.e(TAG, "Background task failed", e) },
+    )
 
     @Provides
     @Singleton
-    fun settingsOverrideStore(
-        @ApplicationContext context: Context,
-    ): SettingsOverrideStore = DataStoreSettingsOverrideStore(context.settingsDataStore)
+    fun settingsOverrideStore(@ApplicationContext context: Context): SettingsOverrideStore =
+        DataStoreSettingsOverrideStore(context.settingsDataStore)
 
     @Provides
     @Singleton
@@ -79,7 +84,12 @@ object AppModule {
                 overrideStore = overrides,
                 onInvalidOverride = { Log.w(TAG, "Ignoring invalid on-device settings: ${it.message}") },
             )
-        val shared = layered.settings.shareIn(scope, SharingStarted.Eagerly, replay = 1)
+        // Shipped defaults are validated by unit tests in CI, so a failure here is unexpected:
+        // log it rather than crash the launcher.
+        val shared =
+            layered.settings
+                .catch { e -> Log.e(TAG, "Could not load settings", e) }
+                .shareIn(scope, SharingStarted.Eagerly, replay = 1)
         return object : SettingsRepository {
             override val settings: Flow<CompanionSettings> = shared
         }
@@ -87,20 +97,14 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun secretStore(
-        @ApplicationContext context: Context,
-    ): SecretStore = KeystoreSecretStore(context.secretsDataStore)
+    fun secretStore(@ApplicationContext context: Context): SecretStore = KeystoreSecretStore(context.secretsDataStore)
 
     @Provides
     @Singleton
-    fun llmGateway(
-        secrets: SecretStore,
-        settings: SettingsRepository,
-    ): LlmGateway =
-        AnthropicLlmGateway(
-            secrets = secrets,
-            baseUrl = { settings.settings.first().integrations.proxyBaseUrl },
-        )
+    fun llmGateway(secrets: SecretStore, settings: SettingsRepository): LlmGateway = AnthropicLlmGateway(
+        secrets = secrets,
+        baseUrl = { settings.settings.first().integrations.proxyBaseUrl },
+    )
 
     // Process-lifetime history until Room-backed persistence lands with F1 (M3).
     @Provides
@@ -108,21 +112,17 @@ object AppModule {
     fun conversationRepository(): ConversationRepository = InMemoryConversationRepository()
 
     @Provides
-    fun askClaude(
-        llm: LlmGateway,
-        conversations: ConversationRepository,
-        settings: SettingsRepository,
-    ): AskClaude = AskClaude(llm, conversations, settings)
+    fun askClaude(llm: LlmGateway, conversations: ConversationRepository, settings: SettingsRepository): AskClaude =
+        AskClaude(llm, conversations, settings)
 
     @Provides
     @Singleton
     fun androidKeyInputSource(
         settings: SettingsRepository,
         @ApplicationScope scope: CoroutineScope,
-    ): AndroidKeyInputSource =
-        AndroidKeyInputSource().also { source ->
-            scope.launch { settings.settings.collect { source.updateKeyMap(it.keyMap) } }
-        }
+    ): AndroidKeyInputSource = AndroidKeyInputSource().also { source ->
+        scope.launch { settings.settings.collect { source.updateKeyMap(it.keyMap) } }
+    }
 
     @Provides
     @Singleton
@@ -135,12 +135,11 @@ object AppModule {
         simulated: SimulatedButtonSource,
         settings: SettingsRepository,
         @ApplicationScope scope: CoroutineScope,
-    ): HardwareInput =
-        GestureHardwareInput(
-            sources = listOf(keys.buttons, simulated.buttons),
-            keyMap = settings.settings.map { it.keyMap },
-            scope = scope,
-        )
+    ): HardwareInput = GestureHardwareInput(
+        sources = listOf(keys.buttons, simulated.buttons),
+        keyMap = settings.settings.map { it.keyMap },
+        scope = scope,
+    )
 
     // Placeholder until the CameraX adapter lands with F2 (M4).
     @Provides

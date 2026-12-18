@@ -2,15 +2,18 @@ package dev.companion.domain.usecase
 
 import dev.companion.domain.model.ChatDelta
 import dev.companion.domain.model.ChatRequest
+import dev.companion.domain.model.ContentPart
 import dev.companion.domain.model.Message
 import dev.companion.domain.model.Mode
 import dev.companion.domain.model.Role
 import dev.companion.domain.port.ConversationRepository
 import dev.companion.domain.port.LlmGateway
 import dev.companion.domain.port.SettingsRepository
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
 
 /**
  * Sends a user message to Claude using the active [Mode] and recent history,
@@ -35,19 +38,37 @@ public class AskClaude(
             require(message.role == Role.USER) { "AskClaude sends user messages only" }
             val current = settings.settings.first()
             val mode = modeId?.let(current::mode) ?: current.defaultMode
-            val history = conversations.get(conversationId)?.recent(historyLimit).orEmpty()
+            val history =
+                conversations
+                    .get(conversationId)
+                    ?.recent(historyLimit)
+                    .orEmpty()
+                    .map { it.withoutImages() }
             val request = mode.toRequest(trimToUserFirst(history + message))
 
             val answer = StringBuilder()
             llm.stream(request).collect { delta ->
                 if (delta is ChatDelta.Text) answer.append(delta.text)
                 if (delta is ChatDelta.Completed && answer.isNotEmpty()) {
-                    conversations.append(conversationId, message)
-                    conversations.append(conversationId, Message.assistant(answer.toString()))
+                    // Both turns or neither: a cancellation between the two writes must not orphan the user turn.
+                    withContext(NonCancellable) {
+                        conversations.append(conversationId, message)
+                        conversations.append(conversationId, Message.assistant(answer.toString()))
+                    }
                 }
                 emit(delta)
             }
         }
+
+    /**
+     * Earlier images are not re-sent: they cost tokens and latency on every turn.
+     * The conversation keeps them; only the outgoing history is slimmed.
+     */
+    private fun Message.withoutImages(): Message {
+        if (content.none { it is ContentPart.Image }) return this
+        val parts = content.map { if (it is ContentPart.Image) ContentPart.Text(IMAGE_PLACEHOLDER) else it }
+        return copy(content = parts)
+    }
 
     private fun trimToUserFirst(messages: List<Message>): List<Message> = messages.dropWhile { it.role != Role.USER }
 
@@ -63,5 +84,7 @@ public class AskClaude(
     public companion object {
         /** Messages of history sent with each request; small to suit short voice exchanges. */
         public const val DEFAULT_HISTORY_LIMIT: Int = 20
+
+        internal const val IMAGE_PLACEHOLDER: String = "[image shared earlier]"
     }
 }

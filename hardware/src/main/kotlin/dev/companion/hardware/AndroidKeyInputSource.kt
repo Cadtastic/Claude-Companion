@@ -49,9 +49,5 @@ class AndroidKeyInputSource {
     }
 
     /** A physical key as Android reports it. */
-    data class RawKey(
-        val name: String,
-        val code: Int,
-        val action: ButtonInput.Action,
-    )
+    data class RawKey(val name: String, val code: Int, val action: ButtonInput.Action)
 }

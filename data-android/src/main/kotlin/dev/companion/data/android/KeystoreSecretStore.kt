@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.companion.domain.port.SecretStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.security.GeneralSecurityException
 import java.security.KeyStore
@@ -27,25 +29,33 @@ import javax.crypto.spec.GCMParameterSpec
  * decrypted on another device. The DataStore file must be excluded from backups
  * (see the app's backup rules).
  */
-class KeystoreSecretStore(
-    private val dataStore: DataStore<Preferences>,
-) : SecretStore {
-    override suspend fun apiKey(): String? =
-        withContext(Dispatchers.IO) {
-            val stored = dataStore.data.first()[API_KEY] ?: return@withContext null
-            try {
-                decrypt(stored)
-            } catch (_: GeneralSecurityException) {
-                // Key invalidated (for example after a device reset): treat as missing so the user re-enters it.
-                null
-            } catch (_: IllegalArgumentException) {
-                null
+class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : SecretStore {
+    // Serialises Keystore access so two first-time callers cannot generate two different keys.
+    private val keystoreLock = Mutex()
+
+    override suspend fun apiKey(): String? {
+        val stored = dataStore.data.first()[API_KEY] ?: return null
+        val plain =
+            keystoreLock.withLock {
+                withContext(Dispatchers.IO) {
+                    try {
+                        decrypt(stored)
+                    } catch (_: GeneralSecurityException) {
+                        null
+                    } catch (_: IllegalArgumentException) {
+                        null
+                    }
+                }
             }
-        }
+        // Key invalidated or data damaged (for example after a device reset): drop the unreadable
+        // ciphertext so the user is asked for the key again.
+        if (plain == null) clearApiKey()
+        return plain
+    }
 
     override suspend fun setApiKey(value: String) {
         require(value.isNotBlank()) { "API key must not be blank" }
-        val encrypted = withContext(Dispatchers.IO) { encrypt(value.trim()) }
+        val encrypted = keystoreLock.withLock { withContext(Dispatchers.IO) { encrypt(value.trim()) } }
         dataStore.edit { it[API_KEY] = encrypted }
     }
 

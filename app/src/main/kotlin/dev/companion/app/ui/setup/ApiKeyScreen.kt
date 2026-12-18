@@ -15,7 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,12 +30,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
  * It is never written to source, build files or logs (docs/configuration.md#secrets).
  */
 @Composable
-fun ApiKeyScreen(
-    onSaved: () -> Unit,
-    viewModel: ApiKeyViewModel = viewModel(),
-) {
+fun ApiKeyScreen(onSaved: () -> Unit, viewModel: ApiKeyViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var key by rememberSaveable { mutableStateOf("") }
+    // Plain remember: the key must not be copied into the saved-state bundle.
+    var key by remember { mutableStateOf("") }
 
     LaunchedEffect(state) {
         if (state is ApiKeyViewModel.State.Saved) onSaved()
@@ -43,10 +41,10 @@ fun ApiKeyScreen(
 
     Column(
         modifier =
-            Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(12.dp),
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("Claude API key", style = MaterialTheme.typography.titleMedium)

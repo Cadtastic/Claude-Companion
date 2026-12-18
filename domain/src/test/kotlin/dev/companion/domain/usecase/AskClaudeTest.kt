@@ -5,7 +5,9 @@ import dev.companion.domain.fake.FakeSettingsRepository
 import dev.companion.domain.fake.InMemoryConversationRepositoryFake
 import dev.companion.domain.fake.testSettings
 import dev.companion.domain.model.ChatDelta
+import dev.companion.domain.model.ContentPart
 import dev.companion.domain.model.Effort
+import dev.companion.domain.model.ImageBytes
 import dev.companion.domain.model.LlmError
 import dev.companion.domain.model.Message
 import dev.companion.domain.model.Mode
@@ -101,5 +103,23 @@ class AskClaudeTest {
         askClaude("c1", Message.user("hi")).toList()
 
         assertNull(conversations.get("c1"))
+    }
+
+    @Test
+    fun `earlier images are replaced by a placeholder in later requests`() = runTest {
+        val image = ImageBytes(byteArrayOf(1), "image/jpeg")
+        val withImage = Message(Role.USER, listOf(ContentPart.Image(image), ContentPart.Text("what is this?")))
+        askClaude("c1", withImage).toList()
+        askClaude("c1", Message.user("and now?")).toList()
+
+        assertEquals(
+            listOf(ContentPart.Image(image), ContentPart.Text("what is this?")),
+            llm.requests[0].messages[0].content,
+        )
+        assertEquals(
+            listOf(ContentPart.Text(AskClaude.IMAGE_PLACEHOLDER), ContentPart.Text("what is this?")),
+            llm.requests[1].messages[0].content,
+        )
+        assertEquals(withImage, conversations.get("c1")!!.messages[0], "history keeps the image")
     }
 }

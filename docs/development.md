@@ -49,7 +49,13 @@ only.
 1. Install the debug APK and press Home; choose **Companion** as the default
    launcher.
 2. Enter your API key. Typing on the R1 is fiddly, so you can tap the field
-   and send it from a computer with `adb shell input text '<your-api-key>'`.
+   and send it from a computer. Read it into a variable first so it doesn't
+   land in your shell history:
+
+   ```sh
+   read -rs KEY && adb shell input text "$KEY"; unset KEY
+   ```
+
    The key is encrypted with the Android Keystore and never leaves the device.
 3. The debug screen shows:
    - **Last key:** the name and number of any button you press, for filling

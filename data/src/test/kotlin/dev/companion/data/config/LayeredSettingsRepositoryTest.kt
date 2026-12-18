@@ -71,4 +71,26 @@ class LayeredSettingsRepositoryTest {
             LayeredSettingsRepository(broken, MemoryOverrides()).settings.first()
         }
     }
+
+    @Test
+    fun `an invalid merged repo default is not blamed on the device override`() = runTest {
+        val reported = mutableListOf<ConfigException>()
+        val badDefault =
+            ConfigSource { name ->
+                if (name ==
+                    "modes.json"
+                ) {
+                    """{ "defaultMode": "missing", "modes": [ { "id": "a", "name": "A", "model": "m" } ] }"""
+                } else {
+                    null
+                }
+            }
+        val repository = LayeredSettingsRepository(badDefault, MemoryOverrides("{}"), onInvalidOverride = {
+            reported +=
+                it
+        })
+
+        assertFailsWith<ConfigException> { repository.settings.first() }
+        assertTrue(reported.isEmpty())
+    }
 }

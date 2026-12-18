@@ -36,10 +36,7 @@ import dev.companion.domain.model.ButtonInput
  * device). Physical buttons and the on-screen simulator feed the same pipeline.
  */
 @Composable
-fun DebugScreen(
-    onReplaceKey: () -> Unit,
-    viewModel: DebugViewModel = viewModel(),
-) {
+fun DebugScreen(onReplaceKey: () -> Unit, viewModel: DebugViewModel = viewModel()) {
     val events by viewModel.events.collectAsStateWithLifecycle()
     val lastRawKey by viewModel.lastRawKey.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -47,11 +44,11 @@ fun DebugScreen(
 
     Column(
         modifier =
-            Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(8.dp)
-                .verticalScroll(rememberScrollState()),
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(8.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text("Companion · debug", style = MaterialTheme.typography.titleSmall)
@@ -96,10 +93,7 @@ fun DebugScreen(
 }
 
 @Composable
-private fun Section(
-    title: String,
-    content: @Composable () -> Unit,
-) {
+private fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         content()
@@ -113,26 +107,23 @@ private fun Mono(text: String) {
 
 /** Hold-to-talk pad: DOWN on touch, UP on release, like the physical PTT button. */
 @Composable
-private fun PttPad(
-    onDown: () -> Unit,
-    onUp: () -> Unit,
-) {
+private fun PttPad(onDown: () -> Unit, onUp: () -> Unit) {
     Box(
         modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.primary)
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onPress = {
-                            onDown()
-                            tryAwaitRelease()
-                            onUp()
-                        },
-                    )
-                },
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.primary)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        onDown()
+                        tryAwaitRelease()
+                        onUp()
+                    },
+                )
+            },
         contentAlignment = Alignment.Center,
     ) {
         Text("Hold to talk (PTT)", color = MaterialTheme.colorScheme.onPrimary)

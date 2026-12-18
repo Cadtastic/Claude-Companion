@@ -16,23 +16,22 @@ import java.io.ByteArrayOutputStream
  * emulator or before the R1's camera is brought up.
  */
 class PlaceholderCameraPort : CameraPort {
-    override suspend fun capture(): ImageBytes =
-        withContext(Dispatchers.Default) {
-            val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            canvas.drawColor(Color.rgb(217, 119, 87))
-            val paint =
-                Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.WHITE
-                    textSize = SIZE / 6f
-                    textAlign = Paint.Align.CENTER
-                }
-            canvas.drawText("TEST", SIZE / 2f, SIZE / 2f, paint)
-            val out = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-            bitmap.recycle()
-            ImageBytes(out.toByteArray(), "image/jpeg")
-        }
+    override suspend fun capture(): ImageBytes = withContext(Dispatchers.Default) {
+        val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(217, 119, 87))
+        val paint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = SIZE / 6f
+                textAlign = Paint.Align.CENTER
+            }
+        canvas.drawText("TEST", SIZE / 2f, SIZE / 2f, paint)
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+        bitmap.recycle()
+        ImageBytes(out.toByteArray(), "image/jpeg")
+    }
 
     private companion object {
         const val SIZE = 256
