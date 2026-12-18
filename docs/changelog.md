@@ -49,6 +49,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Scope split into v1 (F1, F2, F5, F6) and v2 (F3, F4, F7–F11). PRD
+  priorities now map to releases, and the roadmap has a v2 first wave (M6)
+  and second wave (M7).
 - `CameraPort` gained `prepare()` and `release()` so features control when
   the camera is open. The placeholder camera was removed.
 - The R1 now runs a vanilla, de-Googled LineageOS GSI instead of the Google

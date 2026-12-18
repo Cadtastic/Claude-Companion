@@ -53,7 +53,9 @@ push-to-talk (PTT) button, scroll wheel, rotating camera and sensors.
 
 ## 6. Features and scope
 
-Priority: **P0** = v1 must-have, **P1** = v1 if time allows, **P2** = later.
+Priority: **P0** = v1, **P1** = v2 first wave, **P2** = v2 second wave.
+The owner set this split on 2026-12-17: v1 is F1, F2, F5 and F6, and
+everything else moves to v2.
 
 | ID | Feature | Priority | Summary |
 |----|---------|----------|---------|
@@ -63,7 +65,7 @@ Priority: **P0** = v1 must-have, **P1** = v1 if time allows, **P2** = later.
 | F6 | Desk dock mode | P0 | While charging, show a glanceable dashboard. |
 | F3 | Mode dial | P1 | Wheel selects persona/model (e.g. Quick, Deep, Coder, Coach). |
 | F4 | Gestures | P1 | Face-down mutes; pick-up shows the briefing card. |
-| F7 | Away from Wi-Fi | P1 | Works on cellular data; degrades gracefully offline. |
+| F7 | Away from Wi-Fi | P2 | Works on cellular data; degrades gracefully offline. |
 | F9 | Voice capture | P1 | Long dictation turned into tasks or notes and sent to a configured target. |
 | F8 | Dev pager | P2 | PR, CI and coding-session status; ask about a failing check. |
 | F10 | Your own tools | P2 | Optional self-hosted proxy exposing the user's MCP servers. |
