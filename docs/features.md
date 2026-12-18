@@ -231,8 +231,27 @@ features, pausing them at home.
   place adds a low-power fix every 5 minutes only when needed. Features
   join by binding a `GuardedFeature`. Tuning in `config/guard.json`.
 - **Open:** device test of the Wi-Fi name, Bluetooth broadcasts and battery
-  cost; NFC is impossible on the R1 (no NFC chip). No guarded feature exists
-  yet: F13 and F14 are the first.
+  cost; NFC is impossible on the R1 (no NFC chip). F13 is the first guarded
+  feature.
+
+## F13. Plate-reader alerts (P3)
+
+A short spoken warning when you approach a licence plate reader (ALPR) that
+faces you, from OpenStreetMap data kept on the device.
+
+- **Acceptance:** warns once per pass about a mapped reader that is near,
+  ahead and facing you (or whose direction is unmapped); works offline from
+  a cached area; the map server never gets your position, only a coarse
+  grid cell; stale data waits for Wi-Fi under the data saver; runs only
+  while the security guard is active; OSM attribution shown.
+- **Status:** implemented (ADR-0027, [alpr.md](alpr.md)). A guarded feature
+  (id `alpr`): turn on the security guard. Overpass query for
+  `surveillance:type=ALPR` within 25 km of a 5 km grid point, sealed cache
+  (`companion_alpr`), fix pacing by distance to the nearest camera and power
+  tier. Tuning in `config/alpr.json`.
+- **Open:** device test of fix rate at driving speed, speech delay and
+  battery per hour; compass heading on foot; a "last warnings" list on the
+  guard screen.
 
 ## F15. Report a camera (P3)
 

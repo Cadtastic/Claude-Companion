@@ -634,6 +634,70 @@ devices) are personal: they are set on the device and never belong here.
 | `awayGraceMs` | `120000` | How long home Wi-Fi or Bluetooth must stay gone before it no longer counts as home. |
 | `features` | `{}` | Per-feature switches by feature id, for example `{ "alpr": false }`. A feature not listed is on. |
 
+## Plate-reader alerts
+
+`config/alpr.json` tunes plate-reader alerts (F13,
+[ADR-0027](adr/0027-plate-reader-camera-alerts.md), [alpr.md](alpr.md)).
+They run as the guarded feature `alpr`: the [security guard](#security-guard)
+decides when, and `guard.json` `"features": { "alpr": false }` turns them
+off without touching this file.
+
+```json
+{
+  "enabled": true,
+  "overpassUrl": "https://overpass-api.de/api/interpreter",
+  "areaRadiusMeters": 25000,
+  "areaGridMeters": 5000,
+  "edgeMarginMeters": 5000,
+  "refreshAfterMs": 604800000,
+  "retryAfterMs": 1800000,
+  "refreshWhenSavingData": false,
+  "alertDistanceMeters": 400,
+  "facingToleranceDegrees": 60,
+  "aheadToleranceDegrees": 60,
+  "alertWhenDirectionUnknown": true,
+  "minHeadingMoveMeters": 20,
+  "headingStaleMs": 60000,
+  "maxFixAccuracyMeters": 50,
+  "manufacturers": [],
+  "speak": true,
+  "notify": true,
+  "units": "imperial",
+  "minIntervalMs": 3000,
+  "maxIntervalMs": 120000,
+  "travelSpeedKmh": 110,
+  "saverIntervalFactor": 2,
+  "maxCameras": 5000
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `enabled` | `true` | `false` turns plate-reader alerts off, whatever the guard says. |
+| `overpassUrl` | `https://overpass-api.de/api/interpreter` | Overpass API endpoint for OpenStreetMap data. HTTPS only; set a mirror or your own server. |
+| `areaRadiusMeters` | `25000` | Radius of the area downloaded and cached (2000 to 100000). |
+| `areaGridMeters` | `5000` | The area's centre is snapped to a grid this coarse, so the server never sees your position. `0` sends your exact position. At most half the radius. |
+| `edgeMarginMeters` | `5000` | Download a new area once you are this close to the cached one's edge. Must be below radius minus grid. |
+| `refreshAfterMs` | `604800000` | A cached area older than this (7 days) is refreshed. At least one hour. |
+| `retryAfterMs` | `1800000` | After any download attempt, wait this long before the next. At least one minute. |
+| `refreshWhenSavingData` | `false` | Also refresh a stale area while the data saver is on ([Network](#network)). A missing area is always fetched when online. |
+| `alertDistanceMeters` | `400` | Warn when a camera is this close (50 to 3000). |
+| `facingToleranceDegrees` | `60` | A camera faces you when its mapped direction is within this many degrees of the line to you. `180` ignores direction. |
+| `aheadToleranceDegrees` | `60` | A camera is ahead when it is within this many degrees of your direction of travel. `180` ignores it. |
+| `alertWhenDirectionUnknown` | `true` | Also warn about cameras with no mapped direction. |
+| `minHeadingMoveMeters` | `20` | Move at least this far (and more than the fixes' error) before a direction of travel is worked out. |
+| `headingStaleMs` | `60000` | Forget the direction of travel after this long without moving. |
+| `maxFixAccuracyMeters` | `50` | Fixes less accurate than this are ignored. |
+| `manufacturers` | `[]` | Only warn about these makers (case-insensitive, part of the name, for example `["Flock"]`). Empty means all. A layer's list replaces the one below. |
+| `speak` | `true` | Read warnings aloud. |
+| `notify` | `true` | Also show a notification. |
+| `units` | `imperial` | `imperial` (feet, miles) or `metric` (metres, kilometres) for spoken distances. |
+| `minIntervalMs` | `3000` | Shortest time between fixes, near a camera. At least 1000. |
+| `maxIntervalMs` | `120000` | Longest time between fixes, when every camera is far away or none is known. |
+| `travelSpeedKmh` | `110` | Fastest assumed speed; sets how soon a far camera could be reached. |
+| `saverIntervalFactor` | `2` | How much longer the fix interval is in the power saver tier (1 to 10). |
+| `maxCameras` | `5000` | Cameras kept per area, nearest first. |
+
 ## Panic button
 
 `config/panic.json` sets the panic and duress button's policy (F17,

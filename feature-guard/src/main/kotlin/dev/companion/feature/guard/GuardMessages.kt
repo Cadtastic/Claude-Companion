@@ -47,6 +47,11 @@ object GuardMessages {
     fun coverage(featureIds: List<String>): String = if (featureIds.isEmpty()) {
         "No guarded features are installed yet. The switch is ready for them."
     } else {
-        "Turns these on and off together: ${featureIds.joinToString()}."
+        "Turns these on and off together: ${featureIds.joinToString { featureName(it) }}."
     }
+
+    /** A guarded feature's name for people; its `guard.json` id when it has none here. */
+    fun featureName(id: String): String = FEATURE_NAMES[id] ?: id
+
+    private val FEATURE_NAMES: Map<String, String> = mapOf("alpr" to "plate-reader alerts (alpr)")
 }

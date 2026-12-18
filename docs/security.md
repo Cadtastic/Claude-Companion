@@ -127,6 +127,14 @@ debugging) and lists the rest for you to do by hand.
   are not in backups. Claude sees place names, never coordinates, and no
   geocoding service is used ([ADR-0017](adr/0017-location-reminders.md)).
 
+### Plate-reader alerts
+
+- The map server gets a circle around a point on a 5 km grid, never your
+  position, plus the device's IP address. The downloaded copy is sealed with
+  its own key and not in backups. Claude is not involved. See
+  [alpr.md](alpr.md#privacy) and
+  [ADR-0027](adr/0027-plate-reader-camera-alerts.md).
+
 ### Report a camera
 
 - A posted note is public and shows that someone stood there at that time.

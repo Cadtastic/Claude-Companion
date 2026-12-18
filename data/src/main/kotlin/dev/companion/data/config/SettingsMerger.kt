@@ -1,5 +1,6 @@
 package dev.companion.data.config
 
+import dev.companion.domain.model.AlprSettings
 import dev.companion.domain.model.BriefSettings
 import dev.companion.domain.model.Button
 import dev.companion.domain.model.CalendarSettings
@@ -15,6 +16,7 @@ import dev.companion.domain.model.DataSaverMode
 import dev.companion.domain.model.DevAskSettings
 import dev.companion.domain.model.DevPagerSettings
 import dev.companion.domain.model.DimmingSettings
+import dev.companion.domain.model.DistanceUnits
 import dev.companion.domain.model.DockSettings
 import dev.companion.domain.model.Effort
 import dev.companion.domain.model.GestureSettings
@@ -98,6 +100,7 @@ public object SettingsMerger {
         guard = overlayGuard(base.guard, top.guard),
         cameraReport = overlayCameraReport(base.cameraReport, top.cameraReport),
         roomCheck = overlayRoomCheck(base.roomCheck, top.roomCheck),
+        alpr = overlayAlpr(base.alpr, top.alpr),
         panic = overlayPanic(base.panic, top.panic),
     )
 
@@ -171,6 +174,72 @@ public object SettingsMerger {
             disclosure = disclosure?.trim() ?: defaults.disclosure,
             hashtags = hashtags?.trim() ?: defaults.hashtags,
         )
+    }
+
+    private fun overlayAlpr(base: AlprLayer?, top: AlprLayer?): AlprLayer? {
+        if (base == null || top == null) return top ?: base
+        return AlprLayer(
+            enabled = top.enabled ?: base.enabled,
+            overpassUrl = top.overpassUrl ?: base.overpassUrl,
+            areaRadiusMeters = top.areaRadiusMeters ?: base.areaRadiusMeters,
+            areaGridMeters = top.areaGridMeters ?: base.areaGridMeters,
+            edgeMarginMeters = top.edgeMarginMeters ?: base.edgeMarginMeters,
+            refreshAfterMs = top.refreshAfterMs ?: base.refreshAfterMs,
+            retryAfterMs = top.retryAfterMs ?: base.retryAfterMs,
+            refreshWhenSavingData = top.refreshWhenSavingData ?: base.refreshWhenSavingData,
+            alertDistanceMeters = top.alertDistanceMeters ?: base.alertDistanceMeters,
+            facingToleranceDegrees = top.facingToleranceDegrees ?: base.facingToleranceDegrees,
+            aheadToleranceDegrees = top.aheadToleranceDegrees ?: base.aheadToleranceDegrees,
+            alertWhenDirectionUnknown = top.alertWhenDirectionUnknown ?: base.alertWhenDirectionUnknown,
+            minHeadingMoveMeters = top.minHeadingMoveMeters ?: base.minHeadingMoveMeters,
+            headingStaleMs = top.headingStaleMs ?: base.headingStaleMs,
+            maxFixAccuracyMeters = top.maxFixAccuracyMeters ?: base.maxFixAccuracyMeters,
+            manufacturers = top.manufacturers ?: base.manufacturers,
+            speak = top.speak ?: base.speak,
+            notify = top.notify ?: base.notify,
+            units = top.units ?: base.units,
+            minIntervalMs = top.minIntervalMs ?: base.minIntervalMs,
+            maxIntervalMs = top.maxIntervalMs ?: base.maxIntervalMs,
+            travelSpeedKmh = top.travelSpeedKmh ?: base.travelSpeedKmh,
+            saverIntervalFactor = top.saverIntervalFactor ?: base.saverIntervalFactor,
+            maxCameras = top.maxCameras ?: base.maxCameras,
+        )
+    }
+
+    private fun AlprLayer.toAlprSettings(): AlprSettings {
+        val defaults = AlprSettings()
+        return AlprSettings(
+            enabled = enabled ?: defaults.enabled,
+            overpassUrl = overpassUrl?.trim()?.takeIf { it.isNotEmpty() } ?: defaults.overpassUrl,
+            areaRadiusMeters = areaRadiusMeters ?: defaults.areaRadiusMeters,
+            areaGridMeters = areaGridMeters ?: defaults.areaGridMeters,
+            edgeMarginMeters = edgeMarginMeters ?: defaults.edgeMarginMeters,
+            refreshAfterMs = refreshAfterMs ?: defaults.refreshAfterMs,
+            retryAfterMs = retryAfterMs ?: defaults.retryAfterMs,
+            refreshWhenSavingData = refreshWhenSavingData ?: defaults.refreshWhenSavingData,
+            alertDistanceMeters = alertDistanceMeters ?: defaults.alertDistanceMeters,
+            facingToleranceDegrees = facingToleranceDegrees ?: defaults.facingToleranceDegrees,
+            aheadToleranceDegrees = aheadToleranceDegrees ?: defaults.aheadToleranceDegrees,
+            alertWhenDirectionUnknown = alertWhenDirectionUnknown ?: defaults.alertWhenDirectionUnknown,
+            minHeadingMoveMeters = minHeadingMoveMeters ?: defaults.minHeadingMoveMeters,
+            headingStaleMs = headingStaleMs ?: defaults.headingStaleMs,
+            maxFixAccuracyMeters = maxFixAccuracyMeters ?: defaults.maxFixAccuracyMeters,
+            manufacturers = manufacturers?.map { it.trim() }?.filter { it.isNotEmpty() } ?: defaults.manufacturers,
+            speak = speak ?: defaults.speak,
+            notify = notify ?: defaults.notify,
+            units = units?.let(::distanceUnits) ?: defaults.units,
+            minIntervalMs = minIntervalMs ?: defaults.minIntervalMs,
+            maxIntervalMs = maxIntervalMs ?: defaults.maxIntervalMs,
+            travelSpeedKmh = travelSpeedKmh ?: defaults.travelSpeedKmh,
+            saverIntervalFactor = saverIntervalFactor ?: defaults.saverIntervalFactor,
+            maxCameras = maxCameras ?: defaults.maxCameras,
+        )
+    }
+
+    private fun distanceUnits(value: String): DistanceUnits = when (value.trim().lowercase()) {
+        "metric" -> DistanceUnits.METRIC
+        "imperial" -> DistanceUnits.IMPERIAL
+        else -> throw IllegalArgumentException("alpr units must be metric or imperial, not '$value'")
     }
 
     private fun overlayRoomCheck(base: RoomCheckLayer?, top: RoomCheckLayer?): RoomCheckLayer? {
@@ -576,6 +645,7 @@ public object SettingsMerger {
             guard = (guard ?: GuardLayer()).toGuardSettings(),
             cameraReport = (cameraReport ?: CameraReportLayer()).toCameraReportSettings(),
             roomCheck = (roomCheck ?: RoomCheckLayer()).toRoomCheckSettings(),
+            alpr = (alpr ?: AlprLayer()).toAlprSettings(),
             panic = panic.toPanicSettings(),
         )
     }
