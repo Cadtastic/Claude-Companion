@@ -6,6 +6,7 @@ public data class CompanionSettings(
     val modes: List<Mode>,
     val defaultModeId: String,
     val integrations: Integrations,
+    val history: HistorySettings = HistorySettings(),
     val camera: CameraSettings = CameraSettings(),
     val look: LookSettings = LookSettings(),
     val speech: SpeechSettings = SpeechSettings(),

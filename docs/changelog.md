@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Conversation history that survives restarts (F1, PRD FR-5): Room 3 database,
+  each message sealed with AES-256-GCM under a Keystore key, 7-day and
+  100-message retention by default, images not saved unless enabled,
+  configurable in `config/history.json`, exported schemas with migration
+  tests (ADR-0011).
 - Look (F2): `:feature-look` card with a live viewfinder; PTT down takes a
   photo, PTT up asks the selected question, and the answer streams over the
   picture. CameraX adapter with configurable lens, rotation correction and

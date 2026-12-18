@@ -7,11 +7,15 @@ import kotlinx.coroutines.flow.Flow
 
 /** Conversation history and memory. */
 public interface ConversationRepository {
+    /** The conversation, or `null` when it has no messages. */
     public suspend fun get(id: String): Conversation?
 
     public suspend fun append(conversationId: String, message: Message): Conversation
 
     public fun observe(id: String): Flow<Conversation?>
+
+    /** Deletes every conversation (PRD FR-5: history can be cleared). */
+    public suspend fun clearAll()
 }
 
 /** The resolved, layered configuration (docs/configuration.md#layers). */

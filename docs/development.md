@@ -16,6 +16,7 @@ How to build, test and run the launcher. For repo rules see
 |------|---------|
 | Everything CI runs (build, ktlint, Android lint, tests) | `./gradlew build` |
 | Fast JVM tests only | `./gradlew :domain:test :data:test` |
+| History database and migration tests (Robolectric) | `./gradlew :data-android:testDebugUnitTest` |
 | Fix formatting | `./gradlew ktlintFormat` |
 | Debug APK | `./gradlew :app:assembleDebug` |
 | Install on a connected R1 or emulator | `./gradlew :app:installDebug` |
@@ -40,8 +41,8 @@ flowchart LR
 | Module | Type | What lives there |
 |--------|------|------------------|
 | `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, `WalkieTalkie`, sentence chunking for speech, gesture detection, fakes in `testFixtures`. |
-| `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, in-memory history, speech model download and install. |
-| `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store. |
+| `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, encrypted history logic and retention, speech model download and install. |
+| `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store, Room 3 history database (Robolectric tests). |
 | `:hardware` | Android library | Key event mapping, CameraX camera adapter and camera motor, microphone capture, Vosk speech-to-text, Android text-to-speech, Duet notification listener and browser intents. |
 | `:feature-duet` | Android library | Duet approval pager screen and ViewModel (F5). |
 | `:feature-look` | Android library | Look (F2) screen and ViewModel. |

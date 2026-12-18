@@ -6,6 +6,7 @@ import dev.companion.domain.model.CameraMotorSettings
 import dev.companion.domain.model.CameraSettings
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.Effort
+import dev.companion.domain.model.HistorySettings
 import dev.companion.domain.model.Integrations
 import dev.companion.domain.model.KeyMap
 import dev.companion.domain.model.LookPrompt
@@ -57,6 +58,7 @@ public object SettingsMerger {
         keyMap = overlayKeyMap(base.keyMap, top.keyMap),
         modes = overlayModes(base.modes, top.modes),
         integrations = overlayIntegrations(base.integrations, top.integrations),
+        history = overlayHistory(base.history, top.history),
         speech = overlaySpeech(base.speech, top.speech),
         camera = overlayCamera(base.camera, top.camera),
         look = overlayLook(base.look, top.look),
@@ -101,6 +103,16 @@ public object SettingsMerger {
             duetUrl = top.duetUrl ?: base.duetUrl,
             duetNotificationOrigin = top.duetNotificationOrigin ?: base.duetNotificationOrigin,
             proxyBaseUrl = top.proxyBaseUrl ?: base.proxyBaseUrl,
+        )
+    }
+
+    private fun overlayHistory(base: HistoryLayer?, top: HistoryLayer?): HistoryLayer? {
+        if (base == null || top == null) return top ?: base
+        return HistoryLayer(
+            persist = top.persist ?: base.persist,
+            retentionDays = top.retentionDays ?: base.retentionDays,
+            maxMessagesPerConversation = top.maxMessagesPerConversation ?: base.maxMessagesPerConversation,
+            storeImages = top.storeImages ?: base.storeImages,
         )
     }
 
@@ -156,9 +168,20 @@ public object SettingsMerger {
                 duetNotificationOrigin = integrationsLayer.duetNotificationOrigin.orEmpty(),
                 proxyBaseUrl = integrationsLayer.proxyBaseUrl?.takeIf { it.isNotBlank() },
             ),
+            history = (history ?: HistoryLayer()).toHistorySettings(),
             speech = (speech ?: SpeechLayer()).toSpeechSettings(),
             camera = (camera ?: CameraLayer()).toCameraSettings(),
             look = (look ?: LookLayer()).toLookSettings(),
+        )
+    }
+
+    private fun HistoryLayer.toHistorySettings(): HistorySettings {
+        val defaults = HistorySettings()
+        return HistorySettings(
+            persist = persist ?: defaults.persist,
+            retentionDays = retentionDays ?: defaults.retentionDays,
+            maxMessagesPerConversation = maxMessagesPerConversation ?: defaults.maxMessagesPerConversation,
+            storeImages = storeImages ?: defaults.storeImages,
         )
     }
 

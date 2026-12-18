@@ -1,0 +1,6 @@
+{
+  "persist": true,
+  "retentionDays": 7,
+  "maxMessagesPerConversation": 100,
+  "storeImages": false
+}

@@ -2,6 +2,7 @@ package dev.companion.data.config
 
 import dev.companion.domain.model.Button
 import dev.companion.domain.model.Effort
+import dev.companion.domain.model.HistorySettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -76,6 +77,20 @@ class SettingsMergerTest {
             """{ "modes": { "modes": [ { "id": "a", "name": "A", "model": "m", "effort": "huge" } ] } }""",
         )
         assertFailsWith<ConfigException> { SettingsMerger.merge(listOf(BuiltInDefaults.layer, badEffort)) }
+    }
+
+    @Test
+    fun `history settings default to minimal retention and merge field by field`() {
+        assertEquals(HistorySettings(), SettingsMerger.merge(listOf(BuiltInDefaults.layer, repo)).history)
+
+        val repoHistory = SettingsMerger.parse("""{ "history": { "retentionDays": 30, "storeImages": true } }""")
+        val device = SettingsMerger.parse("""{ "history": { "persist": false } }""")
+        val history = SettingsMerger.merge(listOf(BuiltInDefaults.layer, repo, repoHistory, device)).history
+
+        assertEquals(HistorySettings(persist = false, retentionDays = 30, storeImages = true), history)
+
+        val zeroDays = SettingsMerger.parse("""{ "history": { "retentionDays": 0 } }""")
+        assertFailsWith<ConfigException> { SettingsMerger.merge(listOf(BuiltInDefaults.layer, repo, zeroDays)) }
     }
 
     @Test

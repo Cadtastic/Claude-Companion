@@ -31,6 +31,17 @@ jobs:
       - name: Build
         run: ./gradlew build --stacktrace
 
+      # Room regenerates exported schemas on every build. A change here means the
+      # database schema changed without a committed schema and migration (ADR-0011).
+      - name: Check Room schemas are committed
+        run: |
+          if [ -n "$(git status --porcelain -- data-android/schemas)" ]; then
+            git status --porcelain -- data-android/schemas
+            git diff -- data-android/schemas
+            echo "::error::Room schema changed. Bump HistoryDatabase.VERSION, add a migration and commit data-android/schemas."
+            exit 1
+          fi
+
       - name: Show lint findings
         if: failure()
         run: find . -path '*/build/reports/*' -name 'lint-results-*.txt' -exec cat {} + || true
