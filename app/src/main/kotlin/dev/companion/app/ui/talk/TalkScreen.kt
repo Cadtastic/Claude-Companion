@@ -150,8 +150,8 @@ private fun SpeechError.toMessage(): String = when (this) {
     SpeechError.MicrophoneUnavailable -> "Microphone busy, try again"
     SpeechError.Disabled -> "Speech input is off (config/speech.json)"
     is SpeechError.ModelNotReady ->
-        when (state) {
-            is SpeechModelState.Failed -> "Speech model failed: ${state.reason}"
+        when (val model = state) {
+            is SpeechModelState.Failed -> "Speech model failed: ${model.reason}"
             else -> "Speech model still downloading"
         }
     is SpeechError.Engine -> "Speech error: $detail"

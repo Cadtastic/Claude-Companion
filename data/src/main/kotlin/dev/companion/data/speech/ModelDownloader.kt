@@ -4,7 +4,7 @@ import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import javax.net.ssl.HttpsURLConnection
 
 /** An open download: the body and its size in bytes, if the server sent one. */
@@ -29,7 +29,7 @@ public class HttpsModelDownloader(
 ) : ModelDownloader {
     override fun open(url: String): Download {
         if (!url.startsWith("https://")) throw IOException("Refusing to download a model over a non-HTTPS URL")
-        val connection = URL(url).openConnection() as? HttpsURLConnection ?: throw IOException("Not an HTTPS URL")
+        val connection = URI(url).toURL().openConnection() as? HttpsURLConnection ?: throw IOException("Not an HTTPS URL")
         connection.connectTimeout = connectTimeoutMs
         connection.readTimeout = readTimeoutMs
         connection.instanceFollowRedirects = true
