@@ -14,9 +14,8 @@ from pathlib import Path
 from typing import Any, Sequence, TextIO
 
 from r1setup.errors import SetupError
-from r1setup.ports import CommandResult, Reporter
+from r1setup.ports import TIMEOUT_EXIT, CommandResult, Reporter
 
-_TIMEOUT_EXIT = 124
 _CHUNK = 1024 * 1024
 
 
@@ -66,7 +65,7 @@ class SubprocessRunner:
                 raise SetupError(
                     f"Timed out after {int(timeout or 0)} s: {format_command(args)}"
                 ) from error
-            return CommandResult(_TIMEOUT_EXIT, "", "timed out")
+            return CommandResult(TIMEOUT_EXIT, "", "timed out")
         if check and not result.ok:
             detail = (result.stderr or result.stdout).strip()
             raise SetupError(
@@ -249,22 +248,35 @@ class HttpsDownloader:
             raise OSError(f"connection closed after {done} of {total} bytes")
 
 
+def _state_shape(loaded: Any) -> dict[str, dict[str, Any]] | None:
+    """The state as {"phases": {...}, "values": {...}}, or None if the JSON is something else."""
+    if not isinstance(loaded, dict):
+        return None
+    phases, values = loaded.get("phases", {}), loaded.get("values", {})
+    if not isinstance(phases, dict) or not isinstance(values, dict):
+        return None
+    return {"phases": dict(phases), "values": dict(values)}
+
+
 class JsonStateStore:
     """State kept in one JSON file, written atomically after every change."""
 
     def __init__(self, path: Path) -> None:
         self._path = path
-        self._data: dict[str, Any] = {"phases": {}, "values": {}}
+        self._data: Any = {"phases": {}, "values": {}}
         if path.is_file():
             try:
                 loaded = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError) as error:
+            except (OSError, ValueError) as error:
                 raise SetupError(
                     f"Cannot read {path}: {error}\nFix or delete the file to start again."
                 ) from error
-            if isinstance(loaded, dict):
-                self._data["phases"] = dict(loaded.get("phases", {}))
-                self._data["values"] = dict(loaded.get("values", {}))
+            self._data = _state_shape(loaded)
+            if self._data is None:
+                raise SetupError(
+                    f"{path} does not look like this script's state file.\n"
+                    "Fix or delete the file to start again."
+                )
 
     def is_done(self, phase: str) -> bool:
         return phase in self._data["phases"]
@@ -305,9 +317,10 @@ class MemoryStateStore:
             return cls()
         try:
             loaded = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, ValueError):
             return cls()
-        return cls(list(loaded.get("phases", {})), dict(loaded.get("values", {})))
+        shaped = _state_shape(loaded)
+        return cls(list(shaped["phases"]), shaped["values"]) if shaped else cls()
 
     def is_done(self, phase: str) -> bool:
         return phase in self._phases

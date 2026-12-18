@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import Any, Protocol, Sequence
 
 
+TIMEOUT_EXIT = 124
+
+
 @dataclass(frozen=True)
 class CommandResult:
     returncode: int
@@ -16,6 +19,10 @@ class CommandResult:
     @property
     def ok(self) -> bool:
         return self.returncode == 0
+
+    @property
+    def timed_out(self) -> bool:
+        return self.returncode == TIMEOUT_EXIT
 
     @property
     def output(self) -> str:

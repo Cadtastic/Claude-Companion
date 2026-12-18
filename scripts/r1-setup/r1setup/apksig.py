@@ -8,8 +8,10 @@ together prove who signed the file.
 To stay sound, the signing block is located with the same structural checks
 Android applies (so a file Android would treat as unsigned or JAR-signed is
 never reported as carrying a certificate), and every signature scheme present
-must name the same single certificate. Anything else, including an app whose
-signing key was rotated, is reported as "cannot tell".
+must name the same single certificate. A v3.1 block on its own does not
+count, because Android may skip it. Anything else, including an app whose
+signing key was rotated, is reported as "cannot tell". The reasoning assumes
+Android 9 or newer, which is what this project installs.
 """
 
 from __future__ import annotations
@@ -25,7 +27,8 @@ _ZIP64_LOCATOR_SIZE = 20
 _EOCD_SIZE = 22
 _MAX_COMMENT = 0xFFFF
 _BLOCK_MAGIC = b"APK Sig Block 42"
-_SCHEME_IDS = (0x7109871A, 0xF05368C0, 0x1B93AD61)  # v2, v3, v3.1
+_V2, _V3, _V31 = 0x7109871A, 0xF05368C0, 0x1B93AD61
+_SCHEME_IDS = (_V2, _V3, _V31)
 _MAX_BLOCK = 64 * 1024 * 1024
 
 
@@ -81,12 +84,15 @@ def _fingerprints(apk: Path) -> set[str]:
         raise ValueError("signing block sizes disagree")
 
     found: set[str] = set()
-    schemes = 0
+    schemes = set()
     for pair_id, value in _pairs(block[8:-24]):
         if pair_id in _SCHEME_IDS:
-            schemes += 1
+            schemes.add(pair_id)
             found.update(_scheme_certificates(value))
-    if schemes == 0:
+    # A v3.1 block alone proves nothing: Android skips it when none of its signers
+    # targets the device's version, and then looks for v3, v2 and the JAR signature.
+    # v3.1 is still read, so that it has to agree with the others.
+    if not schemes & {_V2, _V3}:
         raise ValueError("no v2 or v3 signature")
     return found
 

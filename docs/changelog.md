@@ -48,7 +48,10 @@ All notable changes to this project are documented here. The format follows
   battery hardening and app installs. Dry-run mode, typed confirmation
   before anything is erased, verified downloads, and pauses for the steps
   only a person can do. PowerShell and bash launchers over one Python
-  package; CI tests it on Windows, macOS and Linux.
+  package; CI tests it on Windows, macOS and Linux. It refuses to act when
+  two devices are attached (counted by line, so a shared placeholder serial
+  cannot hide one), re-asks if the device describes itself differently
+  after a mode switch, and does not trust a v3.1-only APK signature.
 - Power policy (ADR-0019): one battery tier (normal, saver, critical) for
   every feature, from the battery level, the system battery saver and
   `config/power.json`. Gestures pause below 30%; location fixes get rarer

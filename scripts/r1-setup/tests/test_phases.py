@@ -30,6 +30,7 @@ from tests.fakes import (
     FASTBOOT_READY,
     LOCKED,
     PRODUCT,
+    SILENT,
     UNLOCKED,
     FakeConsole,
     FakeRunner,
@@ -145,12 +146,14 @@ class FlashTest(PhaseTestCase):
         self.assertIsNone(ctx.state.get(ADB_SERIAL_KEY))
 
     def test_unreadable_manifest_is_an_error_not_a_crash(self) -> None:
-        runner = self.in_bootloader()
-        ctx, _ = self.flashable(runner, FakeConsole(typed=["WIPE"]))
-        (ctx.workspace.backup / "sha256-manifest.json").write_text("[]", encoding="utf-8")
-        with self.assertRaises(SetupError):
-            Flash().run(ctx)
-        self.assertEqual(runner.commands, [])
+        for content in (b"[]", b"{", b"\xff\xfe\x00"):
+            with self.subTest(content=content):
+                runner = self.in_bootloader()
+                ctx, _ = self.flashable(runner, FakeConsole(typed=["WIPE"]))
+                (ctx.workspace.backup / "sha256-manifest.json").write_bytes(content)
+                with self.assertRaises(SetupError):
+                    Flash().run(ctx)
+                self.assertEqual(runner.commands, [])
 
     def test_keep_data_never_wipes(self) -> None:
         console = FakeConsole(typed=["FLASH"])
@@ -174,7 +177,8 @@ class FlashTest(PhaseTestCase):
         self.assertEqual(runner.commands, [])
 
     def test_leaves_fastbootd_for_the_bootloader_first(self) -> None:
-        runner = FakeRunner(FASTBOOT_READY, PRODUCT, UNLOCKED, getvar("is-userspace", "yes", "yes"))
+        runner = FakeRunner(FASTBOOT_READY, PRODUCT, UNLOCKED,
+                            getvar("is-userspace", "yes", "no", "yes"))
         ctx, _ = self.flashable(runner, FakeConsole(typed=["WIPE"]))
         Flash().run(ctx)
         self.assertEqual(changing(runner)[0], ["fastboot", "reboot", "bootloader"])
@@ -256,11 +260,69 @@ class FlashTest(PhaseTestCase):
         self.assertFalse(runner.ran("fastboot", "flash", "system"))
         self.assertEqual(changing(runner)[-1], ["fastboot", "reboot-fastboot"])
 
-    def test_a_confirmed_serial_change_is_followed(self) -> None:
+    def test_a_confirmed_serial_change_is_followed_but_not_remembered(self) -> None:
         runner = self.changes_serial()
         ctx, _ = self.flashable(runner, FakeConsole(typed=["WIPE", "WIPE"]))
         Flash().run(ctx)
         self.assertEqual(runner.issued("fastboot", "flash", "system")[1:3], ["-s", "OTHER"])
+        self.assertEqual(ctx.state.get(FASTBOOT_SERIAL_KEY), "R1SERIAL")
+
+    def test_same_serial_with_another_product_after_the_switch_needs_the_word(self) -> None:
+        runner = FakeRunner(FASTBOOT_READY, getvar("product", "r1", "something-else"), UNLOCKED,
+                            getvar("is-userspace", "no", "yes"))
+        console = FakeConsole(typed=["WIPE"])
+        ctx, _ = self.flashable(runner, console)
+        with self.assertRaises(Aborted):
+            Flash().run(ctx)
+        self.assertIn("'something-else', serial R1SERIAL", console.typed_prompts[1][0])
+        self.assertFalse(runner.ran("fastboot", "flash", "system"))
+
+    def test_waits_for_fastbootd_itself_not_just_for_a_device(self) -> None:
+        # The bootloader is still listed for two polls after reboot-fastboot.
+        runner = FakeRunner(FASTBOOT_READY, PRODUCT, UNLOCKED,
+                            getvar("is-userspace", "no", "no", "no", "yes"))
+        ctx, _ = self.flashable(runner, FakeConsole(typed=["WIPE"]))
+        Flash().run(ctx)
+        self.assertTrue(runner.ran("fastboot", "flash", "system"))
+
+    def test_unread_products_never_count_as_the_same_device(self) -> None:
+        runner = FakeRunner(FASTBOOT_READY, getvar("product", SILENT), UNLOCKED,
+                            getvar("is-userspace", "no", "yes"))
+        console = FakeConsole(typed=["WIPE"])
+        ctx, _ = self.flashable(runner, console)
+        with self.assertRaises(Aborted):
+            Flash().run(ctx)
+        self.assertIn("'unknown product'", console.typed_prompts[0][0])
+        self.assertEqual(len(console.typed_prompts), 2, "asked again after the mode switch")
+        self.assertFalse(runner.ran("fastboot", "flash", "system"))
+
+    def test_a_listed_device_that_does_not_answer_is_not_taken_for_the_bootloader(self) -> None:
+        # Leaving fastbootd: still listed but silent for two polls, then the bootloader.
+        runner = FakeRunner(FASTBOOT_READY, PRODUCT, UNLOCKED,
+                            getvar("is-userspace", "yes", SILENT, SILENT, "no", "yes"))
+        ctx, _ = self.flashable(runner, FakeConsole(typed=["WIPE"]))
+        Flash().run(ctx)
+        polls = [c for c in runner.commands if unpinned(c)[:3] == ["fastboot", "getvar", "is-userspace"]]
+        self.assertEqual(len(polls), 5)
+        self.assertEqual(ctx.state.get(FASTBOOT_SERIAL_KEY), "R1SERIAL")
+
+    def test_never_reaching_fastbootd_stops_before_the_system_flash(self) -> None:
+        runner = FakeRunner(FASTBOOT_READY, PRODUCT, UNLOCKED, BOOTLOADER)
+        ctx, _ = self.flashable(runner, FakeConsole(typed=["WIPE"]))
+        with self.assertRaisesRegex(SetupError, "fastbootd"):
+            Flash().run(ctx)
+        self.assertFalse(runner.ran("fastboot", "flash", "system"))
+
+    def test_two_devices_sharing_one_serial_are_refused(self) -> None:
+        twins = answers(["fastboot", "devices"],
+                        "0123456789ABCDEF\tfastboot\n0123456789ABCDEF\tfastboot\n")
+        runner = FakeRunner(twins, PRODUCT, UNLOCKED, BOOTLOADER)
+        console = FakeConsole(typed=["WIPE"])
+        ctx, _ = self.flashable(runner, console)
+        with self.assertRaisesRegex(SetupError, "2 devices"):
+            Flash().run(ctx)
+        self.assertEqual(console.typed_prompts, [])
+        self.assertEqual(changing(runner), [])
 
     def test_warns_when_the_serial_differs_from_last_time(self) -> None:
         console = FakeConsole(typed=["nope"])
@@ -344,6 +406,24 @@ class UnlockTest(PhaseTestCase):
         self.assertEqual(changing(runner), [["fastboot", "reboot", "bootloader"],
                                             ["fastboot", "flashing", "unlock"]])
 
+    def test_a_different_device_after_the_unlock_is_not_queried_as_the_r1(self) -> None:
+        devices = sequence(["fastboot", "devices"],
+                           *[CommandResult(0, "R1SERIAL\tfastboot\n")] * 2,
+                           CommandResult(0, "OTHER\tfastboot\n"))
+        runner = FakeRunner(devices, PRODUCT, LOCKED, BOOTLOADER)
+        ctx = self.context(runner, FakeConsole(typed=["UNLOCK"]))
+        self.write_backup(ctx)
+        with self.assertRaisesRegex(SetupError, "no longer reports"):
+            Unlock().run(ctx)
+
+    def test_an_unreadable_product_after_the_unlock_is_not_an_error(self) -> None:
+        runner = FakeRunner(FASTBOOT_READY, getvar("product", "r1", SILENT),
+                            getvar("unlocked", "no", "yes"), BOOTLOADER)
+        ctx = self.context(runner, FakeConsole(typed=["UNLOCK"]))
+        self.write_backup(ctx)
+        Unlock().run(ctx)
+        self.assertTrue(any("Bootloader unlocked" in m for m in ctx.console.messages))  # type: ignore[attr-defined]
+
     def test_reports_an_unlock_that_did_not_take(self) -> None:
         runner = FakeRunner(FASTBOOT_READY, PRODUCT, LOCKED, BOOTLOADER)
         ctx = self.context(runner, FakeConsole(typed=["UNLOCK"]))
@@ -419,11 +499,13 @@ class AdbTargetTest(PhaseTestCase):
         self.assertFalse(runner.ran("adb", "shell", "settings", "put"))
 
     def test_two_adb_devices_stop_the_run(self) -> None:
-        two = answers(["adb", "devices"], "List of devices attached\nA\tdevice\nB\tdevice\n")
-        runner = FakeRunner(two)
-        with self.assertRaises(SetupError):
-            Harden().run(self.context(runner, FakeConsole()))
-        self.assertFalse(runner.ran("adb", "shell", "settings", "put"))
+        for listing in ("A\tdevice\nB\tdevice\n", "SAME\tdevice\nSAME\tdevice\n"):
+            with self.subTest(listing=listing):
+                two = answers(["adb", "devices"], "List of devices attached\n" + listing)
+                runner = FakeRunner(two)
+                with self.assertRaises(SetupError):
+                    Harden().run(self.context(runner, FakeConsole()))
+                self.assertFalse(runner.ran("adb", "shell", "settings", "put"))
 
     def test_no_device_pauses_then_fails(self) -> None:
         console = FakeConsole()
