@@ -2,7 +2,7 @@
 
 Feature catalogue with behaviour, acceptance criteria and open questions.
 IDs match the [PRD](prd.md). Priorities: P0 = v1, P1 = v2 first wave,
-P2 = v2 second wave (see [roadmap](roadmap.md)).
+P2 = v2 second wave, P3 = v3 privacy and safety (see [roadmap](roadmap.md)).
 
 ## F1. Walkie-talkie Claude (P0)
 
@@ -233,3 +233,22 @@ features, pausing them at home.
 - **Open:** device test of the Wi-Fi name, Bluetooth broadcasts and battery
   cost; NFC is impossible on the R1 (no NFC chip). No guarded feature exists
   yet: F13 and F14 are the first.
+
+## F15. Report a camera (P3)
+
+Photograph a surveillance camera, especially a licence plate reader (ALPR);
+Claude says what it is; the person posts a public OpenStreetMap note at
+their location, so mappers can add it to the map.
+
+- **Acceptance:** nothing is posted without a deliberate confirmation of the
+  exact text shown; Claude never gets the location and OpenStreetMap never
+  gets the photo; unsure answers need the person's own words; a rough or
+  missing fix blocks posting; open camera notes nearby are shown first; no
+  account or personal detail in the repo or the request.
+- **Status:** implemented (ADR-0021, [camera-report.md](camera-report.md)).
+  Open **⚙ Settings › Report a camera**, hold PTT to photograph, hold PTT
+  again to add your words, press the wheel and then PTT to post. Notes are
+  anonymous. Tuning in `config/camerareport.json`.
+- **Open:** device test of camera and GPS accuracy at street distance; a
+  signed-in mode (OAuth 2) for moderation zones; a shortcut from Look; the
+  compass heading as a `camera:direction` hint.

@@ -72,6 +72,7 @@ dependencies {
     implementation(project(":feature-devpager"))
     implementation(project(":feature-reminders"))
     implementation(project(":feature-guard"))
+    implementation(project(":feature-camerareport"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

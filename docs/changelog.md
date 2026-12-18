@@ -15,6 +15,16 @@ All notable changes to this project are documented here. The format follows
   critical battery tier pauses the guard. Features join through
   `GuardedFeature`; `config/guard.json` tunes timings and per-feature
   switches ([guard.md](guard.md)).
+- Report a camera (F15, ADR-0021): `:feature-camerareport` screen
+  (**⚙ Settings › Report a camera**). Photograph a surveillance camera or
+  ALPR; Claude classifies the photo into closed sets; the draft OpenStreetMap
+  note is shown exactly as it would be posted, with suggested tags, open
+  camera notes nearby and a disclosure line. Unsure answers need the
+  person's own words; a rough fix blocks posting; posting needs a wheel press
+  and a PTT confirmation. Anonymous notes, no photo upload, Claude never gets
+  the location. `config/camerareport.json`
+  ([camera-report.md](camera-report.md)).
+
 - Power policy (ADR-0019): one battery tier (normal, saver, critical) for
   every feature, from the battery level, the system battery saver and
   `config/power.json`. Gestures pause below 30%; location fixes get rarer

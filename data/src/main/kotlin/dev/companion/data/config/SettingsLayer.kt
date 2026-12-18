@@ -27,6 +27,7 @@ public data class SettingsLayer(
     val tools: ToolsLayer? = null,
     val power: PowerLayer? = null,
     val guard: GuardLayer? = null,
+    val cameraReport: CameraReportLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -336,4 +337,25 @@ public data class GuardLayer(
     val awayGraceMs: Long? = null,
     /** Per-feature switches; a later layer overrides one feature at a time. */
     val features: Map<String, Boolean>? = null,
+)
+
+/**
+ * `config/camerareport.json` (docs/configuration.md#report-a-camera, ADR-0021).
+ * An empty [modeId] means the default mode. A `null` [disclosure] or
+ * [hashtags] keeps the built-in text; an empty one leaves it out.
+ */
+@Serializable
+public data class CameraReportLayer(
+    val enabled: Boolean? = null,
+    val modeId: String? = null,
+    val apiBaseUrl: String? = null,
+    val noteWebUrl: String? = null,
+    val maxFixAccuracyMeters: Int? = null,
+    val fixTimeoutMs: Long? = null,
+    val nearbyRadiusMeters: Int? = null,
+    val maxTokens: Long? = null,
+    val maxListenMs: Long? = null,
+    val confirmTimeoutMs: Long? = null,
+    val disclosure: String? = null,
+    val hashtags: String? = null,
 )

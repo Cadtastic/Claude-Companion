@@ -27,3 +27,4 @@ supersedes the old one.
 | [0018](0018-cellular-data-saver-and-offline-queue.md) | Mobile data, a data saver and an offline queue | Accepted |
 | [0019](0019-power-policy-and-still-pause.md) | A shared power policy, and pausing location while still | Accepted |
 | [0020](0020-security-guard-master-switch.md) | A security guard master switch, off at home | Accepted |
+| [0021](0021-report-a-camera-to-openstreetmap.md) | Report a camera as an anonymous OpenStreetMap note, confirmed by the person | Accepted |

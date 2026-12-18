@@ -15,6 +15,7 @@
 | [tools.md](tools.md) | Your own tools: adding MCP servers, permissions, confirmations, privacy. |
 | [battery.md](battery.md) | Battery life: settings after flashing, measuring standby drain, what the launcher does. |
 | [guard.md](guard.md) | Security guard: the master switch for privacy and security features, and telling it where home is. |
+| [camera-report.md](camera-report.md) | Report a camera: photograph an ALPR or CCTV camera and post an OpenStreetMap note. |
 | [cellular.md](cellular.md) | Away from Wi-Fi: SIM and APN setup, data saver, offline queue, troubleshooting. |
 | [configuration.md](configuration.md) | Everything a forker sets: secrets, key map, modes, integrations. |
 | [development.md](development.md) | Build, test and run the launcher; module map. |

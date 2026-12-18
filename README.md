@@ -59,6 +59,7 @@ flowchart TB
 | 10 | Your own tools | Claude uses your own MCP servers, asking before actions |
 | 11 | Location reminders | GPS-triggered reminders |
 | 12 | Security guard | One switch for the privacy and security features, off at home |
+| 15 | Report a camera | Photograph an ALPR or CCTV camera; Claude helps identify it; you post an OpenStreetMap note |
 
 Details and open questions for each are in [docs/features.md](docs/features.md).
 
