@@ -20,6 +20,7 @@ import dev.companion.app.ui.camerareport.CameraReportRoute
 import dev.companion.app.ui.capture.CaptureRoute
 import dev.companion.app.ui.debug.DebugScreen
 import dev.companion.app.ui.dock.DockActivationViewModel
+import dev.companion.app.ui.guard.GuardRoute
 import dev.companion.app.ui.look.LookRoute
 import dev.companion.app.ui.panic.PanicAlertRoute
 import dev.companion.app.ui.panic.PanicSetupRoute
@@ -70,6 +71,7 @@ private enum class Screen {
     Dock,
     CalendarSetup,
     Reminders,
+    Guard,
     ToolsSetup,
     DevPager,
     DevPagerSetup,
@@ -91,6 +93,7 @@ private val STAY_ON_PICK_UP =
         Screen.Dock,
         Screen.CalendarSetup,
         Screen.Reminders,
+        Screen.Guard,
         Screen.ToolsSetup,
         Screen.DevPager,
         Screen.DevPagerSetup,
@@ -146,6 +149,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 onBack = { screen = Screen.Talk },
                 onOpenDebug = { screen = Screen.Debug },
                 onOpenReminders = { screen = Screen.Reminders },
+                onOpenGuard = { screen = Screen.Guard },
                 onOpenTools = { screen = Screen.ToolsSetup },
                 onOpenCameraReport = { screen = Screen.CameraReport },
                 onOpenRoomCheck = { screen = Screen.RoomCheck },
@@ -220,6 +224,10 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         Screen.Reminders -> {
             BackHandler { screen = Screen.Settings }
             RemindersRoute(onBack = { screen = Screen.Settings })
+        }
+        Screen.Guard -> {
+            BackHandler { screen = Screen.Settings }
+            GuardRoute(onBack = { screen = Screen.Settings })
         }
         Screen.CameraReport -> {
             BackHandler { screen = Screen.Settings }

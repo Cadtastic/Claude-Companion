@@ -26,6 +26,7 @@ public data class SettingsLayer(
     val reminders: ReminderLayer? = null,
     val tools: ToolsLayer? = null,
     val power: PowerLayer? = null,
+    val guard: GuardLayer? = null,
     val cameraReport: CameraReportLayer? = null,
     val roomCheck: RoomCheckLayer? = null,
     val panic: PanicLayer? = null,
@@ -323,6 +324,21 @@ public data class PowerLayer(
     val criticalBelowPercent: Int? = null,
     val followSystemSaver: Boolean? = null,
     val pauseRemindersWhenCritical: Boolean? = null,
+)
+
+/** `config/guard.json` (docs/configuration.md#security-guard, ADR-0020). Home rules are kept on the device. */
+@Serializable
+public data class GuardLayer(
+    val enabled: Boolean? = null,
+    val pauseWhenCritical: Boolean? = null,
+    val pauseInSaver: Boolean? = null,
+    val homeRadiusMeters: Int? = null,
+    val exitHysteresisMeters: Int? = null,
+    val maxFixAccuracyMeters: Int? = null,
+    val homeCheckIntervalMs: Long? = null,
+    val awayGraceMs: Long? = null,
+    /** Per-feature switches; a later layer overrides one feature at a time. */
+    val features: Map<String, Boolean>? = null,
 )
 
 /**
