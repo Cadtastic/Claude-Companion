@@ -24,6 +24,7 @@ android {
 
 dependencies {
     api(project(":data"))
-    implementation(libs.androidx.datastore.preferences)
+    // api: DataStore types appear in this module's public constructors and Context extensions.
+    api(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
 }
