@@ -60,6 +60,7 @@ flowchart TB
 | 11 | Location reminders | GPS-triggered reminders |
 | 12 | Security guard | One switch for the privacy and security features, off at home |
 | 15 | Report a camera | Photograph an ALPR or CCTV camera; Claude helps identify it; you post an OpenStreetMap note |
+| 18 | Hotel room check | Scan a hotel room's Wi-Fi and network for likely cameras and fake Wi-Fi |
 
 Details and open questions for each are in [docs/features.md](docs/features.md).
 

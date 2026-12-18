@@ -252,3 +252,22 @@ their location, so mappers can add it to the map.
 - **Open:** device test of camera and GPS accuracy at street distance; a
   signed-in mode (OAuth 2) for moderation zones; a shortcut from Look; the
   compass heading as a `camera:direction` hint.
+
+## F18. Hotel room check (P3)
+
+Check a hotel room or rental for likely hidden cameras and for fake Wi-Fi
+that copies the hotel's network, then hear Claude explain what was found.
+
+- **Acceptance:** one press runs the check in under 15 s; it stays
+  passive (an ordinary Wi-Fi scan and the standard multicast discovery any
+  phone sends; no port scans, no connections to devices); findings show strongest first
+  with their reasons; Claude's explanation never receives MAC or IP
+  addresses, and network names only when allowed; nothing keeps running
+  after the check.
+- **Status:** implemented (ADR-0024, [roomcheck.md](roomcheck.md)).
+  **⚙ Settings › Room check**, then PTT or **Check this room**. Flags
+  camera makers' access points, camera set-up hotspots, devices on the
+  joined network that offer video or call themselves cameras, and
+  look-alike networks. Lists and patterns in `config/roomcheck.json`.
+- **Open:** device test of scan results and multicast on the GSI; hotel
+  networks that isolate clients; ONVIF WS-Discovery listening.

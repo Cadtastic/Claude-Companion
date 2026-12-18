@@ -73,6 +73,7 @@ everything else moves to v2.
 | F11 | Location reminders | P2 | GPS-triggered reminders. |
 | F12 | Security guard | P3 | One switch for battery-heavy privacy and security features, off at home. |
 | F15 | Report a camera | P3 | Photograph a surveillance camera; Claude helps identify it; post a confirmed OpenStreetMap note (ADR-0021). |
+| F18 | Hotel room check | P3 | Passive scan for likely cameras and look-alike Wi-Fi, explained by Claude. |
 
 \* F5 depends on what Duet puts into its Android notifications. If they lack
 the needed content, F5 falls back to "notify and open Duet" (see Risks).

@@ -33,6 +33,14 @@
         android:name="android.hardware.location.gps"
         android:required="false" />
 
+    <!--
+        Room check (F18, ADR-0024): Wi-Fi scans also need location above. The Wi-Fi and multicast
+        permissions are normal ones, declared by :hardware and :data-android where they are used.
+    -->
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
+
     <!-- Look (F2). Requested at runtime the first time the Look card opens. -->
     <uses-permission android:name="android.permission.CAMERA" />
 

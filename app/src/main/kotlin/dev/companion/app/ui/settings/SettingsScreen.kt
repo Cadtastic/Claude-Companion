@@ -45,6 +45,7 @@ fun SettingsScreen(
     onOpenGuard: () -> Unit,
     onOpenTools: () -> Unit,
     onOpenCameraReport: () -> Unit,
+    onOpenRoomCheck: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val dial by viewModel.dial.collectAsStateWithLifecycle()
@@ -89,6 +90,14 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
             TextButton(onClick = onOpenGuard) { Text("Security guard") }
+        }
+
+        Section("Room check") {
+            Text(
+                "Look for hidden cameras and fake Wi-Fi in a hotel room or rental.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenRoomCheck) { Text("Check this room") }
         }
 
         Section("Your tools") {
