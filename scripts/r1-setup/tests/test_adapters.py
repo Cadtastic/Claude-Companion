@@ -86,6 +86,16 @@ class StateTest(unittest.TestCase):
                     JsonStateStore(path)
                 self.assertFalse(MemoryStateStore.snapshot_of(path).is_done("backup"))
 
+    def test_json_of_the_wrong_shape_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "state.json"
+            for content in ("[]", '{"phases": 5}', '{"values": [1]}', '"text"'):
+                path.write_text(content, encoding="utf-8")
+                with self.subTest(content=content):
+                    with self.assertRaises(SetupError):
+                        JsonStateStore(path)
+                    self.assertFalse(MemoryStateStore.snapshot_of(path).is_done("backup"))
+
 
 class CliTest(unittest.TestCase):
     def test_dry_run_creates_no_files(self) -> None:

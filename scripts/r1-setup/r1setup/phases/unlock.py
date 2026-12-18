@@ -41,11 +41,13 @@ class Unlock:
             return
         ctx.sleep(5)
         enter_bootloader(ctx)
-        if ctx.fastboot.identify() != ctx.fastboot.selected:
+        # Only a read follows, so the serial is enough here; the product is not re-read.
+        now, confirmed = ctx.fastboot.identify(), ctx.fastboot.selected
+        if now is None or confirmed is None or now.serial != confirmed.serial:
             raise SetupError(
-                "The device in fastboot mode no longer reports the serial and product you "
-                "confirmed. Check that only the R1 is connected and run again; the script "
-                "will show the device and check whether it is unlocked."
+                "The device in fastboot mode no longer reports the serial you confirmed. "
+                "Check that only the R1 is connected and run again; the script will show "
+                "the device and check whether it is unlocked."
             )
         if not ctx.fastboot.is_unlocked():
             raise SetupError(

@@ -150,7 +150,7 @@ def await_fastboot(ctx: Context, *, userspace: bool, word: str) -> None:
     if identity is None:
         raise SetupError("The R1 left fastboot mode again. Run again to retry.")
     confirmed = ctx.fastboot.selected
-    if confirmed is None or identity == confirmed:
+    if confirmed is None or identity.is_certainly(confirmed):
         return
     if not ctx.console.confirm_typed(
         f"The device in fastboot mode is now {identity.describe()}.\n"

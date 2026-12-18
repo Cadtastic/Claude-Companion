@@ -25,6 +25,15 @@ class DeviceIdentity:
     def describe(self) -> str:
         return f"'{self.product or 'unknown product'}', serial {self.serial}"
 
+    def is_certainly(self, other: "DeviceIdentity | None") -> bool:
+        """Same serial and same known product. An unread product never counts as a match."""
+        return (
+            other is not None
+            and self.serial == other.serial
+            and bool(self.product)
+            and self.product == other.product
+        )
+
 
 def _listed(output: str, tool: str) -> list[tuple[str, str]]:
     """(serial, state) for the one device in `adb devices` or `fastboot devices` output.
@@ -190,14 +199,22 @@ class Fastboot:
         """Whether the one connected device is in fastbootd; None if none is connected.
 
         Asks whichever device is listed now, not the selected one, so it can be used to
-        wait for a mode switch. A bootloader that does not know the variable counts as "no".
+        wait for a mode switch. A bootloader that answers but does not know the variable
+        counts as "no". A device that is listed but does not answer (still restarting)
+        counts as not there yet.
         """
         if self._runner.dry_run:
             return None
         serials = self.serials()
         if not serials:
             return None
-        return self._getvar(["fastboot", "-s", serials[0]], "is-userspace") == "yes"
+        result = self._runner.run(
+            ["fastboot", "-s", serials[0], "getvar", "is-userspace"],
+            check=False, quiet=True, timeout=_QUERY_TIMEOUT,
+        )
+        if result.timed_out or not result.output.strip():
+            return None
+        return bool(re.search(r"^is-userspace:\s*yes\b", result.output, re.MULTILINE))
 
     def wait_for_mode(self, userspace: bool, timeout_seconds: float) -> bool:
         """Wait until one device is connected and in the wanted mode."""

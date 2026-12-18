@@ -30,6 +30,7 @@ from tests.fakes import (
     FASTBOOT_READY,
     LOCKED,
     PRODUCT,
+    SILENT,
     UNLOCKED,
     FakeConsole,
     FakeRunner,
@@ -284,6 +285,27 @@ class FlashTest(PhaseTestCase):
         Flash().run(ctx)
         self.assertTrue(runner.ran("fastboot", "flash", "system"))
 
+    def test_unread_products_never_count_as_the_same_device(self) -> None:
+        runner = FakeRunner(FASTBOOT_READY, getvar("product", SILENT), UNLOCKED,
+                            getvar("is-userspace", "no", "yes"))
+        console = FakeConsole(typed=["WIPE"])
+        ctx, _ = self.flashable(runner, console)
+        with self.assertRaises(Aborted):
+            Flash().run(ctx)
+        self.assertIn("'unknown product'", console.typed_prompts[0][0])
+        self.assertEqual(len(console.typed_prompts), 2, "asked again after the mode switch")
+        self.assertFalse(runner.ran("fastboot", "flash", "system"))
+
+    def test_a_listed_device_that_does_not_answer_is_not_taken_for_the_bootloader(self) -> None:
+        # Leaving fastbootd: still listed but silent for two polls, then the bootloader.
+        runner = FakeRunner(FASTBOOT_READY, PRODUCT, UNLOCKED,
+                            getvar("is-userspace", "yes", SILENT, SILENT, "no", "yes"))
+        ctx, _ = self.flashable(runner, FakeConsole(typed=["WIPE"]))
+        Flash().run(ctx)
+        polls = [c for c in runner.commands if unpinned(c)[:3] == ["fastboot", "getvar", "is-userspace"]]
+        self.assertEqual(len(polls), 5)
+        self.assertEqual(ctx.state.get(FASTBOOT_SERIAL_KEY), "R1SERIAL")
+
     def test_never_reaching_fastbootd_stops_before_the_system_flash(self) -> None:
         runner = FakeRunner(FASTBOOT_READY, PRODUCT, UNLOCKED, BOOTLOADER)
         ctx, _ = self.flashable(runner, FakeConsole(typed=["WIPE"]))
@@ -393,6 +415,14 @@ class UnlockTest(PhaseTestCase):
         self.write_backup(ctx)
         with self.assertRaisesRegex(SetupError, "no longer reports"):
             Unlock().run(ctx)
+
+    def test_an_unreadable_product_after_the_unlock_is_not_an_error(self) -> None:
+        runner = FakeRunner(FASTBOOT_READY, getvar("product", "r1", SILENT),
+                            getvar("unlocked", "no", "yes"), BOOTLOADER)
+        ctx = self.context(runner, FakeConsole(typed=["UNLOCK"]))
+        self.write_backup(ctx)
+        Unlock().run(ctx)
+        self.assertTrue(any("Bootloader unlocked" in m for m in ctx.console.messages))  # type: ignore[attr-defined]
 
     def test_reports_an_unlock_that_did_not_take(self) -> None:
         runner = FakeRunner(FASTBOOT_READY, PRODUCT, LOCKED, BOOTLOADER)
