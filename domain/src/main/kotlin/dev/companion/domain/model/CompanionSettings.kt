@@ -19,6 +19,7 @@ public data class CompanionSettings(
     val tools: ToolSettings = ToolSettings(),
     val power: PowerSettings = PowerSettings(),
     val cameraReport: CameraReportSettings = CameraReportSettings(),
+    val roomCheck: RoomCheckSettings = RoomCheckSettings(),
     val panic: PanicSettings = PanicSettings(),
 ) {
     init {
@@ -45,6 +46,9 @@ public data class CompanionSettings(
         }
         require(cameraReport.modeId == null || modes.any { it.id == cameraReport.modeId }) {
             "cameraReport modeId '${cameraReport.modeId}' is not a defined mode"
+        }
+        require(roomCheck.modeId == null || modes.any { it.id == roomCheck.modeId }) {
+            "roomCheck modeId '${roomCheck.modeId}' is not a defined mode"
         }
     }
 

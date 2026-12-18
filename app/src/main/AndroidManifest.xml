@@ -28,6 +28,14 @@
         android:required="false" />
 
     <!--
+        Room check (F18, ADR-0024): Wi-Fi scans also need location above. The Wi-Fi and multicast
+        permissions are normal ones, declared by :hardware and :data-android where they are used.
+    -->
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
+
+    <!--
         Panic button (F17, ADR-0023): the alert runs in a foreground service of type location (when allowed)
         and dataSync, so it keeps sending with the screen off. VIBRATE comes from :hardware.
     -->

@@ -17,6 +17,12 @@ All notable changes to this project are documented here. The format follows
   and a PTT confirmation. Anonymous notes, no photo upload, Claude never gets
   the location. `config/camerareport.json`
   ([camera-report.md](camera-report.md)).
+- Hotel room check (F18, ADR-0024): **⚙ Settings › Room check** scans
+  nearby Wi-Fi and listens for mDNS and SSDP on the joined network, flags
+  camera makers' access points, camera set-up hotspots, devices offering
+  video and look-alike networks, and has Claude explain the findings
+  without sending addresses. Lists of makers and patterns live in
+  `config/roomcheck.json`.
 
 - Panic and duress button (F17, ADR-0023, [panic.md](panic.md)): five quick
   PTT presses on any screen start a five-second countdown (wheel, Cancel or

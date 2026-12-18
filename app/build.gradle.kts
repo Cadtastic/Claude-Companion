@@ -72,6 +72,7 @@ dependencies {
     implementation(project(":feature-devpager"))
     implementation(project(":feature-reminders"))
     implementation(project(":feature-camerareport"))
+    implementation(project(":feature-roomcheck"))
     implementation(project(":feature-panic"))
 
     implementation(libs.androidx.core.ktx)

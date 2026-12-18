@@ -10,6 +10,9 @@
     <!-- Connection awareness away from Wi-Fi (F7, ADR-0018). A normal permission, granted at install. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Room check (F18, ADR-0024): Wi-Fi scans. Normal permissions; results also need location. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <!-- Panic button countdown and sent cues (F17, ADR-0023). A normal permission, granted at install. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 

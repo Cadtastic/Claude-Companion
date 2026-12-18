@@ -27,4 +27,5 @@ supersedes the old one.
 | [0018](0018-cellular-data-saver-and-offline-queue.md) | Mobile data, a data saver and an offline queue | Accepted |
 | [0019](0019-power-policy-and-still-pause.md) | A shared power policy, and pausing location while still | Accepted |
 | [0021](0021-report-a-camera-to-openstreetmap.md) | Report a camera as an anonymous OpenStreetMap note, confirmed by the person | Accepted |
+| [0024](0024-hotel-room-check.md) | A passive hotel room check for cameras and look-alike Wi-Fi | Accepted |
 | [0023](0023-panic-and-duress-button.md) | A data-only panic and duress button | Accepted |

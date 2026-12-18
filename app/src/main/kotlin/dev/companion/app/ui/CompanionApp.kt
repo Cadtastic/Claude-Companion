@@ -25,6 +25,7 @@ import dev.companion.app.ui.panic.PanicAlertRoute
 import dev.companion.app.ui.panic.PanicSetupRoute
 import dev.companion.app.ui.panic.panicViewModel
 import dev.companion.app.ui.reminders.RemindersRoute
+import dev.companion.app.ui.roomcheck.RoomCheckRoute
 import dev.companion.app.ui.settings.SettingsScreen
 import dev.companion.app.ui.setup.ApiKeyScreen
 import dev.companion.app.ui.setup.CalendarSetupScreen
@@ -73,13 +74,14 @@ private enum class Screen {
     DevPager,
     DevPagerSetup,
     CameraReport,
+    RoomCheck,
     PanicSetup,
 }
 
 /**
  * Screens a pick-up never leaves: Look is aimed by hand, Capture and Reminders may be mid-request, Debug tests
  * gestures, the dock already is the glanceable brief, setup pages may be mid-entry and the dev pager may be
- * mid-question.
+ * mid-question; a room check may be mid-scan.
  */
 private val STAY_ON_PICK_UP =
     setOf(
@@ -93,6 +95,7 @@ private val STAY_ON_PICK_UP =
         Screen.DevPager,
         Screen.DevPagerSetup,
         Screen.CameraReport,
+        Screen.RoomCheck,
         Screen.PanicSetup,
     )
 
@@ -145,6 +148,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 onOpenReminders = { screen = Screen.Reminders },
                 onOpenTools = { screen = Screen.ToolsSetup },
                 onOpenCameraReport = { screen = Screen.CameraReport },
+                onOpenRoomCheck = { screen = Screen.RoomCheck },
                 onOpenPanic = { screen = Screen.PanicSetup },
             )
         }
@@ -220,6 +224,10 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         Screen.CameraReport -> {
             BackHandler { screen = Screen.Settings }
             CameraReportRoute(onBack = { screen = Screen.Settings })
+        }
+        Screen.RoomCheck -> {
+            BackHandler { screen = Screen.Settings }
+            RoomCheckRoute(onBack = { screen = Screen.Settings })
         }
     }
 }
