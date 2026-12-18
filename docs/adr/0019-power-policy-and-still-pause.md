@@ -47,7 +47,11 @@ the OS settings in battery.md address them. Two launcher problems remain:
   their accuracy for `stillAfterMs` (100 m and 5 minutes by default),
   `GeofenceMonitor` drops its location request and waits on the trigger.
   When the device moves, it forgets the anchor and asks for a fix again.
-  Without the sensor, or with `pauseWhenStill` off, nothing changes.
+  A newly watched place also ends the pause until one fix has set its
+  inside/outside state, so a "when I leave" set while sitting still still
+  fires later. A critical pause forgets stillness, since motion during it
+  goes unseen. Without the sensor, or with `pauseWhenStill` off, nothing
+  changes.
 
 ```mermaid
 stateDiagram-v2
@@ -69,12 +73,17 @@ stateDiagram-v2
   moves. A stationary R1 inside a place with a "when I leave" reminder
   still fires when it is carried out, because moving re-arms fixes.
 - Gestures now also pause below 30% battery, not only in the system saver.
-  Set `saverBelowPercent` to 0 and `followSystemSaver` to false to keep
-  them on.
+  Set `saverBelowPercent` and `criticalBelowPercent` to 0 and
+  `followSystemSaver` to false to keep them on.
 - Unverified on the R1: whether the GSI exposes the significant-motion
   sensor, whether it wakes the device with the screen off, and how quickly
-  the first fix after motion arrives. If `requestTriggerSensor` fails, the
-  adapter returns at once, so the watcher keeps working without the pause.
+  the first fix after motion arrives. The trigger holds no wake lock of
+  ours, so the device could sleep again before the location request is
+  made; if that shows up on the device, hold a short partial wake lock in
+  the adapter. If `requestTriggerSensor` fails, the adapter returns at
+  once, so the watcher keeps working without the pause.
+- Tiers have no hysteresis: a battery level flickering at 30% or 10% can
+  switch tiers back and forth. Add a small margin if that shows up.
 - `ReminderSettings.lowBatteryPercent` stays for compatibility. It overlaps
   with the `SAVER` tier; a later change can fold it into `power.json`.
 

@@ -191,4 +191,48 @@ class GeofenceMonitorTest {
         assertEquals(FixQuality.BALANCED, location.requests.last().quality)
         end.cancel()
     }
+
+    /** Starts [saving], then lets fixes stay put until it pauses for stillness. */
+    private suspend fun kotlinx.coroutines.test.TestScope.startStill(): kotlinx.coroutines.Deferred<WatchEnd> {
+        val end = async { saving.run() }
+        runCurrent()
+        location.push(away(2_000.0, 0))
+        runCurrent()
+        location.push(away(2_000.0, 300_000))
+        runCurrent()
+        assertEquals(1, motion.armed.value)
+        return end
+    }
+
+    @Test
+    fun `a place added during a still pause gets a fix before the pause resumes`() = runTest {
+        val end = startStill()
+        val requests = location.requests.size
+        val gym = Place("g", "Gym", northOf(center, 2_000.0).point, 150)
+        store.update {
+            it.savePlace(gym).addReminder(LocationReminder("l", "g", "stretch", ReminderTrigger.LEAVE, 0L))
+        }
+        runCurrent()
+        assertEquals(0, motion.armed.value)
+        assertEquals(requests + 1, location.requests.size)
+        location.push(away(2_000.0, 400_000))
+        runCurrent()
+        assertEquals(Presence.INSIDE, store.book.value.presenceOf("g"))
+        assertEquals(1, motion.armed.value)
+        end.cancel()
+    }
+
+    @Test
+    fun `a critical pause forgets stillness so fixes resume with the battery`() = runTest {
+        val end = startStill()
+        tier.value = PowerTier.CRITICAL
+        runCurrent()
+        assertEquals(0, motion.armed.value)
+        val requests = location.requests.size
+        tier.value = PowerTier.NORMAL
+        runCurrent()
+        assertEquals(requests + 1, location.requests.size)
+        assertEquals(0, motion.armed.value)
+        end.cancel()
+    }
 }
