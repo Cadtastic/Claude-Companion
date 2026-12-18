@@ -98,6 +98,7 @@ public object SettingsMerger {
         tools = overlayTools(base.tools, top.tools),
         power = overlayPower(base.power, top.power),
         cameraReport = overlayCameraReport(base.cameraReport, top.cameraReport),
+        privacy = overlayPrivacy(base.privacy, top.privacy),
     )
 
     private fun overlayCameraReport(base: CameraReportLayer?, top: CameraReportLayer?): CameraReportLayer? {
@@ -137,9 +138,6 @@ public object SettingsMerger {
             hashtags = hashtags?.trim() ?: defaults.hashtags,
         )
     }
-
-        privacy = overlayPrivacy(base.privacy, top.privacy),
-    )
 
     private fun overlayPrivacy(base: PrivacyLayer?, top: PrivacyLayer?): PrivacyLayer? {
         if (base == null || top == null) return top ?: base

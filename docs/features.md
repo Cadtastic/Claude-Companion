@@ -235,6 +235,7 @@ their location, so mappers can add it to the map.
 - **Open:** device test of camera and GPS accuracy at street distance; a
   signed-in mode (OAuth 2) for moderation zones; a shortcut from Look; the
   compass heading as a `camera:direction` hint.
+
 ## F16. Photo privacy guard (P2)
 
 Faces and number plates are hidden on the device before a photo leaves it,

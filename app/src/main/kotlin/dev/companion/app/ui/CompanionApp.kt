@@ -212,6 +212,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         Screen.CameraReport -> {
             BackHandler { screen = Screen.Settings }
             CameraReportRoute(onBack = { screen = Screen.Settings })
+        }
         Screen.Privacy -> {
             BackHandler { screen = Screen.Settings }
             PrivacyScreen(onBack = { screen = Screen.Settings })

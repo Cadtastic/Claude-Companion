@@ -344,6 +344,7 @@ public data class CameraReportLayer(
     val disclosure: String? = null,
     val hashtags: String? = null,
 )
+
 /** `config/privacy.json` (docs/configuration.md#privacy-guard, ADR-0022). Places are marked on the device only. */
 @Serializable
 public data class PrivacyLayer(

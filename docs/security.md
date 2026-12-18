@@ -135,6 +135,7 @@ in this repo assume all of them.
   the device's IP address, but not the photo. Notes
   are anonymous, and nothing is kept on the device
   ([ADR-0021](adr/0021-report-a-camera-to-openstreetmap.md)).
+
 ### Photo privacy guard
 
 - Look photos have faces and plates covered on the device before they are

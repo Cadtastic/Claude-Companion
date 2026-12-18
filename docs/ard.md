@@ -459,6 +459,7 @@ sequenceDiagram
    are built by `NoteComposer`, never copied from model output.
 3. Unsure or "not a camera" answers need the person's own words before a
    post; `post` re-checks the draft against current settings.
+
 **Photo privacy guard (F16)**
 
 ```mermaid
