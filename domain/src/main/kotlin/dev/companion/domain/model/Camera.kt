@@ -73,7 +73,17 @@ public data class CameraMotorSettings(val sysfsPath: String, val raisedValue: St
 }
 
 /** Why a capture failed, so the UI can show a short message. */
-public enum class CameraFailure { NO_CAMERA, NO_PERMISSION, CAPTURE_FAILED }
+public enum class CameraFailure {
+    NO_CAMERA,
+    NO_PERMISSION,
+    CAPTURE_FAILED,
+
+    /** Inside a place marked sensitive, the camera stays off (F16, ADR-0022). */
+    BLOCKED_HERE,
+
+    /** The photo privacy guard could not check the photo, so it was not let out (F16). */
+    PRIVACY_GUARD_NOT_READY,
+}
 
 public class CameraException(public val failure: CameraFailure, message: String? = null, cause: Throwable? = null) :
     Exception(message ?: failure.name, cause)

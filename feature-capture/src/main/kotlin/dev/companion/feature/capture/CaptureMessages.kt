@@ -50,6 +50,7 @@ private fun SpeechError.message(): String = when (this) {
     SpeechError.Disabled -> "Speech input is off (config/speech.json)"
     is SpeechError.ModelNotReady -> "Speech model not ready yet"
     is SpeechError.Engine -> "Speech error: $detail"
+    is SpeechError.BlockedHere -> "Microphone is off in ${placeName ?: "a sensitive place"}"
 }
 
 internal fun SinkReport.message(): String {

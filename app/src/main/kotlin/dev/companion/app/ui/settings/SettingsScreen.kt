@@ -42,6 +42,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenDebug: () -> Unit,
     onOpenReminders: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     onOpenTools: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
@@ -79,6 +80,14 @@ fun SettingsScreen(
 
         Section("Location reminders") {
             TextButton(onClick = onOpenReminders) { Text("Places and reminders") }
+        }
+
+        Section("Privacy guard") {
+            Text(
+                "Hides faces and plates in photos, and keeps the camera off in places you mark.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenPrivacy) { Text("Privacy guard") }
         }
 
         Section("Your tools") {

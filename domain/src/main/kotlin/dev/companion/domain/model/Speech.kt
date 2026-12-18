@@ -26,6 +26,12 @@ public sealed interface SpeechError {
     public data class ModelNotReady(val state: SpeechModelState) : SpeechError
 
     public data class Engine(val detail: String) : SpeechError
+
+    /**
+     * The microphone is off inside a place marked sensitive (F16, ADR-0022).
+     * [placeName] is null when the location is unknown and the policy blocks.
+     */
+    public data class BlockedHere(val placeName: String?) : SpeechError
 }
 
 /** On-device speech-to-text engines (docs/configuration.md#speech, ADR-0009). */

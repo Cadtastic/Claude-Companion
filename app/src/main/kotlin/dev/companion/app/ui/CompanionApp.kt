@@ -20,6 +20,7 @@ import dev.companion.app.ui.capture.CaptureRoute
 import dev.companion.app.ui.debug.DebugScreen
 import dev.companion.app.ui.dock.DockActivationViewModel
 import dev.companion.app.ui.look.LookRoute
+import dev.companion.app.ui.privacy.PrivacyScreen
 import dev.companion.app.ui.reminders.RemindersRoute
 import dev.companion.app.ui.settings.SettingsScreen
 import dev.companion.app.ui.setup.ApiKeyScreen
@@ -63,6 +64,7 @@ private enum class Screen {
     Dock,
     CalendarSetup,
     Reminders,
+    Privacy,
     ToolsSetup,
     DevPager,
     DevPagerSetup,
@@ -81,6 +83,7 @@ private val STAY_ON_PICK_UP =
         Screen.Dock,
         Screen.CalendarSetup,
         Screen.Reminders,
+        Screen.Privacy,
         Screen.ToolsSetup,
         Screen.DevPager,
         Screen.DevPagerSetup,
@@ -133,6 +136,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 onBack = { screen = Screen.Talk },
                 onOpenDebug = { screen = Screen.Debug },
                 onOpenReminders = { screen = Screen.Reminders },
+                onOpenPrivacy = { screen = Screen.Privacy },
                 onOpenTools = { screen = Screen.ToolsSetup },
             )
         }
@@ -200,6 +204,10 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         Screen.Reminders -> {
             BackHandler { screen = Screen.Settings }
             RemindersRoute(onBack = { screen = Screen.Settings })
+        }
+        Screen.Privacy -> {
+            BackHandler { screen = Screen.Settings }
+            PrivacyScreen(onBack = { screen = Screen.Settings })
         }
     }
 }

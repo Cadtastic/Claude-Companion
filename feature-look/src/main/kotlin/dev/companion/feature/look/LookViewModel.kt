@@ -109,6 +109,8 @@ class LookViewModel(
                     camera.prepare()
                 } catch (e: CameraException) {
                     fail(LookError.Camera(e.failure))
+                    // In a sensitive place (F16) the camera must not stay pointing out.
+                    if (e.failure == CameraFailure.BLOCKED_HERE) motor.move(CameraPosition.STOWED)
                 }
             }
     }

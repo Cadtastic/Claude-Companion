@@ -30,6 +30,7 @@ dependencies {
     api(project(":domain"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.vosk.android)
+    implementation(libs.onnxruntime.android)
 
     // CameraX (ADR-0010). api: SurfaceRequest appears in CameraXCameraPort's public viewfinder flow.
     api(libs.camerax.core)

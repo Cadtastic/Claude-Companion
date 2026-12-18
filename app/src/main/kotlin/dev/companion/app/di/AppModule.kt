@@ -80,6 +80,10 @@ import dev.companion.domain.port.TextToSpeech
 import dev.companion.domain.port.ToolServerClient
 import dev.companion.domain.port.ToolServerStore
 import dev.companion.domain.power.PowerPolicy
+import dev.companion.domain.privacy.GuardedCameraPort
+import dev.companion.domain.privacy.GuardedSpeechToText
+import dev.companion.domain.privacy.PhotoRedactor
+import dev.companion.domain.privacy.SensitivePlaceCheck
 import dev.companion.domain.speech.Dictation
 import dev.companion.domain.tools.ToolCatalog
 import dev.companion.domain.usecase.AskClaude
@@ -347,8 +351,12 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun speechToText(@ApplicationContext context: Context, models: SpeechModelRepository): SpeechToText =
-        VoskSpeechToText(models, AudioRecordPcmSource(context))
+    fun speechToText(
+        @ApplicationContext context: Context,
+        models: SpeechModelRepository,
+        places: SensitivePlaceCheck,
+    ): SpeechToText = // Every feature listens through the privacy guard's sensitive-place check (F16, ADR-0022).
+        GuardedSpeechToText(VoskSpeechToText(models, AudioRecordPcmSource(context)), places)
 
     // Face-down mutes every spoken answer (F4), so the gate wraps the one shared engine.
     @Provides
@@ -401,8 +409,10 @@ object AppModule {
     fun cameraXCameraPort(@ApplicationContext context: Context, settings: SettingsRepository): CameraXCameraPort =
         CameraXCameraPort(context, settings.settings.map { it.camera }.distinctUntilChanged())
 
+    // Every photo passes the privacy guard before any feature sees it (F16, ADR-0022).
     @Provides
-    fun cameraPort(camera: CameraXCameraPort): CameraPort = camera
+    fun cameraPort(camera: CameraXCameraPort, places: SensitivePlaceCheck, redactor: PhotoRedactor): CameraPort =
+        GuardedCameraPort(camera, places, redactor)
 
     @Provides
     @Singleton
