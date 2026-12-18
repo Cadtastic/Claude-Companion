@@ -29,7 +29,8 @@ public class HttpsModelDownloader(
 ) : ModelDownloader {
     override fun open(url: String): Download {
         if (!url.startsWith("https://")) throw IOException("Refusing to download a model over a non-HTTPS URL")
-        val connection = URI(url).toURL().openConnection() as? HttpsURLConnection ?: throw IOException("Not an HTTPS URL")
+        val connection =
+            URI(url).toURL().openConnection() as? HttpsURLConnection ?: throw IOException("Not an HTTPS URL")
         connection.connectTimeout = connectTimeoutMs
         connection.readTimeout = readTimeoutMs
         connection.instanceFollowRedirects = true
