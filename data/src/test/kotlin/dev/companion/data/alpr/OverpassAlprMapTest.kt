@@ -96,6 +96,19 @@ class OverpassAlprMapTest {
     }
 
     @Test
+    fun `a runtime error remark is busy, not an empty area`() = runTest {
+        server.enqueue(MockResponse().setBody("{\"elements\":[],\"remark\":\"runtime error: Query timed out\"}"))
+        assertEquals(AlprMapResult.Failed(AlprMapError.BUSY), map.camerasNear(center, 5_000))
+    }
+
+    @Test
+    fun `a bad direction never fails the area`() {
+        val body =
+            """{"elements":[{"type":"node","id":7,"lat":40.0,"lon":-75.0,"tags":{"direction":"-1e-20"}}]}"""
+        assertEquals(listOf(0.0), OverpassAlprMap.parse(body)!!.single().facing)
+    }
+
+    @Test
     fun `oversized answers are refused`() = runTest {
         server.enqueue(MockResponse().setBody("{\"elements\":[" + " ".repeat(20 * 1024) + "]}"))
         assertEquals(AlprMapResult.Failed(AlprMapError.INVALID_DATA), map.camerasNear(center, 5_000))

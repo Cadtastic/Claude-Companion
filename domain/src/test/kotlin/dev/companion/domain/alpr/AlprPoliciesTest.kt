@@ -14,10 +14,11 @@ class AlprPoliciesTest {
     private val settings = AlprSettings()
 
     @Test
-    fun `no cameras means rare low-power fixes`() {
+    fun `no cameras means rare but usable fixes`() {
         val request = AlprFixPolicy.requestFor(null, PowerTier.NORMAL, settings)
         assertEquals(settings.maxIntervalMs, request.intervalMs)
-        assertEquals(FixQuality.LOW_POWER, request.quality)
+        assertEquals(FixQuality.BALANCED, request.quality)
+        assertEquals(FixQuality.BALANCED, AlprFixPolicy.requestFor(50_000.0, PowerTier.NORMAL, settings).quality)
     }
 
     @Test
@@ -84,5 +85,6 @@ class AlprPoliciesTest {
         assertEquals(20.0, Geo.angleBetweenDegrees(350.0, 10.0), 1e-9)
         assertEquals(180.0, Geo.angleBetweenDegrees(0.0, 180.0), 1e-9)
         assertEquals(350.0, Geo.normalizeDegrees(-10.0), 1e-9)
+        assertEquals(0.0, Geo.normalizeDegrees(-1e-20), 1e-9)
     }
 }

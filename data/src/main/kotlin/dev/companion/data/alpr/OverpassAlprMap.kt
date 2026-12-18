@@ -74,10 +74,15 @@ public class OverpassAlprMap(
         return when (val body = execute(request)) {
             is Body.Failed -> AlprMapResult.Failed(body.error)
             is Body.Ok ->
-                parse(body.text)
-                    ?.filter { Geo.distanceMeters(center, it.point) <= radiusMeters }
-                    ?.let { AlprMapResult.Ok(it) }
-                    ?: AlprMapResult.Failed(AlprMapError.INVALID_DATA)
+                if (isRuntimeError(body.text)) {
+                    // Overpass answers a timeout or memory limit mid-query with 200 and a partial list: never cache that.
+                    AlprMapResult.Failed(AlprMapError.BUSY)
+                } else {
+                    parse(body.text)
+                        ?.filter { Geo.distanceMeters(center, it.point) <= radiusMeters }
+                        ?.let { AlprMapResult.Ok(it) }
+                        ?: AlprMapResult.Failed(AlprMapError.INVALID_DATA)
+                }
         }
     }
 
@@ -155,6 +160,12 @@ public class OverpassAlprMap(
             else -> AlprMapError.REJECTED
         }
 
+        /** True when Overpass reports a runtime error (timeout, out of memory) in its `remark`. */
+        internal fun isRuntimeError(body: String): Boolean {
+            val remark = ((parseJson(body) as? JsonObject)?.get("remark") as? JsonPrimitive)?.content ?: return false
+            return remark.contains("runtime error", ignoreCase = true)
+        }
+
         /** Reads an Overpass JSON answer; null when it is not one. Elements that make no sense are skipped. */
         internal fun parse(body: String): List<AlprCamera>? {
             val root = parseJson(body) as? JsonObject ?: return null
@@ -174,13 +185,16 @@ public class OverpassAlprMap(
                 (tags?.get(key) as? JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_TEXT)
             // Some mappers use camera:direction; the wiki prefers direction.
             val facing = OsmDirection.parse(tag("direction") ?: tag("camera:direction"))
-            return AlprCamera(
-                id = "$type/$id",
-                point = GeoPoint(lat, lon),
-                facing = facing,
-                manufacturer = tag("manufacturer") ?: tag("brand"),
-                operator = tag("operator"),
-            )
+            // One odd element must never fail the whole area.
+            return runCatching {
+                AlprCamera(
+                    id = "$type/$id",
+                    point = GeoPoint(lat, lon),
+                    facing = facing,
+                    manufacturer = tag("manufacturer") ?: tag("brand"),
+                    operator = tag("operator"),
+                )
+            }.getOrNull()
         }
 
         private val TYPES = setOf("node", "way", "relation")

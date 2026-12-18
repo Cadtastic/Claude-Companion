@@ -43,6 +43,8 @@ public object Geo {
     /** [degrees] wrapped into [0, 360). */
     public fun normalizeDegrees(degrees: Double): Double {
         val wrapped = degrees % 360.0
-        return if (wrapped < 0) wrapped + 360.0 else wrapped
+        val positive = if (wrapped < 0) wrapped + 360.0 else wrapped
+        // A tiny negative value rounds up to exactly 360.0.
+        return if (positive >= 360.0) 0.0 else positive
     }
 }

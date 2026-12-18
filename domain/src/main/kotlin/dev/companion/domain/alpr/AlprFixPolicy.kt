@@ -11,13 +11,15 @@ import dev.companion.domain.model.PowerTier
  * would take to reach the nearest camera's warning circle at
  * `travelSpeedKmh`, snapped to a short ladder so small moves do not restart
  * the location request. Satellite fixes are asked for only within 2 km of a
- * warning circle. The saver tier stretches the interval (ADR-0019).
+ * warning circle; otherwise balanced fixes, never low-power ones, because
+ * warnings and downloads need fixes good to tens of metres, and a coarse
+ * fix would never lead to a better request. The saver tier stretches the
+ * interval (ADR-0019).
  */
 public object AlprFixPolicy {
     private val LADDER_MS =
         longArrayOf(1_000, 2_000, 3_000, 5_000, 10_000, 15_000, 30_000, 60_000, 120_000, 300_000, 600_000)
     private const val HIGH_WITHIN_METERS = 2_000.0
-    private const val BALANCED_WITHIN_METERS = 15_000.0
 
     public fun requestFor(nearestMeters: Double?, tier: PowerTier, settings: AlprSettings): FixRequest {
         val slack = nearestMeters?.let { (it - settings.alertDistanceMeters).coerceAtLeast(0.0) }
@@ -32,10 +34,8 @@ public object AlprFixPolicy {
         val interval = stretched.coerceIn(settings.minIntervalMs, settings.maxIntervalMs)
         val quality =
             when {
-                slack == null -> FixQuality.LOW_POWER
-                slack <= HIGH_WITHIN_METERS -> FixQuality.HIGH
-                slack <= BALANCED_WITHIN_METERS -> FixQuality.BALANCED
-                else -> FixQuality.LOW_POWER
+                slack != null && slack <= HIGH_WITHIN_METERS -> FixQuality.HIGH
+                else -> FixQuality.BALANCED
             }
         return FixRequest(interval, minDistanceMeters = 0f, quality = quality)
     }

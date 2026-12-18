@@ -83,8 +83,12 @@ Forces:
   `AlprFixPolicy` asks for a fix every half of the time it would take to
   reach the nearest warning circle at `travelSpeedKmh`, snapped to a short
   ladder between `minIntervalMs` (3 s) and `maxIntervalMs` (2 min).
-  Satellite fixes only within 2 km of a circle; low-power fixes when every
-  camera is far or none is known. The saver tier multiplies the interval by
+  Satellite fixes only within 2 km of a circle, balanced fixes otherwise.
+  Never low-power fixes: they are often too rough to warn on, and a rough
+  fix would never lead to a better request. A fix too rough for warnings
+  (over `maxFixAccuracyMeters`) still triggers a download (anything within
+  half the edge margin will do) and still paces the next request, as if the
+  nearest camera were as close as the fix's error allows. The saver tier multiplies the interval by
   `saverIntervalFactor`; the critical tier pauses the whole guard.
 - **Runs as a guarded feature.** `AlprWatcher` implements `GuardedFeature`
   with id `alpr` and joins the guard's set from its own Hilt module
@@ -144,6 +148,8 @@ sequenceDiagram
   on foot but needs calibration and is noisy in a car; left as a follow-up.
 - The public Overpass servers can be busy (429/504). Failures back off for
   `retryAfterMs` and the old area stays in use.
+- The download box is clamped at ±180° longitude, so cameras just across
+  the antimeridian are missed. Negligible for mapped readers today.
 - The cache key is separate, so forgetting home or clearing history leaves
   it. It holds only public cameras and a coarse centre.
 - Unverified on the R1: fix rate and accuracy from the GSI's providers at

@@ -129,7 +129,7 @@ class AlprWatcherTest {
         cache.area = freshArea(camera(3_400.0, id = "node/far"))
         network.connectivity.value = Connectivity.OFFLINE
         val job = start()
-        assertEquals(FixQuality.LOW_POWER, location.requests.last().quality)
+        assertEquals(FixQuality.BALANCED, location.requests.last().quality)
 
         location.push(fix(0.0))
         runCurrent()
@@ -139,6 +139,39 @@ class AlprWatcherTest {
         runCurrent()
         assertEquals(60_000, location.requests.last().intervalMs)
         job.cancel()
+    }
+
+    @Test
+    fun `rough fixes still download the area and tighten the next request`() = runTest {
+        map.result = AlprMapResult.Ok(listOf(camera(900.0)))
+        val job = start()
+
+        // 500 m accuracy: useless for warnings, enough for a 5 km grid cell.
+        location.push(fix(0.0, accuracy = 500f))
+        runCurrent()
+        assertEquals(1, map.queries.size)
+        // The new area is applied at once: the camera may be as close as 400 m, so fast satellite fixes.
+        assertEquals(FixQuality.HIGH, location.requests.last().quality)
+        assertEquals(settings.settings.value.alpr.minIntervalMs, location.requests.last().intervalMs)
+        assertTrue(alerts.shown.isEmpty())
+        job.cancel()
+    }
+
+    @Test
+    fun `the download back-off survives the guard restarting the feature`() = runTest {
+        map.result = AlprMapResult.Failed(AlprMapError.BUSY)
+        val watcher = watcher()
+        val first = launch { watcher.run() }
+        runCurrent()
+        location.push(fix(0.0))
+        runCurrent()
+        first.cancel()
+        val second = launch { watcher.run() }
+        runCurrent()
+        location.push(fix(5.0))
+        runCurrent()
+        assertEquals(1, map.queries.size)
+        second.cancel()
     }
 
     @Test

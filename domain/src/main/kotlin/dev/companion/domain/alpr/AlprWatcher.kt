@@ -29,7 +29,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -68,6 +70,12 @@ public class AlprWatcher(
 ) : GuardedFeature {
     override val id: String = AlprSettings.FEATURE_ID
 
+    /**
+     * When the next download may start. Kept on the watcher rather than per
+     * run, so the guard switching off and on does not bypass the back-off.
+     */
+    @Volatile private var nextDownloadAt = Long.MIN_VALUE
+
     override suspend fun run() {
         settings.settings
             .map { it.alpr.enabled }
@@ -79,7 +87,11 @@ public class AlprWatcher(
         val config = settings.settings.stateIn(this)
         val tier = powerTier.distinctUntilChanged().stateIn(this)
         val session = Session(this, config, tier, loadCache())
-        launch { tier.collect { session.retune() } }
+        launch {
+            combine(tier, config.map { it.alpr }.distinctUntilChanged()) { _, _ -> }.collect { session.retune() }
+        }
+        // A new area changes the nearest camera: retune now rather than at the next fix, which may be minutes away.
+        launch { session.area.drop(1).collect { session.areaChanged() } }
         location
             .statusChanges()
             .distinctUntilChanged()
@@ -94,18 +106,23 @@ public class AlprWatcher(
             }.collect { session.onFix(it) }
     }
 
-    /** One run's state. Fixes are handled one at a time; only [area] is written from a download. */
+    /**
+     * One run's state. Fixes are handled one at a time; the download and the
+     * tier and config collectors read the shared fields, hence @Volatile.
+     */
     private inner class Session(
         private val scope: CoroutineScope,
         private val config: StateFlow<CompanionSettings>,
         private val tier: StateFlow<PowerTier>,
         cached: AlprArea?,
     ) {
-        private val area = MutableStateFlow(cached)
+        val area = MutableStateFlow(cached)
         private var state = AlprWatchState()
-        private var nearestMeters: Double? = null
+
+        @Volatile private var nearestMeters: Double? = null
+
+        @Volatile private var lastFix: LocationFix? = null
         private var download: Job? = null
-        private var nextDownloadAt = Long.MIN_VALUE
 
         val request = MutableStateFlow(AlprFixPolicy.requestFor(null, tier.value, config.value.alpr))
 
@@ -113,17 +130,39 @@ public class AlprWatcher(
             request.value = AlprFixPolicy.requestFor(nearestMeters, tier.value, config.value.alpr)
         }
 
+        fun areaChanged() {
+            lastFix?.let { nearestMeters = conservativeNearest(it, config.value.alpr) }
+            retune()
+        }
+
         suspend fun onFix(fix: LocationFix) {
             val now = clock()
             val current = config.value
             val alpr = current.alpr
-            if (fix.accuracyMeters <= alpr.maxFixAccuracyMeters) maybeDownload(fix.point, now, current)
-            val step = AlprApproach.step(state, fix, area.value?.cameras.orEmpty(), alpr) ?: return
+            // A 5 km grid cell does not need a precise fix: download on any fix good to half the edge margin.
+            if (fix.accuracyMeters <= maxOf(alpr.maxFixAccuracyMeters, alpr.edgeMarginMeters / 2)) {
+                maybeDownload(fix.point, now, current)
+            }
+            lastFix = fix
+            val step = AlprApproach.step(state, fix, area.value?.cameras.orEmpty(), alpr)
+            if (step == null) {
+                // Too rough to warn on, but still pace the next fix as if the nearest camera were as close as it might be.
+                nearestMeters = conservativeNearest(fix, alpr)
+                retune()
+                return
+            }
             state = step.state
             nearestMeters = step.nearestMeters
             retune()
             step.alert?.let { announce(it, alpr) }
         }
+
+        /** The closest any included camera could be, given the fix's error. */
+        private fun conservativeNearest(fix: LocationFix, alpr: AlprSettings): Double? = area.value
+            ?.cameras
+            ?.asSequence()
+            ?.filter { alpr.includes(it) }
+            ?.minOfOrNull { (Geo.distanceMeters(fix.point, it.point) - fix.accuracyMeters).coerceAtLeast(0.0) }
 
         private fun maybeDownload(at: GeoPoint, now: Long, current: CompanionSettings) {
             val alpr = current.alpr
