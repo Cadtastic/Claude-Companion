@@ -10,9 +10,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import dev.companion.app.reminders.LocationReminderService
 import dev.companion.app.ui.CompanionApp
+import dev.companion.domain.model.LocationStatus
 import dev.companion.domain.motion.MotionGestures
+import dev.companion.domain.port.LocationSource
+import dev.companion.domain.reminders.GeofenceMonitor
 import dev.companion.hardware.AndroidKeyInputSource
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -28,6 +34,12 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var gestures: MotionGestures
 
+    @Inject
+    lateinit var reminders: GeofenceMonitor
+
+    @Inject
+    lateinit var location: LocationSource
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -35,6 +47,18 @@ class MainActivity : ComponentActivity() {
         // Motion gestures (F4) watch the accelerometer only while the launcher is visible, so the
         // sensor is off whenever the screen is (ADR-0012).
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { gestures.run() } }
+        // Location reminders (F11): the watcher is a foreground service, which may only start while the
+        // launcher is visible. It then keeps running with the screen off until nothing is left (ADR-0017).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Also restarts it when location comes back (for example GPS switched on again).
+                combine(reminders.needed, location.statusChanges()) { needed, status ->
+                    needed && status == LocationStatus.READY
+                }.distinctUntilChanged().collect { ready ->
+                    if (ready) LocationReminderService.start(this@MainActivity)
+                }
+            }
+        }
     }
 
     // dispatchKeyEvent is public Activity API; androidx.core marks its own override restricted,

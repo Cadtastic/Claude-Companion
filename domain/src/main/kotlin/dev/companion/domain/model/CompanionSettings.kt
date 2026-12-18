@@ -14,6 +14,7 @@ public data class CompanionSettings(
     val gestures: GestureSettings = GestureSettings(),
     val capture: CaptureSettings = CaptureSettings(),
     val network: NetworkSettings = NetworkSettings(),
+    val reminders: ReminderSettings = ReminderSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }
@@ -30,6 +31,9 @@ public data class CompanionSettings(
         }
         require(network.saver.modeId == null || modes.any { it.id == network.saver.modeId }) {
             "network saver modeId '${network.saver.modeId}' is not a defined mode"
+        }
+        require(reminders.modeId == null || modes.any { it.id == reminders.modeId }) {
+            "reminders modeId '${reminders.modeId}' is not a defined mode"
         }
     }
 

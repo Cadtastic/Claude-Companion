@@ -15,6 +15,14 @@ All notable changes to this project are documented here. The format follows
   for walkie-talkie questions, Look photos and voice captures, sent oldest
   first with backoff once back online. SIM and APN setup in
   [cellular.md](cellular.md); `config/network.json` (ADR-0018).
+- Location reminders (F11): `:feature-reminders` screen (**⚙ Settings ›
+  Places and reminders**). Say "remember this place as the gym", "when I get
+  to the gym, remind me to stretch" or "when I leave here, remind me to take
+  my keys". Claude reads the request from the words and place names only;
+  places are saved from a local fix, sealed with their own Keystore key, and
+  watched by a foreground service over the platform `LocationManager` with a
+  battery-aware polling policy, hysteresis and no Google services.
+  `config/reminders.json` (ADR-0017, [reminders.md](reminders.md)).
 - Voice capture (F9): `:feature-capture` screen (**Note** on the
   walkie-talkie screen). Hold PTT and ramble; Claude turns it into tasks and
   notes that go to the configured sinks: an encrypted list on the device, an

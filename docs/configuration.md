@@ -436,6 +436,52 @@ Nested sections override field by field.
 | `dimming.nightStart`, `nightEnd` | `22:00`, `07:00` | `HH:mm`; may cross midnight. Empty strings turn night dimming off. |
 | `dimming.nightBrightness` | `0.02` | Brightness at night once dimmed. |
 
+## Location reminders
+
+`config/reminders.json` tunes location reminders (F11,
+[ADR-0017](adr/0017-location-reminders.md), [reminders.md](reminders.md)).
+It holds no places: those are saved by voice on the device.
+
+```json
+{
+  "enabled": true,
+  "modeId": "",
+  "defaultRadiusMeters": 150,
+  "exitHysteresisMeters": 50,
+  "maxFixAccuracyMeters": 200,
+  "minIntervalMs": 30000,
+  "maxIntervalMs": 900000,
+  "travelSpeedKmh": 100,
+  "lowBatteryPercent": 20,
+  "lowBatteryIntervalFactor": 3,
+  "maxPlaces": 20,
+  "maxReminders": 50,
+  "speak": true,
+  "fixTimeoutMs": 60000,
+  "maxTokens": 1024,
+  "maxListenMs": 30000
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `enabled` | `true` | Off stops the watcher and the voice flow. |
+| `modeId` | empty (default mode) | Mode whose model and effort read spoken requests. Its system prompt is not used. |
+| `defaultRadiusMeters` | `150` | Circle radius of a newly saved place (50 to 5000). |
+| `exitHysteresisMeters` | `50` | Leaving counts only this far beyond the radius (0 to 1000). |
+| `maxFixAccuracyMeters` | `200` | Fixes less accurate than this are ignored (10 to 5000). |
+| `minIntervalMs` | `30000` | Shortest time between fixes, near a place (at least 10000). |
+| `maxIntervalMs` | `900000` | Longest time between fixes, when every place is far away. |
+| `travelSpeedKmh` | `100` | Fastest assumed travel; the interval is half the time to reach the nearest place at this speed (5 to 300). |
+| `lowBatteryPercent` | `20` | At or below this, and not charging, fixes are rarer and never satellite-only. |
+| `lowBatteryIntervalFactor` | `3` | How much longer the interval gets on low battery (1 to 10). |
+| `maxPlaces` | `20` | Most saved places (up to 200). |
+| `maxReminders` | `50` | Most waiting reminders (up to 500). |
+| `speak` | `true` | Also read a firing reminder aloud, unless the device is face down. |
+| `fixTimeoutMs` | `60000` | How long to wait for a fix when saving a place. |
+| `maxTokens` | `1024` | Cap on Claude's answer (also capped by the mode's `maxTokens`). |
+| `maxListenMs` | `30000` | Longest spoken request. |
+
 ## Privacy checklist for forkers
 
 Before you push your fork, make sure you have not committed:
@@ -447,6 +493,8 @@ Before you push your fork, make sure you have not committed:
   including in screenshots and `getevent` logs.
 - Webhook URLs or email addresses for voice capture. Enter them on the device
   instead.
+- Coordinates or names of your places. Location reminders save them on the
+  device only.
 
 The `.gitignore` covers the file types above, but it cannot catch secrets
 pasted into source or docs.

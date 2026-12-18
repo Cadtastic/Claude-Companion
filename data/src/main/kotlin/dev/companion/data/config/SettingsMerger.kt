@@ -22,6 +22,7 @@ import dev.companion.domain.model.LookSettings
 import dev.companion.domain.model.Mode
 import dev.companion.domain.model.NetworkSettings
 import dev.companion.domain.model.OutboxSettings
+import dev.companion.domain.model.ReminderSettings
 import dev.companion.domain.model.SaverSettings
 import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechSettings
@@ -80,6 +81,7 @@ public object SettingsMerger {
         gestures = overlayGestures(base.gestures, top.gestures),
         capture = overlayCapture(base.capture, top.capture),
         network = overlayNetwork(base.network, top.network),
+        reminders = overlayReminders(base.reminders, top.reminders),
     )
 
     private fun overlayNetwork(base: NetworkLayer?, top: NetworkLayer?): NetworkLayer? {
@@ -272,6 +274,28 @@ public object SettingsMerger {
         )
     }
 
+    private fun overlayReminders(base: ReminderLayer?, top: ReminderLayer?): ReminderLayer? {
+        if (base == null || top == null) return top ?: base
+        return ReminderLayer(
+            enabled = top.enabled ?: base.enabled,
+            modeId = top.modeId ?: base.modeId,
+            defaultRadiusMeters = top.defaultRadiusMeters ?: base.defaultRadiusMeters,
+            exitHysteresisMeters = top.exitHysteresisMeters ?: base.exitHysteresisMeters,
+            maxFixAccuracyMeters = top.maxFixAccuracyMeters ?: base.maxFixAccuracyMeters,
+            minIntervalMs = top.minIntervalMs ?: base.minIntervalMs,
+            maxIntervalMs = top.maxIntervalMs ?: base.maxIntervalMs,
+            travelSpeedKmh = top.travelSpeedKmh ?: base.travelSpeedKmh,
+            lowBatteryPercent = top.lowBatteryPercent ?: base.lowBatteryPercent,
+            lowBatteryIntervalFactor = top.lowBatteryIntervalFactor ?: base.lowBatteryIntervalFactor,
+            maxPlaces = top.maxPlaces ?: base.maxPlaces,
+            maxReminders = top.maxReminders ?: base.maxReminders,
+            speak = top.speak ?: base.speak,
+            fixTimeoutMs = top.fixTimeoutMs ?: base.fixTimeoutMs,
+            maxTokens = top.maxTokens ?: base.maxTokens,
+            maxListenMs = top.maxListenMs ?: base.maxListenMs,
+        )
+    }
+
     private fun SettingsLayer.toSettings(): CompanionSettings {
         val keyMapLayer = keyMap ?: KeyMapLayer()
         val modeConfigs = modes?.modes.orEmpty()
@@ -307,6 +331,7 @@ public object SettingsMerger {
             gestures = (gestures ?: GesturesLayer()).toGestureSettings(),
             capture = (capture ?: CaptureLayer()).toCaptureSettings(),
             network = (network ?: NetworkLayer()).toNetworkSettings(),
+            reminders = (reminders ?: ReminderLayer()).toReminderSettings(),
         )
     }
 
@@ -445,6 +470,28 @@ public object SettingsMerger {
             sinks = sinks?.map(::parseSink) ?: defaults.sinks,
             localMaxCaptures = localMaxCaptures ?: defaults.localMaxCaptures,
             includeTranscript = includeTranscript ?: defaults.includeTranscript,
+            maxTokens = maxTokens ?: defaults.maxTokens,
+            maxListenMs = maxListenMs ?: defaults.maxListenMs,
+        )
+    }
+
+    private fun ReminderLayer.toReminderSettings(): ReminderSettings {
+        val defaults = ReminderSettings()
+        return ReminderSettings(
+            enabled = enabled ?: defaults.enabled,
+            modeId = modeId?.trim()?.takeIf { it.isNotEmpty() },
+            defaultRadiusMeters = defaultRadiusMeters ?: defaults.defaultRadiusMeters,
+            exitHysteresisMeters = exitHysteresisMeters ?: defaults.exitHysteresisMeters,
+            maxFixAccuracyMeters = maxFixAccuracyMeters ?: defaults.maxFixAccuracyMeters,
+            minIntervalMs = minIntervalMs ?: defaults.minIntervalMs,
+            maxIntervalMs = maxIntervalMs ?: defaults.maxIntervalMs,
+            travelSpeedKmh = travelSpeedKmh ?: defaults.travelSpeedKmh,
+            lowBatteryPercent = lowBatteryPercent ?: defaults.lowBatteryPercent,
+            lowBatteryIntervalFactor = lowBatteryIntervalFactor ?: defaults.lowBatteryIntervalFactor,
+            maxPlaces = maxPlaces ?: defaults.maxPlaces,
+            maxReminders = maxReminders ?: defaults.maxReminders,
+            speak = speak ?: defaults.speak,
+            fixTimeoutMs = fixTimeoutMs ?: defaults.fixTimeoutMs,
             maxTokens = maxTokens ?: defaults.maxTokens,
             maxListenMs = maxListenMs ?: defaults.maxListenMs,
         )
