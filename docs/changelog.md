@@ -30,6 +30,13 @@ All notable changes to this project are documented here. The format follows
   video and look-alike networks, and has Claude explain the findings
   without sending addresses. Lists of makers and patterns live in
   `config/roomcheck.json`.
+- Setup script (`scripts/r1-setup`, ADR-0025,
+  [setup-script.md](setup-script.md)): one resumable tool for the stock
+  backup, bootloader unlock, GSI flash, first-boot settings, security and
+  battery hardening and app installs. Dry-run mode, typed confirmation
+  before anything is erased, verified downloads, and pauses for the steps
+  only a person can do. PowerShell and bash launchers over one Python
+  package; CI tests it on Windows, macOS and Linux.
 - Power policy (ADR-0019): one battery tier (normal, saver, critical) for
   every feature, from the battery level, the system battery saver and
   `config/power.json`. Gestures pause below 30%; location fixes get rarer
