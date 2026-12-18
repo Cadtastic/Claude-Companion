@@ -69,6 +69,7 @@ dependencies {
     implementation(project(":feature-look"))
     implementation(project(":feature-dock"))
     implementation(project(":feature-capture"))
+    implementation(project(":feature-devpager"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

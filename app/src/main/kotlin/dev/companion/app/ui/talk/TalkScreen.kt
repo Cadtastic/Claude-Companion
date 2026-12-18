@@ -57,6 +57,7 @@ fun TalkScreen(
     onOpenDuetPager: () -> Unit,
     onOpenLook: () -> Unit,
     onOpenCapture: () -> Unit,
+    onOpenDevPager: () -> Unit,
     viewModel: TalkViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -80,6 +81,7 @@ fun TalkScreen(
                 TextButton(onClick = onOpenLook) { Text("Look") }
                 TextButton(onClick = onOpenCapture) { Text("Note") }
                 TextButton(onClick = onOpenDuetPager) { Text("Duet") }
+                TextButton(onClick = onOpenDevPager) { Text("Dev") }
                 TextButton(onClick = onOpenSettings) { Text("⚙") }
             }
             Text(

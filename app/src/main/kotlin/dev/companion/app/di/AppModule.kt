@@ -12,6 +12,7 @@ import dev.companion.data.android.AssetConfigSource
 import dev.companion.data.android.DataStoreModeSelectionStore
 import dev.companion.data.android.DataStoreSettingsOverrideStore
 import dev.companion.data.android.KeystoreCalendarAccountStore
+import dev.companion.data.android.KeystoreCodeHostTokenStore
 import dev.companion.data.android.KeystoreSecretStore
 import dev.companion.data.android.capture.CaptureStorage
 import dev.companion.data.android.capture.KeystoreCaptureDestinationStore
@@ -25,10 +26,13 @@ import dev.companion.data.capture.WebhookCaptureSink
 import dev.companion.data.config.LayeredSettingsRepository
 import dev.companion.data.config.SettingsOverrideStore
 import dev.companion.data.conversation.InMemoryConversationRepository
+import dev.companion.data.devpager.GitHubCodeHost
 import dev.companion.data.history.SwitchableConversationRepository
 import dev.companion.data.speech.DownloadingSpeechModelRepository
 import dev.companion.domain.capture.LocalListSink
 import dev.companion.domain.capture.VoiceCapture
+import dev.companion.domain.devpager.AskAboutCheck
+import dev.companion.domain.devpager.DevPager
 import dev.companion.domain.dock.DockDashboard
 import dev.companion.domain.dock.GenerateBrief
 import dev.companion.domain.duet.DuetPager
@@ -48,10 +52,13 @@ import dev.companion.domain.port.CameraPort
 import dev.companion.domain.port.CaptureDestinationStore
 import dev.companion.domain.port.CaptureInbox
 import dev.companion.domain.port.CaptureOrganizer
+import dev.companion.domain.port.CodeHost
+import dev.companion.domain.port.CodeHostTokenStore
 import dev.companion.domain.port.ConversationRepository
 import dev.companion.domain.port.DuetBridge
 import dev.companion.domain.port.DuetNotificationCenter
 import dev.companion.domain.port.HardwareInput
+import dev.companion.domain.port.LinkOpener
 import dev.companion.domain.port.LlmGateway
 import dev.companion.domain.port.ModeSelectionStore
 import dev.companion.domain.port.NotificationSilencer
@@ -72,6 +79,7 @@ import dev.companion.hardware.AndroidKeyInputSource
 import dev.companion.hardware.camera.CameraXCameraPort
 import dev.companion.hardware.camera.SysfsCameraMotor
 import dev.companion.hardware.capture.EmailIntentCaptureSink
+import dev.companion.hardware.devpager.BrowserLinkOpener
 import dev.companion.hardware.duet.AndroidDuetBridge
 import dev.companion.hardware.duet.AndroidDuetNotificationCenter
 import dev.companion.hardware.motion.AndroidAccelerometer
@@ -412,4 +420,33 @@ object AppModule {
         duet: DuetNotificationCenter,
         generateBrief: GenerateBrief,
     ): DockDashboard = DockDashboard(settings, power, calendar, duet, generateBrief, clock = Instant::now)
+
+    // Dev pager (F8, ADR-0015).
+    @Provides
+    @Singleton
+    fun codeHostTokenStore(@ApplicationContext context: Context): CodeHostTokenStore =
+        KeystoreCodeHostTokenStore(context.secretsDataStore)
+
+    // Singleton: one HTTP client and one ETag cache for every pager screen.
+    @Provides
+    @Singleton
+    fun codeHost(settings: SettingsRepository, tokens: CodeHostTokenStore): CodeHost = GitHubCodeHost(settings, tokens)
+
+    @Provides
+    @Singleton
+    fun linkOpener(@ApplicationContext context: Context, settings: SettingsRepository): LinkOpener =
+        BrowserLinkOpener(context, settings)
+
+    @Provides
+    fun askAboutCheck(llm: LlmGateway, settings: SettingsRepository): AskAboutCheck = AskAboutCheck(llm, settings)
+
+    // Unscoped: each pager screen's ViewModel owns its own pager state.
+    @Provides
+    fun devPager(
+        settings: SettingsRepository,
+        codeHost: CodeHost,
+        speechToText: SpeechToText,
+        askAboutCheck: AskAboutCheck,
+        links: LinkOpener,
+    ): DevPager = DevPager(settings, codeHost, Dictation(speechToText), askAboutCheck, links, clock = Instant::now)
 }

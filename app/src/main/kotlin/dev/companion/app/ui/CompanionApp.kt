@@ -23,11 +23,13 @@ import dev.companion.app.ui.look.LookRoute
 import dev.companion.app.ui.settings.SettingsScreen
 import dev.companion.app.ui.setup.ApiKeyScreen
 import dev.companion.app.ui.setup.CalendarSetupScreen
+import dev.companion.app.ui.setup.DevPagerSetupScreen
 import dev.companion.app.ui.talk.TalkScreen
 import dev.companion.app.ui.talk.TalkViewModel
 import dev.companion.app.ui.theme.CompanionTheme
 import dev.companion.domain.dock.DockTransition
 import dev.companion.domain.model.TalkPhase
+import dev.companion.feature.devpager.DevPagerScreen
 import dev.companion.feature.dock.DockScreen
 import dev.companion.feature.duet.DuetPagerScreen
 import kotlinx.coroutines.flow.Flow
@@ -49,13 +51,33 @@ fun CompanionApp(viewModel: AppViewModel = viewModel()) {
     }
 }
 
-private enum class Screen { Talk, Settings, Debug, DuetPager, Look, Capture, Dock, CalendarSetup }
+private enum class Screen {
+    Talk,
+    Settings,
+    Debug,
+    DuetPager,
+    Look,
+    Capture,
+    Dock,
+    CalendarSetup,
+    DevPager,
+    DevPagerSetup,
+}
 
 /**
  * Screens a pick-up never leaves: Look is aimed by hand, Capture may be mid-ramble, Debug tests gestures,
- * the dock already is the glanceable brief and calendar setup may be mid-entry.
+ * the dock already is the glanceable brief, setup pages may be mid-entry and the dev pager may be mid-question.
  */
-private val STAY_ON_PICK_UP = setOf(Screen.Look, Screen.Capture, Screen.Debug, Screen.Dock, Screen.CalendarSetup)
+private val STAY_ON_PICK_UP =
+    setOf(
+        Screen.Look,
+        Screen.Capture,
+        Screen.Debug,
+        Screen.Dock,
+        Screen.CalendarSetup,
+        Screen.DevPager,
+        Screen.DevPagerSetup,
+    )
 
 // Minimal navigation until a home screen lands: walkie-talkie by default, Back returns to it.
 @Composable
@@ -63,6 +85,8 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
     var screen by rememberSaveable { mutableStateOf(Screen.Talk) }
     // Where the Duet pager returns to: the dock opens it too.
     var pagerReturn by rememberSaveable { mutableStateOf(Screen.Talk) }
+    // Where dev pager setup returns to: the pager or the debug screen.
+    var devSetupReturn by rememberSaveable { mutableStateOf(Screen.DevPager) }
     // The dock was opened by plugging in, so unplugging may close it again.
     var dockedByCharger by rememberSaveable { mutableStateOf(false) }
     DockOnCharge(
@@ -94,6 +118,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 },
                 onOpenLook = { screen = Screen.Look },
                 onOpenCapture = { screen = Screen.Capture },
+                onOpenDevPager = { screen = Screen.DevPager },
             )
         Screen.Settings -> {
             BackHandler { screen = Screen.Talk }
@@ -113,6 +138,10 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                     screen = Screen.Dock
                 },
                 onOpenCalendarSetup = { screen = Screen.CalendarSetup },
+                onOpenDevPagerSetup = {
+                    devSetupReturn = Screen.Debug
+                    screen = Screen.DevPagerSetup
+                },
             )
         }
         // The Duet pager has its own back handling.
@@ -136,6 +165,19 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         Screen.CalendarSetup -> {
             BackHandler { screen = Screen.Debug }
             CalendarSetupScreen(onBack = { screen = Screen.Debug })
+        }
+        // The dev pager has its own back handling, to close an answer first.
+        Screen.DevPager ->
+            DevPagerScreen(
+                onExit = { screen = Screen.Talk },
+                onOpenSetup = {
+                    devSetupReturn = Screen.DevPager
+                    screen = Screen.DevPagerSetup
+                },
+            )
+        Screen.DevPagerSetup -> {
+            BackHandler { screen = devSetupReturn }
+            DevPagerSetupScreen(onBack = { screen = devSetupReturn })
         }
         // Capture handles Back itself, to leave its setup page first.
         Screen.Capture -> CaptureRoute(onBack = { screen = Screen.Talk })
