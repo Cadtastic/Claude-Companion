@@ -39,6 +39,7 @@ class RoomCheckLayerTest {
     @Test
     fun `bad values are rejected`() {
         assertFailsWith<ConfigException> { merge("""{ "roomCheck": { "listenMs": 10 } }""") }
+        assertFailsWith<ConfigException> { merge("""{ "roomCheck": { "videoServiceTypes": ["rtsp"] } }""") }
         assertFailsWith<ConfigException> { merge("""{ "roomCheck": { "modeId": "nope" } }""") }
         assertFailsWith<ConfigException> {
             merge("""{ "roomCheck": { "namePatterns": [ { "label": "x", "regex": "(" } ] } }""")

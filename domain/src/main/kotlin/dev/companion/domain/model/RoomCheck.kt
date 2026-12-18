@@ -97,12 +97,12 @@ public data class LanDevice(
     val source: LanSource,
     /** IP address the announcement came from. Shown on screen only; never sent to Claude. */
     val address: String,
-    /** mDNS instance or host name, or the SSDP friendly part of USN; may be empty. */
+    /** mDNS instance or host name; empty for SSDP, whose USN is often derived from the MAC address. */
     val name: String,
     /** mDNS service types such as `_rtsp._tcp`, or SSDP `NT`/`ST` values. */
     val serviceTypes: Set<String> = emptySet(),
-    /** mDNS TXT key/values (lower-case keys). */
-    val txt: Map<String, String> = emptyMap(),
+    /** HomeKit accessory categories (`ci` TXT values) of this device's `_hap._tcp` instances. */
+    val homeKitCategories: Set<String> = emptySet(),
     /** SSDP `SERVER` header, if any. */
     val server: String? = null,
 )
@@ -150,15 +150,17 @@ public sealed interface FindingReason {
     /**
      * A network with the same name as [ssid] uses weaker security ([weaker])
      * than another one ([stronger]). [joined] is true when it copies the
-     * network the device is on.
+     * network the device is on; [connectedToWeaker] when the device is
+     * connected to the weaker access point itself.
      */
     public data class LookAlike(
         val ssid: String,
         val stronger: WifiSecurity,
         val weaker: WifiSecurity,
         val joined: Boolean,
+        val connectedToWeaker: Boolean = false,
     ) : FindingReason {
-        override val weight: Int get() = if (joined || weaker.isOpenToAnyone) STRONG else MEDIUM
+        override val weight: Int get() = if (joined) STRONG else MEDIUM
     }
 
     public companion object {

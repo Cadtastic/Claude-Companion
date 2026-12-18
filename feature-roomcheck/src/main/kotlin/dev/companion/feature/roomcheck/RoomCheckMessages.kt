@@ -33,6 +33,7 @@ internal fun FindingReason.message(): String = when (this) {
         buildString {
             append(if (joined) "Copies the network you're on" else "Same name, different security")
             append(": ").append(stronger.label()).append(" and ").append(weaker.label())
+            if (connectedToWeaker) append(". You're on the ${weaker.label()} copy: disconnect")
         }
 }
 

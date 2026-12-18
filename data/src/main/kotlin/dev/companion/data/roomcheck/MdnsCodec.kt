@@ -8,8 +8,8 @@ public data class MdnsAnswer(
     val serviceTypes: Set<String>,
     /** Instance names (the first label of a PTR target), host names from SRV records. */
     val names: List<String>,
-    /** TXT key/values from all TXT records, lower-case keys. */
-    val txt: Map<String, String>,
+    /** `ci` values from TXT records of HomeKit (`_hap._tcp`) instances only. */
+    val homeKitCategories: Set<String> = emptySet(),
 )
 
 /**
@@ -25,6 +25,7 @@ public object MdnsCodec {
     /** Asks for the list of service types on the network (RFC 6763 §9). */
     public const val SERVICE_ENUMERATION: String = "_services._dns-sd._udp"
 
+    private const val HOMEKIT_SERVICE = "_hap._tcp"
     private const val TYPE_PTR = 12
     private const val TYPE_TXT = 16
     private const val TYPE_SRV = 33
@@ -79,7 +80,7 @@ public object MdnsCodec {
             }
             val types = linkedSetOf<String>()
             val names = mutableListOf<String>()
-            val txt = linkedMapOf<String, String>()
+            val homeKit = linkedSetOf<String>()
             repeat(minOf(records, MAX_RECORDS)) {
                 val owner = reader.name()
                 val type = reader.u16()
@@ -104,12 +105,15 @@ public object MdnsCodec {
                             names += reader.name().removeSuffix(".local")
                         }
                     }
-                    TYPE_TXT -> readTxt(reader, start + length, txt)
+                    TYPE_TXT ->
+                        if (serviceType(owner) == HOMEKIT_SERVICE) {
+                            readTxt(reader, start + length)["ci"]?.takeIf { it.isNotBlank() }?.let(homeKit::add)
+                        }
                     else -> Unit
                 }
                 reader.position = start + length
             }
-            MdnsAnswer(types, names.map { it.take(MAX_FIELD_CHARS) }.distinct(), txt)
+            MdnsAnswer(types, names.map { it.take(MAX_FIELD_CHARS) }.distinct(), homeKit)
         } catch (_: IndexOutOfBoundsException) {
             null
         } catch (_: IllegalStateException) {
@@ -126,10 +130,11 @@ public object MdnsCodec {
         return if (isEnumeration) SERVICE_ENUMERATION else labels[protocol - 1] + "." + labels[protocol]
     }
 
-    private fun readTxt(reader: Reader, end: Int, into: MutableMap<String, String>) {
+    private fun readTxt(reader: Reader, end: Int): Map<String, String> {
+        val into = linkedMapOf<String, String>()
         while (reader.position < end && into.size < MAX_TXT_ENTRIES) {
             val size = reader.u8()
-            if (reader.position + size > end) return
+            if (reader.position + size > end) return into
             val entry = String(reader.bytes(size), Charsets.UTF_8)
             val key = entry.substringBefore('=').trim().lowercase()
             if (key.isNotEmpty()) {
@@ -139,6 +144,7 @@ public object MdnsCodec {
                 )
             }
         }
+        return into
     }
 
     private fun ByteArrayOutputStream.writeShort(value: Int) {

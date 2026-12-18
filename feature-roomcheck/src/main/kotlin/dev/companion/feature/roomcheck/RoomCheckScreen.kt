@@ -91,7 +91,7 @@ fun RoomCheckScreen(
                     item(key = "intro") {
                         Text(
                             "Checks nearby Wi-Fi and devices on this network for likely cameras and fake " +
-                                "networks. It only listens: nothing is probed or connected to. It can't see " +
+                                "networks. It never connects to a device or scans ports. It can't see " +
                                 "cameras that are wired, offline or on another network.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary,

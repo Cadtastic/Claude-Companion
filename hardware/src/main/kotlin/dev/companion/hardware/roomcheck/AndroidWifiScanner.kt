@@ -21,8 +21,9 @@ import kotlin.coroutines.resume
 
 /**
  * Wi-Fi scans through [WifiManager] for the room check (F18, ADR-0024).
- * Receive only: scanning listens for beacons and probe responses, and never
- * joins a network.
+ * An ordinary scan, as the Wi-Fi settings page does: Android may send its
+ * usual broadcast probe requests, but the launcher never joins or contacts a
+ * network.
  *
  * Android allows four scans per two minutes in the foreground; when it
  * refuses, the last results the system holds are returned as

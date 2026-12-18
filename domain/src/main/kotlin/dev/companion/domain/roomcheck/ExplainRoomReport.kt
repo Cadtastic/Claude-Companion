@@ -52,7 +52,7 @@ public class ExplainRoomReport(private val llm: LlmGateway, private val settings
             append(
                 when {
                     report.wifi.joined == null -> "none"
-                    config.shareNamesWithClaude -> report.wifi.joined.ssid.quoted()
+                    config.shareNamesWithClaude -> report.wifi.joined.ssid.quotedName()
                     else -> "yes (name withheld)"
                 },
             )
@@ -75,7 +75,7 @@ public class ExplainRoomReport(private val llm: LlmGateway, private val settings
         private fun Finding.describe(config: RoomCheckSettings): String = buildString {
             append(kind.name.lowercase().replace('_', ' '))
             append(", confidence ").append(confidence.name.lowercase())
-            if (config.shareNamesWithClaude && subject.isNotBlank()) append(", name ").append(subject.quoted())
+            if (config.shareNamesWithClaude && subject.isNotBlank()) append(", name ").append(subject.quotedName())
             signalDbm?.let { dbm ->
                 append(", signal ").append(dbm).append(" dBm")
                 if (dbm >= config.nearSignalDbm) append(" (very close)")
@@ -94,9 +94,10 @@ public class ExplainRoomReport(private val llm: LlmGateway, private val settings
             is FindingReason.LookAlike ->
                 buildString {
                     append(if (joined) "copies the name of the network you joined" else "two networks share a name")
-                    if (shareNames) append(' ').append(ssid.quoted())
+                    if (shareNames) append(' ').append(ssid.quotedName())
                     append(": one is ").append(stronger.name.lowercase())
                     append(", another is ").append(weaker.name.lowercase())
+                    if (connectedToWeaker) append("; the device is connected to the weaker one")
                 }
         }
 
@@ -115,14 +116,11 @@ public class ExplainRoomReport(private val llm: LlmGateway, private val settings
             LanScanStatus.FAILED -> "not checked: the network blocked listening"
         }
 
-        /** Collapses whitespace and control characters so a crafted name cannot add lines. */
-        private fun String.quoted(): String = "\"" +
-            replace(Regex("\\s+"), " ")
-                .filter { !it.isISOControl() }
-                .trim()
-                .take(MAX_FIELD_CHARS)
-                .replace("\"", "'") +
-            "\""
+        /** One quoted line; separators, bidi and quote marks cannot break out of it. */
+        private fun String.quoted(): String = "\"" + UntrustedText.oneLine(this, MAX_FIELD_CHARS) + "\""
+
+        /** A device- or network-chosen name, with MAC-like runs hidden as well. */
+        private fun String.quotedName(): String = UntrustedText.withoutHardwareIds(this).quoted()
 
         private const val MAX_FINDINGS = 20
         private const val MAX_FIELD_CHARS = 64

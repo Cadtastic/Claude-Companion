@@ -67,11 +67,20 @@ public class RoomAnalyzer(private val settings: RoomCheckSettings) {
             val stronger = aps.maxOf { it.security }
             val weaker = aps.minOf { it.security }
             if (!differsInWayThatMatters(weaker, stronger)) return@mapNotNull null
+            val joined = wifi.joined?.takeIf { it.ssid == ssid }
+            val joinedBssid = joined?.bssid?.lowercase()
+            val onWeaker = joinedBssid != null && aps.any { it.bssid == joinedBssid && it.security == weaker }
             Finding(
                 kind = FindingKind.LOOK_ALIKE_NETWORK,
                 subject = ssid,
                 reasons = listOf(
-                    FindingReason.LookAlike(ssid, stronger, weaker, joined = wifi.joined?.ssid == ssid),
+                    FindingReason.LookAlike(
+                        ssid,
+                        stronger,
+                        weaker,
+                        joined = joined != null,
+                        connectedToWeaker = onWeaker,
+                    ),
                 ),
                 signalDbm = aps.filter { it.security == weaker }.maxOf { it.signalDbm },
             )
@@ -99,12 +108,11 @@ public class RoomAnalyzer(private val settings: RoomCheckSettings) {
                 .filter { it in settings.videoServiceTypes }
                 .map { FindingReason.VideoService(it) }
         val homeKit =
-            if (device.serviceTypes.any { it.lowercase().startsWith(HOMEKIT_SERVICE) }) {
-                HOMEKIT_CAMERA_CATEGORIES[device.txt["ci"]?.trim()]?.let { FindingReason.SaysCamera(it) }
-            } else {
-                null
-            }
-        return video + listOfNotNull(homeKit) + nameReasons(device.name) + nameReasons(device.server.orEmpty())
+            device.homeKitCategories
+                .mapNotNull { HOMEKIT_CAMERA_CATEGORIES[it.trim()] }
+                .distinct()
+                .map { FindingReason.SaysCamera(it) }
+        return video + homeKit + nameReasons(device.name) + nameReasons(device.server.orEmpty())
     }
 
     private fun nameReasons(name: String): List<FindingReason> = if (name.isBlank()) {

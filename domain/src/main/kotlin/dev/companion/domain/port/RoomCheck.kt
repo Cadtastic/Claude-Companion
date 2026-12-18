@@ -3,7 +3,7 @@ package dev.companion.domain.port
 import dev.companion.domain.model.LanScan
 import dev.companion.domain.model.WifiScan
 
-/** Lists nearby Wi-Fi access points (F18, ADR-0024). Receive only: it never joins or probes a network. */
+/** Lists nearby Wi-Fi access points (F18, ADR-0024). An ordinary scan: it never joins or contacts a network. */
 public interface WifiScanner {
     /**
      * Asks for a fresh scan and waits up to [timeoutMs] for it. When Android

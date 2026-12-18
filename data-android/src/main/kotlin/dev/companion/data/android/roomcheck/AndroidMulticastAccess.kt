@@ -28,7 +28,12 @@ class AndroidMulticastAccess(context: Context) : MulticastAccess {
         @Suppress("DEPRECATION") // allNetworks: the default network may be mobile data, so look at every one.
         val network =
             manager.allNetworks.firstOrNull { network ->
-                manager.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+                // A VPN lists its underlying Wi-Fi as a transport too; its tunnel carries no local multicast.
+                manager.getNetworkCapabilities(network)?.let { caps ->
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                        !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                } == true
             }
         wifiNetwork = network
         val name = network?.let { manager.getLinkProperties(it)?.interfaceName } ?: return null

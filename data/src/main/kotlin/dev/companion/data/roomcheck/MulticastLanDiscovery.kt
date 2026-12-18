@@ -4,9 +4,12 @@ import dev.companion.domain.model.LanDevice
 import dev.companion.domain.model.LanScan
 import dev.companion.domain.model.LanScanStatus
 import dev.companion.domain.port.LanDiscovery
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.DatagramPacket
@@ -16,7 +19,7 @@ import java.net.InetSocketAddress
 import java.net.MulticastSocket
 import java.net.NetworkInterface
 import java.net.SocketTimeoutException
-import kotlin.coroutines.coroutineContext
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Platform access the multicast listener needs; Android supplies it from `:hardware`. */
 public interface MulticastAccess {
@@ -70,34 +73,46 @@ public class MulticastLanDiscovery(
                     if (sockets.isEmpty()) return@withContext LanScan(LanScanStatus.FAILED)
                     LanScan(LanScanStatus.DONE, receive(sockets, listenMs))
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // A ROM, a full descriptor table or a bad query type must not crash the launcher.
+                LanScan(LanScanStatus.FAILED)
             } finally {
                 sockets.forEach { (socket, _) -> socket.close() }
             }
         }
 
-    /** Round-robins short reads over the sockets until [listenMs] has passed. */
+    /** One reader per socket, so a busy socket is drained while the others wait for their timeout. */
     private suspend fun receive(sockets: List<Pair<DatagramSocket, Protocol>>, listenMs: Long): List<LanDevice> {
         val collector = LanDeviceCollector()
-        val buffer = ByteArray(MAX_PACKET_BYTES)
-        val deadline = System.nanoTime() + listenMs * 1_000_000
-        var packets = 0
-        sockets.forEach { (socket, _) -> socket.soTimeout = POLL_MS }
-        while (System.nanoTime() < deadline && packets < MAX_PACKETS) {
-            coroutineContext.ensureActive()
-            for ((socket, protocol) in sockets) {
-                val packet = DatagramPacket(buffer, buffer.size)
-                try {
-                    socket.receive(packet)
-                } catch (_: SocketTimeoutException) {
-                    continue
-                } catch (_: IOException) {
-                    continue
-                }
-                packets++
-                val from = packet.address?.hostAddress ?: continue
-                when (protocol) {
-                    Protocol.MDNS -> MdnsCodec.parse(packet.data, packet.length)?.let { collector.add(from, it) }
-                    Protocol.SSDP -> SsdpCodec.parse(packet.data, packet.length)?.let { collector.add(from, it) }
+        val deadline = System.nanoTime() + listenMs * NANOS_PER_MS
+        val packets = AtomicInteger()
+        coroutineScope {
+            sockets.forEach { (socket, protocol) ->
+                launch(io) {
+                    val buffer = ByteArray(MAX_PACKET_BYTES)
+                    socket.soTimeout = POLL_MS
+                    while (isActive && System.nanoTime() < deadline && packets.get() < MAX_PACKETS) {
+                        val packet = DatagramPacket(buffer, buffer.size)
+                        try {
+                            socket.receive(packet)
+                        } catch (_: SocketTimeoutException) {
+                            continue
+                        } catch (_: IOException) {
+                            break
+                        }
+                        packets.incrementAndGet()
+                        val from = packet.address?.hostAddress ?: continue
+                        when (protocol) {
+                            Protocol.MDNS -> MdnsCodec.parse(packet.data, packet.length)?.let {
+                                collector.add(from, it)
+                            }
+                            Protocol.SSDP -> SsdpCodec.parse(packet.data, packet.length)?.let {
+                                collector.add(from, it)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -105,28 +120,36 @@ public class MulticastLanDiscovery(
     }
 
     private fun listener(wifi: NetworkInterface, group: String, port: Int): DatagramSocket? =
-        opened(MulticastSocket(null)) {
+        opened({ MulticastSocket(null) }) {
             reuseAddress = true
             bind(InetSocketAddress(port))
             access.bindToWifi(this)
             joinGroup(InetSocketAddress(InetAddress.getByName(group), port), wifi)
         }
 
-    private fun sender(wifi: NetworkInterface): DatagramSocket? = opened(MulticastSocket(0)) {
+    private fun sender(wifi: NetworkInterface): DatagramSocket? = opened({ MulticastSocket(0) }) {
         networkInterface = wifi
         timeToLive = 1
         access.bindToWifi(this)
     }
 
-    /** Runs [setUp]; closes the socket and returns `null` if any step fails. */
-    private fun opened(socket: MulticastSocket, setUp: MulticastSocket.() -> Unit): DatagramSocket? = try {
-        socket.apply(setUp)
-    } catch (_: IOException) {
-        socket.close()
-        null
-    } catch (_: SecurityException) {
-        socket.close()
-        null
+    /** Creates a socket and runs [setUp]; closes it and returns `null` if any step fails. */
+    private fun opened(create: () -> MulticastSocket, setUp: MulticastSocket.() -> Unit): DatagramSocket? {
+        val socket =
+            try {
+                create()
+            } catch (_: IOException) {
+                return null
+            }
+        return try {
+            socket.apply(setUp)
+        } catch (_: IOException) {
+            socket.close()
+            null
+        } catch (_: SecurityException) {
+            socket.close()
+            null
+        }
     }
 
     private fun DatagramSocket.sendTo(bytes: ByteArray, group: String, port: Int) {
@@ -145,5 +168,6 @@ public class MulticastLanDiscovery(
         const val MAX_PACKETS = 2_000
         const val MAX_SSDP_WAIT_SECONDS = 5
         const val MAX_QUERY_TYPES = 16
+        const val NANOS_PER_MS = 1_000_000L
     }
 }

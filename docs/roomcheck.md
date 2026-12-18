@@ -30,7 +30,7 @@ sequenceDiagram
     participant C as Claude
     You->>R1: press PTT
     par
-        R1->>Air: listen for access points
+        R1->>Air: ordinary Wi-Fi scan
     and
         R1->>LAN: listen for mDNS and SSDP, one discovery query each
     end
@@ -65,8 +65,8 @@ sequenceDiagram
 
 ## Passive by design
 
-The check only listens. Wi-Fi scanning receives beacons. On the joined
-network it listens to the multicast groups and, unless
+The check never contacts a device. The Wi-Fi scan is the same ordinary
+scan the Wi-Fi settings page runs. On the joined network it listens to the multicast groups and, unless
 `sendDiscoveryQueries` is off, sends the same two multicast discovery
 messages any phone sends to find a printer or TV. It never connects to a
 device, never opens its web page and never scans ports.

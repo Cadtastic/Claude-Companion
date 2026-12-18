@@ -81,15 +81,16 @@ class RoomCheckViewModel(
         }
     }
 
+    /** Leaving the screen stops a scan or explanation; coming back starts from a usable state. */
     fun setVisible(isVisible: Boolean) {
         visible = isVisible
-        if (!isVisible) job?.cancel()
+        if (!isVisible) stop()
     }
 
     /** Starts a check; ignored while one is scanning. A new check replaces an explanation still streaming. */
     fun check() {
         if (mutableState.value == RoomCheckState.Scanning) return
-        job?.cancel()
+        stop()
         job =
             viewModelScope.launch {
                 mutableState.value = RoomCheckState.Scanning
@@ -125,6 +126,20 @@ class RoomCheckViewModel(
             HardwareEvent.WheelUp -> mutableScroll.tryEmit(-1)
             HardwareEvent.WheelDown -> mutableScroll.tryEmit(+1)
             else -> Unit
+        }
+    }
+
+    /** Cancels any work and settles the state, so a cancelled scan never leaves the screen stuck. */
+    private fun stop() {
+        job?.cancel()
+        job = null
+        mutableState.update { current ->
+            when {
+                current == RoomCheckState.Scanning -> RoomCheckState.Idle
+                current is RoomCheckState.Done && current.explanation is Explanation.Streaming ->
+                    current.copy(explanation = Explanation.Ready(current.explanation.text))
+                else -> current
+            }
         }
     }
 

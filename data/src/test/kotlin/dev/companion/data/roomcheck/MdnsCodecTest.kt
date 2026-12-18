@@ -82,18 +82,19 @@ class MdnsCodecTest {
         }
         val txt = byteArrayOf(5) + "ci=17".toByteArray() + byteArrayOf(4) + "MD=X".toByteArray()
         val packet =
-            Packet(0x8400, answers = 4)
+            Packet(0x8400, answers = 5)
                 .record("_services._dns-sd._udp.local", 12, Packet.rdataName("_hap._tcp.local"))
                 .record("_rtsp._tcp.local", 12, Packet.rdataName("Bedroom._rtsp._tcp.local"))
                 .record("Bedroom._rtsp._tcp.local", 33, srv)
                 .record("Bedroom._hap._tcp.local", 16, txt)
+                .record("Bedroom._http._tcp.local", 16, byteArrayOf(4) + "ci=2".toByteArray())
                 .bytes()
 
         val answer = MdnsCodec.parse(packet)!!
 
         assertEquals(setOf("_hap._tcp", "_rtsp._tcp"), answer.serviceTypes)
         assertEquals(listOf("Bedroom", "cam-host"), answer.names)
-        assertEquals(mapOf("ci" to "17", "md" to "X"), answer.txt)
+        assertEquals(setOf("17"), answer.homeKitCategories)
     }
 
     @Test

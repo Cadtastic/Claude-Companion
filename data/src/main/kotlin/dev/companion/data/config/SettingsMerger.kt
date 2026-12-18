@@ -148,10 +148,18 @@ public object SettingsMerger {
             videoServiceTypes
                 ?.map { it.trim().lowercase().removeSuffix(".").removeSuffix(".local") }
                 ?.filter { it.isNotEmpty() }
+                ?.onEach { type ->
+                    require(SERVICE_TYPE.matches(type)) {
+                        "roomCheck videoServiceTypes entry '$type' must look like _name._tcp or _name._udp"
+                    }
+                }
                 ?.toSet()
                 ?: defaults.videoServiceTypes,
         )
     }
+
+    /** An RFC 6763 service type: an underscore label of up to 15 characters, then `_tcp` or `_udp`. */
+    private val SERVICE_TYPE = Regex("_[a-z0-9]([a-z0-9-]{0,14})\\._(tcp|udp)")
 
     private fun isStrong(confidence: String, what: String): Boolean = when (confidence.trim().lowercase()) {
         "strong" -> true

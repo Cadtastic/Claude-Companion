@@ -106,6 +106,30 @@ class RoomAnalyzerTest {
     }
 
     @Test
+    fun `being connected to the open copy is called out, and copies of other networks are medium`() {
+        val onCopy =
+            analyzer.analyze(
+                scan(
+                    ap("Hotel", "02:00:00:00:00:01", WifiSecurity.PERSONAL),
+                    ap("Hotel", "02:00:00:00:00:02", WifiSecurity.OPEN),
+                    joined = JoinedWifi("Hotel", "02:00:00:00:00:02"),
+                ),
+                emptyList(),
+            ).single()
+        val elsewhere =
+            analyzer.analyze(
+                scan(
+                    ap("Cafe", "02:00:00:00:00:01", WifiSecurity.PERSONAL),
+                    ap("Cafe", "02:00:00:00:00:02", WifiSecurity.OPEN),
+                ),
+                emptyList(),
+            ).single()
+
+        assertTrue((onCopy.reasons.single() as FindingReason.LookAlike).connectedToWeaker)
+        assertEquals(FindingConfidence.MEDIUM, elsewhere.confidence)
+    }
+
+    @Test
     fun `mixed security that anyone can join anyway is not a look-alike`() {
         val findings =
             analyzer.analyze(
@@ -141,8 +165,14 @@ class RoomAnalyzerTest {
             listOf(
                 LanDevice(LanSource.MDNS, "192.168.1.20", "Living", serviceTypes = setOf("_rtsp._tcp")),
                 LanDevice(LanSource.SSDP, "192.168.1.20", "", server = "Linux UPnP/1.0 camera"),
-                LanDevice(LanSource.MDNS, "192.168.1.21", "Doorbell", setOf("_hap._tcp"), txt = mapOf("ci" to "18")),
-                LanDevice(LanSource.MDNS, "192.168.1.22", "Lamp", setOf("_hap._tcp"), txt = mapOf("ci" to "5")),
+                LanDevice(
+                    LanSource.MDNS,
+                    "192.168.1.21",
+                    "Doorbell",
+                    setOf("_hap._tcp"),
+                    homeKitCategories = setOf("2", "18"),
+                ),
+                LanDevice(LanSource.MDNS, "192.168.1.22", "Lamp", setOf("_hap._tcp"), homeKitCategories = setOf("5")),
                 LanDevice(LanSource.MDNS, "192.168.1.23", "Printer", setOf("_ipp._tcp")),
             )
 

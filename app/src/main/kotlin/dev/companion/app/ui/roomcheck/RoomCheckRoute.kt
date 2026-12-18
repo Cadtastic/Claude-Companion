@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dagger.hilt.EntryPoint
@@ -52,6 +53,11 @@ fun RoomCheckRoute(onBack: () -> Unit) {
     fun hasLocation() =
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     var needsLocation by remember { mutableStateOf(!hasLocation()) }
+    // Location may be granted or revoked in system settings while the launcher is in the background.
+    LifecycleResumeEffect(Unit) {
+        needsLocation = !hasLocation()
+        onPauseOrDispose { }
+    }
     val permissions =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             needsLocation = !hasLocation()

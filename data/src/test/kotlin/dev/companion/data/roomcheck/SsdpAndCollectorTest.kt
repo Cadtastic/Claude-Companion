@@ -52,8 +52,8 @@ class SsdpAndCollectorTest {
     @Test
     fun `collector merges by address and source, and stops at its limit`() {
         val collector = LanDeviceCollector(maxDevices = 2)
-        collector.add("10.0.0.1", MdnsAnswer(setOf("_rtsp._tcp"), listOf("Cam"), mapOf("a" to "1")))
-        collector.add("10.0.0.1", MdnsAnswer(setOf("_hap._tcp"), listOf("Other"), mapOf("ci" to "17")))
+        collector.add("10.0.0.1", MdnsAnswer(setOf("_rtsp._tcp"), listOf("Cam"), setOf("2")))
+        collector.add("10.0.0.1", MdnsAnswer(setOf("_hap._tcp"), listOf("Other"), setOf("17")))
         collector.add("10.0.0.1", SsdpAnnouncement("upnp:rootdevice", "IPCamera", "uuid:1"))
         collector.add("10.0.0.2", SsdpAnnouncement("upnp:rootdevice", null, null))
 
@@ -63,7 +63,9 @@ class SsdpAndCollectorTest {
         val mdns = devices.first { it.source == LanSource.MDNS }
         assertEquals("Cam", mdns.name)
         assertEquals(setOf("_rtsp._tcp", "_hap._tcp"), mdns.serviceTypes)
-        assertEquals(mapOf("a" to "1", "ci" to "17"), mdns.txt)
-        assertEquals("IPCamera", devices.first { it.source == LanSource.SSDP }.server)
+        assertEquals(setOf("2", "17"), mdns.homeKitCategories)
+        val ssdp = devices.first { it.source == LanSource.SSDP }
+        assertEquals("IPCamera", ssdp.server)
+        assertEquals("", ssdp.name)
     }
 }

@@ -116,7 +116,7 @@ interface ReminderAlerts    { suspend fun alert(reminder: LocationReminder, plac
 interface ToolServerStore   { val servers: Flow<List<ToolServer>>; suspend fun save(servers: List<ToolServer>) }  // F10, sealed
 interface ToolServerClient  { suspend fun listTools(server: ToolServer): ToolListing; suspend fun callTool(server: ToolServer, tool: McpTool, argumentsJson: String): ToolResult }
 fun interface ToolApprover  { suspend fun approve(approval: ToolApproval): Boolean }  // PTT allows, wheel or timeout declines
-interface WifiScanner       { suspend fun scan(timeoutMs: Long): WifiScan }  // F18, receive only
+interface WifiScanner       { suspend fun scan(timeoutMs: Long): WifiScan }  // F18, ordinary scan, never joins
 interface LanDiscovery      { suspend fun discover(listenMs: Long, sendQueries: Boolean, serviceTypes: Set<String>): LanScan }  // mDNS + SSDP, ADR-0024
 ```
 

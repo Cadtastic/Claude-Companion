@@ -53,19 +53,27 @@ flowchart LR
     whose `ci` category is 17 (camera) or 18 (doorbell), and SSDP `SERVER`
     strings and names that match the patterns.
   - **Look-alike networks.** The same name with security that differs in a
-    way that matters: an open copy of a password network (strong when it
-    copies the joined network), or a password copy of an enterprise one.
+    way that matters: an open copy of a password network, or a password
+    copy of an enterprise one. Strong when it copies the joined network,
+    and called out when the device is connected to the weaker copy itself.
     Open versus Enhanced Open is not flagged; anyone can join both.
 - **Scoring:** strong reasons weigh 3, look-alikes of other networks 2,
   weak reasons 1; the sum gives Likely (3+), Possible (2) or Weak hint (1).
   `RoomAnalyzer` is a pure function in `:domain`.
-- **Passive means:** Wi-Fi scanning only receives. On the joined network
+- **Passive means:** the Wi-Fi scan is the ordinary scan the settings page
+  runs (Android may send its usual broadcast probe requests; the launcher
+  never joins or contacts a network). On the joined network
   the launcher listens on the mDNS and SSDP multicast groups and, with
   `sendDiscoveryQueries` (on by default), sends one mDNS one-shot query and
   one SSDP M-SEARCH: the same multicast discovery every phone sends to find
   a printer or TV. It never connects to a device, never fetches the SSDP
   `LOCATION` description, and never scans ports. Turning
   `sendDiscoveryQueries` off makes it listen-only.
+- **Untrusted text:** names come from whoever runs a network or device.
+  Before a name is sent it is put on one quoted line with control,
+  separator, bidi and quote characters removed, and MAC-like hex runs are
+  masked, since many names are derived from hardware addresses. SSDP
+  devices get no name at all, because their `USN` is often MAC-derived.
 - **Claude's part:** `ExplainRoomReport` sends one stateless request (not
   in the conversation history) with kinds of finding, reasons, maker names,
   signal strength and scan status. MAC and IP addresses never leave the

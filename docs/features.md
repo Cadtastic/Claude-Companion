@@ -222,8 +222,9 @@ on the device.
 Check a hotel room or rental for likely hidden cameras and for fake Wi-Fi
 that copies the hotel's network, then hear Claude explain what was found.
 
-- **Acceptance:** one press runs the check in under 15 s; it only listens
-  (no port scans, no connections to devices); findings show strongest first
+- **Acceptance:** one press runs the check in under 15 s; it stays
+  passive (an ordinary Wi-Fi scan and the standard multicast discovery any
+  phone sends; no port scans, no connections to devices); findings show strongest first
   with their reasons; Claude's explanation never receives MAC or IP
   addresses, and network names only when allowed; nothing keeps running
   after the check.
