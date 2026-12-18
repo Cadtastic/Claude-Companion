@@ -173,3 +173,18 @@ MCP servers (for example home automation or work APIs) to the launcher. See
 
 "When I get to <place>, remind me to …" using geofences. Places are stored only
 on the device.
+
+- **Acceptance:** reminders set by voice fire on arrival or departure without
+  Google services; places never leave the device or enter the repo; battery
+  use stays low while every place is far away.
+- **Status:** implemented (ADR-0017, [reminders.md](reminders.md)). Open
+  **⚙ Settings › Places and reminders**, hold PTT and say "remember this place
+  as the gym", then "when I get to the gym, remind me to stretch" (or "when I
+  leave here…"). Claude reads the request from the words and the saved place
+  names only. A foreground watcher polls the platform location providers,
+  more often and precisely near a place and less on low battery, and
+  announces a reminder with a notification and speech. Places are sealed with
+  their own Keystore key. Tuning in `config/reminders.json`.
+- **Open:** device test of providers, time to first fix and battery drain;
+  a shortcut from the walkie-talkie screen; editing a place's radius on the
+  device.

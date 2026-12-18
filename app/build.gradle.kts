@@ -70,6 +70,7 @@ dependencies {
     implementation(project(":feature-dock"))
     implementation(project(":feature-capture"))
     implementation(project(":feature-devpager"))
+    implementation(project(":feature-reminders"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

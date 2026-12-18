@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "modeId": "",
+  "defaultRadiusMeters": 150,
+  "exitHysteresisMeters": 50,
+  "maxFixAccuracyMeters": 200,
+  "minIntervalMs": 30000,
+  "maxIntervalMs": 900000,
+  "travelSpeedKmh": 100,
+  "lowBatteryPercent": 20,
+  "lowBatteryIntervalFactor": 3,
+  "maxPlaces": 20,
+  "maxReminders": 50,
+  "speak": true,
+  "fixTimeoutMs": 60000,
+  "maxTokens": 1024,
+  "maxListenMs": 30000
+}

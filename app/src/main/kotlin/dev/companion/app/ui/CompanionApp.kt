@@ -20,6 +20,7 @@ import dev.companion.app.ui.capture.CaptureRoute
 import dev.companion.app.ui.debug.DebugScreen
 import dev.companion.app.ui.dock.DockActivationViewModel
 import dev.companion.app.ui.look.LookRoute
+import dev.companion.app.ui.reminders.RemindersRoute
 import dev.companion.app.ui.settings.SettingsScreen
 import dev.companion.app.ui.setup.ApiKeyScreen
 import dev.companion.app.ui.setup.CalendarSetupScreen
@@ -60,13 +61,15 @@ private enum class Screen {
     Capture,
     Dock,
     CalendarSetup,
+    Reminders,
     DevPager,
     DevPagerSetup,
 }
 
 /**
- * Screens a pick-up never leaves: Look is aimed by hand, Capture may be mid-ramble, Debug tests gestures,
- * the dock already is the glanceable brief, setup pages may be mid-entry and the dev pager may be mid-question.
+ * Screens a pick-up never leaves: Look is aimed by hand, Capture and Reminders may be mid-request, Debug tests
+ * gestures, the dock already is the glanceable brief, setup pages may be mid-entry and the dev pager may be
+ * mid-question.
  */
 private val STAY_ON_PICK_UP =
     setOf(
@@ -75,6 +78,7 @@ private val STAY_ON_PICK_UP =
         Screen.Debug,
         Screen.Dock,
         Screen.CalendarSetup,
+        Screen.Reminders,
         Screen.DevPager,
         Screen.DevPagerSetup,
     )
@@ -122,7 +126,11 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
             )
         Screen.Settings -> {
             BackHandler { screen = Screen.Talk }
-            SettingsScreen(onBack = { screen = Screen.Talk }, onOpenDebug = { screen = Screen.Debug })
+            SettingsScreen(
+                onBack = { screen = Screen.Talk },
+                onOpenDebug = { screen = Screen.Debug },
+                onOpenReminders = { screen = Screen.Reminders },
+            )
         }
         Screen.Debug -> {
             BackHandler { screen = Screen.Talk }
@@ -181,6 +189,10 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         }
         // Capture handles Back itself, to leave its setup page first.
         Screen.Capture -> CaptureRoute(onBack = { screen = Screen.Talk })
+        Screen.Reminders -> {
+            BackHandler { screen = Screen.Settings }
+            RemindersRoute(onBack = { screen = Screen.Settings })
+        }
     }
 }
 

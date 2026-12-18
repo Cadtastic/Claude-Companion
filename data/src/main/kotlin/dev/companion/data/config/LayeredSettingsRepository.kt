@@ -75,6 +75,8 @@ public class LayeredSettingsRepository(
                     { text -> SettingsLayer(capture = decode(CaptureLayer.serializer(), text, "capture.json")) },
                 "devpager.json" to
                     { text -> SettingsLayer(devPager = decode(DevPagerLayer.serializer(), text, "devpager.json")) },
+                "reminders.json" to
+                    { text -> SettingsLayer(reminders = decode(ReminderLayer.serializer(), text, "reminders.json")) },
             )
 
         public val REPO_FILE_NAMES: List<String> = REPO_FILES.map { it.first }

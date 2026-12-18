@@ -14,6 +14,7 @@ public data class CompanionSettings(
     val gestures: GestureSettings = GestureSettings(),
     val capture: CaptureSettings = CaptureSettings(),
     val devPager: DevPagerSettings = DevPagerSettings(),
+    val reminders: ReminderSettings = ReminderSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }
@@ -30,6 +31,9 @@ public data class CompanionSettings(
         }
         require(devPager.ask.modeId == null || modes.any { it.id == devPager.ask.modeId }) {
             "devPager ask modeId '${devPager.ask.modeId}' is not a defined mode"
+        }
+        require(reminders.modeId == null || modes.any { it.id == reminders.modeId }) {
+            "reminders modeId '${reminders.modeId}' is not a defined mode"
         }
     }
 
