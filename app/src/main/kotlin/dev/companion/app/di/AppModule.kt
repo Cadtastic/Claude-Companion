@@ -11,6 +11,7 @@ import dagger.hilt.components.SingletonComponent
 import dev.companion.data.android.AssetConfigSource
 import dev.companion.data.android.DataStoreModeSelectionStore
 import dev.companion.data.android.DataStoreSettingsOverrideStore
+import dev.companion.data.android.KeystoreCalendarAccountStore
 import dev.companion.data.android.KeystoreSecretStore
 import dev.companion.data.android.capture.CaptureStorage
 import dev.companion.data.android.capture.KeystoreCaptureDestinationStore
@@ -18,6 +19,7 @@ import dev.companion.data.android.history.HistoryStorage
 import dev.companion.data.android.secretsDataStore
 import dev.companion.data.android.settingsDataStore
 import dev.companion.data.anthropic.AnthropicLlmGateway
+import dev.companion.data.calendar.ConfiguredCalendarSource
 import dev.companion.data.capture.ClaudeCaptureOrganizer
 import dev.companion.data.capture.WebhookCaptureSink
 import dev.companion.data.config.LayeredSettingsRepository
@@ -27,15 +29,20 @@ import dev.companion.data.history.SwitchableConversationRepository
 import dev.companion.data.speech.DownloadingSpeechModelRepository
 import dev.companion.domain.capture.LocalListSink
 import dev.companion.domain.capture.VoiceCapture
+import dev.companion.domain.dock.DockDashboard
+import dev.companion.domain.dock.GenerateBrief
 import dev.companion.domain.duet.DuetPager
 import dev.companion.domain.hardware.GestureHardwareInput
 import dev.companion.domain.hardware.SimulatedButtonSource
 import dev.companion.domain.mode.ModeDial
 import dev.companion.domain.model.CompanionSettings
+import dev.companion.domain.model.PowerStatus
 import dev.companion.domain.motion.MotionGestures
 import dev.companion.domain.motion.QuietAwareTextToSpeech
 import dev.companion.domain.port.Accelerometer
 import dev.companion.domain.port.BatterySaver
+import dev.companion.domain.port.CalendarAccountStore
+import dev.companion.domain.port.CalendarSource
 import dev.companion.domain.port.CameraMotor
 import dev.companion.domain.port.CameraPort
 import dev.companion.domain.port.CaptureDestinationStore
@@ -48,6 +55,7 @@ import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.LlmGateway
 import dev.companion.domain.port.ModeSelectionStore
 import dev.companion.domain.port.NotificationSilencer
+import dev.companion.domain.port.PowerMonitor
 import dev.companion.domain.port.SecretStore
 import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.port.SpeechModelRepository
@@ -69,6 +77,7 @@ import dev.companion.hardware.duet.AndroidDuetNotificationCenter
 import dev.companion.hardware.motion.AndroidAccelerometer
 import dev.companion.hardware.motion.AndroidBatterySaver
 import dev.companion.hardware.motion.AndroidNotificationSilencer
+import dev.companion.hardware.power.AndroidPowerMonitor
 import dev.companion.hardware.speech.AndroidTextToSpeech
 import dev.companion.hardware.speech.AudioRecordPcmSource
 import dev.companion.hardware.speech.VoskSpeechToText
@@ -85,6 +94,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import java.io.File
+import java.time.Instant
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
@@ -245,7 +255,7 @@ object AppModule {
         @ApplicationScope scope: CoroutineScope,
     ): TextToSpeech = QuietAwareTextToSpeech(AndroidTextToSpeech(context, settings), gestures.quiet, scope)
 
-    // Motion gestures (F4, ADR-0013). MainActivity runs them while it is in the foreground.
+    // Motion gestures (F4, ADR-0012). MainActivity runs them while it is in the foreground.
     @Provides
     @Singleton
     fun accelerometer(@ApplicationContext context: Context): Accelerometer = AndroidAccelerometer(context)
@@ -367,4 +377,39 @@ object AppModule {
         destinations: CaptureDestinationStore,
         settings: SettingsRepository,
     ): CaptureSetupViewModel = CaptureSetupViewModel(destinations, settings)
+
+    // Desk dock (F6, ADR-0014).
+    // One battery receiver for the whole app, registered only while something listens.
+    @Provides
+    @Singleton
+    fun powerMonitor(@ApplicationContext context: Context, @ApplicationScope scope: CoroutineScope): PowerMonitor {
+        val shared =
+            AndroidPowerMonitor(context).status.shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+        return object : PowerMonitor {
+            override val status: Flow<PowerStatus> = shared
+        }
+    }
+
+    @Provides
+    @Singleton
+    fun calendarAccountStore(@ApplicationContext context: Context): CalendarAccountStore =
+        KeystoreCalendarAccountStore(context.secretsDataStore)
+
+    @Provides
+    @Singleton
+    fun calendarSource(settings: SettingsRepository, accounts: CalendarAccountStore): CalendarSource =
+        ConfiguredCalendarSource(settings, accounts, ConfiguredCalendarSource.defaultReaders())
+
+    @Provides
+    fun generateBrief(llm: LlmGateway, settings: SettingsRepository): GenerateBrief = GenerateBrief(llm, settings)
+
+    // Unscoped: each dock screen's ViewModel owns its own dashboard.
+    @Provides
+    fun dockDashboard(
+        settings: SettingsRepository,
+        power: PowerMonitor,
+        calendar: CalendarSource,
+        duet: DuetNotificationCenter,
+        generateBrief: GenerateBrief,
+    ): DockDashboard = DockDashboard(settings, power, calendar, duet, generateBrief, clock = Instant::now)
 }

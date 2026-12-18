@@ -67,6 +67,7 @@ dependencies {
     implementation(project(":hardware"))
     implementation(project(":feature-duet"))
     implementation(project(":feature-look"))
+    implementation(project(":feature-dock"))
     implementation(project(":feature-capture"))
 
     implementation(libs.androidx.core.ktx)

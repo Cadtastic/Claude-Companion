@@ -70,11 +70,11 @@ flowchart TB
 
 | Module | Responsibility | May depend on |
 |--------|----------------|---------------|
-| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `DuetPager`, `MotionGestures`), posture detection, port interfaces. | Kotlin stdlib, coroutines |
-| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011). | `:domain` |
-| `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, Room 3 history database and Keystore history key. | `:data` |
-| `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, accelerometer, Do Not Disturb and battery saver adapters, notification listener. Button gestures and posture detection live in `:domain` (ADR-0008, ADR-0012). | `:domain` |
-| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9). | `:domain` |
+| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `DuetPager`, `MotionGestures`, `VoiceCapture`, `DockDashboard`, `GenerateBrief`), posture detection, port interfaces. | Kotlin stdlib, coroutines |
+| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011), capture organizer and webhook sink (ADR-0013), iCal and CalDAV calendar readers (ADR-0014). | `:domain` |
+| `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, capture destinations and calendar account store, Room 3 history database and Keystore history key. | `:data` |
+| `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, accelerometer, Do Not Disturb and battery saver adapters, charger monitor, notification listener. Button gestures and posture detection live in `:domain` (ADR-0008, ADR-0012). | `:domain` |
+| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9), `:feature-dock` (F6). | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
 
 ### Domain ports
@@ -100,6 +100,9 @@ interface CaptureOrganizer  { suspend fun organize(transcript: String, mode: Mod
 interface CaptureSink       { val type: SinkType; suspend fun deliver(capture: Capture): SinkOutcome }  // local, webhook, email
 interface CaptureInbox      { val captures: Flow<List<Capture>>; suspend fun add(capture: Capture, maxCaptures: Int); /* remove, clearAll */ }
 interface CaptureDestinationStore { val destinations: Flow<CaptureDestinations>; suspend fun save(d: CaptureDestinations); suspend fun clear() }
+interface PowerMonitor      { val status: Flow<PowerStatus> }      // charging, battery percent (F6)
+interface CalendarSource    { suspend fun upcoming(from: Instant, until: Instant): CalendarResult }
+interface CalendarAccountStore { suspend fun get(): CalendarAccount?; suspend fun set(account: CalendarAccount); suspend fun clear() }
 ```
 
 Features depend only on these interfaces (Dependency Inversion). Each adapter
@@ -279,6 +282,34 @@ sequenceDiagram
    raw samples, so other devices only need a new adapter.
 3. Quiet survives the screen turning off and ends at the first reading the
    other way up.
+**Desk dock (F6)**
+
+```mermaid
+sequenceDiagram
+    participant PM as PowerMonitor
+    participant Nav as Navigation (:app)
+    participant D as DockDashboard
+    participant C as CalendarSource (iCal / CalDAV)
+    participant N as DuetNotificationCenter
+    participant B as GenerateBrief
+    participant LLM as LlmGateway
+    PM-->>Nav: charger connected
+    Nav->>D: run() while the dock is visible
+    D->>C: upcoming(now, now + lookahead)
+    N-->>D: pending Duet cards
+    D->>B: facts allowed by brief settings
+    B->>LLM: one stateless request (no history)
+    LLM-->>D: brief text
+    PM-->>Nav: charger disconnected
+    Nav->>D: leave dock (loops stop)
+```
+
+1. `dockTransitions` turns charger changes into enter and exit requests; the
+   app follows them only from an idle walkie-talkie screen.
+2. `DockDashboard` refreshes the calendar and the brief on their schedules and
+   dims the screen after a quiet period, only while it runs.
+3. Calendar credentials come from `CalendarAccountStore` (Keystore-sealed);
+   the brief bypasses `AskClaude` so it never enters history (ADR-0014).
 
 **Voice capture (F9)**
 
@@ -364,6 +395,7 @@ sequenceDiagram
 | Camera | CameraX, adapter-owned lifecycle, upright downscaled JPEGs | ADR-0003, [ADR-0010](adr/0010-camera-and-look.md) |
 | Motion gestures | Platform accelerometer, posture logic in `:domain`, foreground-only sensing, system Do Not Disturb | [ADR-0012](adr/0012-motion-gestures.md) |
 | Voice capture | Claude organises transcripts into JSON items; local, webhook and email sinks; destinations sealed on the device | [ADR-0013](adr/0013-voice-capture-and-sinks.md) |
+| Calendar | Private iCal link or CalDAV over HTTPS, parsed with biweekly; account sealed with a Keystore key | [ADR-0014](adr/0014-desk-dock-and-calendar.md) |
 
 ## 9. Deployment
 

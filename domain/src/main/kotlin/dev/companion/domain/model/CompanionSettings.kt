@@ -10,6 +10,7 @@ public data class CompanionSettings(
     val camera: CameraSettings = CameraSettings(),
     val look: LookSettings = LookSettings(),
     val speech: SpeechSettings = SpeechSettings(),
+    val dock: DockSettings = DockSettings(),
     val gestures: GestureSettings = GestureSettings(),
     val capture: CaptureSettings = CaptureSettings(),
 ) {
@@ -19,6 +20,9 @@ public data class CompanionSettings(
         require(modes.any { it.id == defaultModeId }) { "defaultMode '$defaultModeId' is not a defined mode" }
         require(look.modeId == null || modes.any { it.id == look.modeId }) {
             "look modeId '${look.modeId}' is not a defined mode"
+        }
+        require(dock.brief.modeId == null || modes.any { it.id == dock.brief.modeId }) {
+            "dock brief modeId '${dock.brief.modeId}' is not a defined mode"
         }
         require(capture.modeId == null || modes.any { it.id == capture.modeId }) {
             "capture modeId '${capture.modeId}' is not a defined mode"

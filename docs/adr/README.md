@@ -20,3 +20,4 @@ supersedes the old one.
 | [0011](0011-encrypted-conversation-history.md) | Encrypted, short-lived conversation history | Accepted |
 | [0012](0012-motion-gestures.md) | Motion gestures from the accelerometer | Accepted |
 | [0013](0013-voice-capture-and-sinks.md) | Voice capture, organising with Claude, and capture sinks | Accepted |
+| [0014](0014-desk-dock-and-calendar.md) | Desk dock mode and a Google-free calendar | Accepted |

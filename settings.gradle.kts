@@ -40,4 +40,5 @@ include(":app")
 // Feature modules (ARD §4): Compose screen + ViewModel, depend on :domain only.
 include(":feature-duet")
 include(":feature-look")
+include(":feature-dock")
 include(":feature-capture")

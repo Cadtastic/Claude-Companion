@@ -18,6 +18,7 @@ public data class SettingsLayer(
     val speech: SpeechLayer? = null,
     val camera: CameraLayer? = null,
     val look: LookLayer? = null,
+    val dock: DockLayer? = null,
     val gestures: GesturesLayer? = null,
     val capture: CaptureLayer? = null,
 )
@@ -133,6 +134,52 @@ public data class GesturesLayer(
 
 @Serializable
 public data class LookPromptConfig(val id: String, val label: String, val question: String)
+
+/**
+ * `config/dock.json` (docs/configuration.md#dock). [clock] is `system`, `12h`
+ * or `24h`. Nested sections override field by field.
+ */
+@Serializable
+public data class DockLayer(
+    val activateOnCharge: Boolean? = null,
+    val exitOnUnplug: Boolean? = null,
+    val clock: String? = null,
+    val calendar: DockCalendarLayer? = null,
+    val brief: DockBriefLayer? = null,
+    val dimming: DockDimmingLayer? = null,
+)
+
+/** [source] is `none`, `ics` or `caldav`. The URL and credentials are entered on the device, never here. */
+@Serializable
+public data class DockCalendarLayer(
+    val source: String? = null,
+    val lookaheadHours: Int? = null,
+    val refreshMinutes: Int? = null,
+    val maxEvents: Int? = null,
+)
+
+/** An empty [modeId] means the default mode. */
+@Serializable
+public data class DockBriefLayer(
+    val enabled: Boolean? = null,
+    val modeId: String? = null,
+    val prompt: String? = null,
+    val refreshMinutes: Int? = null,
+    val maxTokens: Long? = null,
+    val shareEventDetails: Boolean? = null,
+    val shareDuetDetails: Boolean? = null,
+)
+
+/** Night hours are `HH:mm`; empty [nightStart] and [nightEnd] turn night dimming off. */
+@Serializable
+public data class DockDimmingLayer(
+    val keepScreenOn: Boolean? = null,
+    val dimAfterSeconds: Int? = null,
+    val dimBrightness: Float? = null,
+    val nightStart: String? = null,
+    val nightEnd: String? = null,
+    val nightBrightness: Float? = null,
+)
 
 /**
  * `config/capture.json` (docs/configuration.md#voice-capture). [sinks] are

@@ -17,6 +17,8 @@ dependencies {
     api(project(":domain"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.anthropic.java)
+    implementation(libs.okhttp)
+    implementation(libs.biweekly)
 
     testImplementation(testFixtures(project(":domain")))
     testImplementation(platform(libs.junit.bom))
@@ -24,6 +26,7 @@ dependencies {
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.tls)
     testImplementation(libs.turbine)
     testRuntimeOnly(libs.junit.platform.launcher)
 }

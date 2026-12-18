@@ -25,6 +25,7 @@ Secrets are never part of layers 1 or 2.
 |--------|----------------|---------------|
 | Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (**⚙ Settings › Debug screen**) |
 | Voice capture webhook URL, webhook token and email address | Same as above, under their own key | **Note** → **Setup** on the device ([Voice capture](#voice-capture)) |
+| Dock calendar URL, username and password | Android Keystore-encrypted storage on the device, separate key | **⚙ Settings › Debug screen › Calendar** ([dock.md](dock.md#set-up-a-calendar)) |
 | Other tokens (code host, proxy) | Same as above | Planned: not settable on the device yet (F8, F10) |
 
 - Never put keys in `gradle.properties`, `local.properties`, `BuildConfig` or
@@ -168,8 +169,8 @@ deletes every message and destroys the encryption key.
 | Setting | Default | Notes |
 |---------|---------|-------|
 | Screen density | 180 | Set with `adb shell wm density <value>`; documented in [flashing.md](flashing.md). |
-| Dock mode on charge | on | F6 |
-| Dock dim schedule | off | F6 |
+| Dock mode on charge | on | `activateOnCharge` in `config/dock.json` ([Dock](#dock)) |
+| Dock dim schedule | dim after 60 s, night 22:00 to 07:00 | `dimming` in `config/dock.json` ([Dock](#dock)) |
 | Motion gestures | on | F4, see [Gestures](#gestures) |
 
 ## Integrations
@@ -184,7 +185,7 @@ Set in `config/integrations.json` (`duetBrowserPackage`, `duetUrl`,
 | Duet notification origin | `claude.ai` | Only browser notifications whose reported site is exactly this host become pager cards; `*.claude.ai` also accepts subdomains. `*` accepts every alert from the browser; see [duet-pager.md](duet-pager.md#configuration). |
 | Proxy base URL | empty (direct API) | F10, see ADR-0004. |
 | Voice capture target | none | F9 |
-| Calendar source | device calendar | F6 |
+| Calendar source | none | Set in `config/dock.json` or **⚙ Settings › Debug screen › Calendar** ([Dock](#dock)). |
 
 ## Camera
 
@@ -334,11 +335,65 @@ whole transcript arrived as one note.
 The de-Googled OS has no mail app, so install one first (for example K-9 Mail
 or Thunderbird from F-Droid).
 
+## Dock
+
+`config/dock.json` configures desk dock mode (F6, [dock.md](dock.md)).
+Nested sections override field by field.
+
+```json
+{
+  "activateOnCharge": true,
+  "exitOnUnplug": true,
+  "clock": "system",
+  "calendar": { "source": "none", "lookaheadHours": 24, "refreshMinutes": 15, "maxEvents": 3 },
+  "brief": {
+    "enabled": true,
+    "modeId": "",
+    "prompt": "You write a glanceable brief for a small desk display. ...",
+    "refreshMinutes": 60,
+    "maxTokens": 300,
+    "shareEventDetails": true,
+    "shareDuetDetails": true
+  },
+  "dimming": {
+    "keepScreenOn": true,
+    "dimAfterSeconds": 60,
+    "dimBrightness": 0.15,
+    "nightStart": "22:00",
+    "nightEnd": "07:00",
+    "nightBrightness": 0.02
+  }
+}
+```
+
+| Setting | Default | Notes |
+|---------|---------|-------|
+| `activateOnCharge` | `true` | Open the dock when a charger connects, from an idle walkie-talkie screen. |
+| `exitOnUnplug` | `true` | Close it again on disconnect, if charging opened it. |
+| `clock` | `system` | `system`, `12h` or `24h`. |
+| `calendar.source` | `none` | `none`, `ics` or `caldav`. The URL and credentials are never in this file: enter them on the device. Choosing a source on the device overrides this value. |
+| `calendar.lookaheadHours` | `24` | 1 to 168. |
+| `calendar.refreshMinutes` | `15` | 5 to 1440; only while the dock is showing. |
+| `calendar.maxEvents` | `3` | 1 to 10 events on screen. |
+| `brief.enabled` | `true` | Off means no Claude requests from the dock. |
+| `brief.modeId` | empty | Mode whose model and effort write the brief; empty uses the default mode. |
+| `brief.prompt` | see file | System prompt for the brief. |
+| `brief.refreshMinutes` | `60` | 15 to 1440; PTT rewrites it at once. |
+| `brief.maxTokens` | `300` | Length cap for the brief. |
+| `brief.shareEventDetails` | `true` | `false` sends event times only, without titles or places. |
+| `brief.shareDuetDetails` | `true` | `false` sends only how many Duet requests are waiting. |
+| `dimming.keepScreenOn` | `true` | Keep the screen on while docked and charging. |
+| `dimming.dimAfterSeconds` | `60` | 5 to 3600 seconds without input. |
+| `dimming.dimBrightness` | `0.15` | Fraction of full brightness, 0 to 1. |
+| `dimming.nightStart`, `nightEnd` | `22:00`, `07:00` | `HH:mm`; may cross midnight. Empty strings turn night dimming off. |
+| `dimming.nightBrightness` | `0.02` | Brightness at night once dimmed. |
+
 ## Privacy checklist for forkers
 
 Before you push your fork, make sure you have not committed:
 
 - API keys or tokens, `local.properties`, keystores (`*.jks`, `*.keystore`).
+- Calendar links or CalDAV credentials (they belong on the device only).
 - Device backups or images (`*.img`, `r1-stock-backup/`).
 - Device identifiers (IMEI, serial, GSF ID), account emails or home locations,
   including in screenshots and `getevent` logs.
