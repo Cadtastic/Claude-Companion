@@ -24,7 +24,7 @@ Secrets are never part of layers 1 or 2.
 | Secret | Where it lives | How to set it |
 |--------|----------------|---------------|
 | Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (**⚙ Settings › Debug screen**) |
-| Other tokens (code host, proxy) | Same as above | Settings → Integrations |
+| Other tokens (code host, proxy) | Same as above | Planned: not settable on the device yet (F8, F10) |
 
 - Never put keys in `gradle.properties`, `local.properties`, `BuildConfig` or
   source. They are excluded from Android backups.

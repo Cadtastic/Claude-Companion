@@ -60,8 +60,10 @@ capable model), **Coder**, **Coach**. Modes are defined in configuration.
   **⚙ Settings**, to pick by touch. Look shows and uses the dial's mode
   unless `look.modeId` pins one. Modes are added, edited and removed in
   `config/modes.json` ([configuration](configuration.md#modes-and-models));
-  there is no on-device mode editor yet. The Duet pager uses no model, so it
-  shows no mode.
+  there is no on-device mode editor yet. The Duet pager and the debug screen
+  send nothing to a mode, so they show none. Clearing history while an
+  answer is still streaming keeps that last exchange; clear again after it
+  ends.
 
 ## F4. Gestures (P1)
 

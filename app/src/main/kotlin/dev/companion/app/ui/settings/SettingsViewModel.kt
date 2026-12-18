@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 private const val TAG = "Companion"
@@ -42,7 +43,19 @@ constructor(
     val clearing: StateFlow<ClearState> = mutableClearing.asStateFlow()
 
     fun selectMode(modeId: String) {
-        viewModelScope.launch { modeDial.select(modeId) }
+        if (dial.value == null) return
+        viewModelScope.launch {
+            try {
+                modeDial.select(modeId)
+            } catch (e: IOException) {
+                Log.w(TAG, "Could not save the selected mode", e)
+            }
+        }
+    }
+
+    /** The screen was left: a past result should not greet the next visit. */
+    fun dismissClearResult() {
+        if (mutableClearing.value != ClearState.CLEARING) mutableClearing.value = ClearState.IDLE
     }
 
     fun clearHistory() {

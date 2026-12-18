@@ -1,5 +1,6 @@
 package dev.companion.app.ui.talk
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,7 +27,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
+
+private const val TAG = "Companion"
 
 /**
  * Backs the walkie-talkie screen (F1): the physical PTT button, or the
@@ -102,7 +106,16 @@ constructor(
 
     /** Turns the mode dial; also the touch equivalent of the wheel (tap the mode name). */
     fun turnDial(steps: Int) {
-        viewModelScope.launch { modeDial.turn(steps) }
+        // Until settings load there is nothing to turn; skipping keeps ticks from queueing behind a missing config.
+        if (dial.value == null) return
+        viewModelScope.launch {
+            try {
+                modeDial.turn(steps)
+            } catch (e: IOException) {
+                // A failed write leaves the dial where it was; a HOME app must not crash over it.
+                Log.w(TAG, "Could not save the selected mode", e)
+            }
+        }
     }
 
     fun pressPtt() = simulator.press(Button.PTT, ButtonInput.Action.DOWN)
