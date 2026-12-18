@@ -31,6 +31,10 @@ jobs:
       - name: Build
         run: ./gradlew build --stacktrace
 
+      - name: Show lint findings
+        if: failure()
+        run: find . -path '*/build/reports/*' -name 'lint-results-*.txt' -exec cat {} + || true
+
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@v6

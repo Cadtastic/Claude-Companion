@@ -1,5 +1,6 @@
 package dev.companion.app
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -25,5 +26,9 @@ class MainActivity : ComponentActivity() {
         setContent { CompanionApp() }
     }
 
+    // dispatchKeyEvent is public Activity API; androidx.core marks its own override restricted,
+    // which lint reports for the super call. Intercepting here is what lets the launcher see
+    // the PTT and wheel keys before any view or the system volume handler.
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = keys.dispatch(event) || super.dispatchKeyEvent(event)
 }
