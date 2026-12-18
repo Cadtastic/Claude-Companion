@@ -1,6 +1,7 @@
 # Battery life
 
-The R1 has a small battery (3.45 Wh, about 900 mAh), so how fast it drains
+The R1 has a small battery (3.45 Wh according to the iFixit teardown, roughly
+900 mAh), so how fast it drains
 while you're not using it decides how long it lasts. On stock rabbitOS,
 owners report about 2% an hour in standby with a SIM, and about 0.7% an hour
 on Wi-Fi only. Radios and the screen matter far more than anything the
@@ -49,11 +50,12 @@ No root is needed.
    adb shell dumpsys batterystats --charged > batterystats.txt
    ```
 
-   Compare **Screen off discharge** with the screen-off time to get % per
-   hour. Check **Kernel Wake lock**, **Wakeup reason** and the per-app
+   **Screen off discharge** is in mAh. Divide it by the battery capacity
+   (roughly 900 mAh) and by the screen-off hours to get % per hour. Check **Kernel Wake lock**, **Wakeup reason** and the per-app
    partial wake locks for anything that kept the device awake.
 4. For a timeline, take `adb bugreport` and open it in
-   [Battery Historian](https://github.com/google/battery-historian).
+   [Battery Historian](https://github.com/google/battery-historian) (runs in
+   Docker), or record a trace in [Perfetto](https://perfetto.dev/).
 
 If the device never reaches deep sleep (drain stays high and wakeup reasons
 are constant), the GSI may not suspend on the R1's vendor image. Report it
@@ -65,13 +67,15 @@ with your batterystats output; launcher settings can't fix that.
 adb shell dumpsys location | grep -i provider
 ```
 
-A de-Googled GSI usually has only `gps` and `passive` (no network location),
-so every location fix powers the GPS radio. Keep location reminders off if
+A de-Googled GSI usually has `gps`, `fused` and `passive` but no `network`
+provider. Without network location, `fused` falls back to GPS, so every
+location fix powers the GPS radio. Keep location reminders off if
 you don't use them.
 
 ### Check the launcher under Doze
 
 ```bash
+adb shell dumpsys battery unplug
 adb shell dumpsys deviceidle force-idle
 # use the launcher, then:
 adb shell dumpsys deviceidle unforce
@@ -80,6 +84,9 @@ adb shell dumpsys battery reset
 
 ## 3. What the launcher does
 
+- Location reminders run a foreground location service while you have
+  places to watch. It is the launcher's largest standby cost; turn reminders
+  off in `config/reminders.json` (`"enabled": false`) if you don't use them.
 - No wake locks, no exact alarms and no always-open connection to a server.
 - Dock mode keeps the screen on only while charging.
 - Motion gestures run only while the launcher is on screen and pause in
