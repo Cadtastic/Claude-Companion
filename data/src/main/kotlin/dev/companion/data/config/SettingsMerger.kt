@@ -1,10 +1,15 @@
 package dev.companion.data.config
 
+import dev.companion.domain.model.BriefSettings
 import dev.companion.domain.model.Button
+import dev.companion.domain.model.CalendarSettings
+import dev.companion.domain.model.CalendarSourceType
 import dev.companion.domain.model.CameraLens
 import dev.companion.domain.model.CameraMotorSettings
 import dev.companion.domain.model.CameraSettings
 import dev.companion.domain.model.CompanionSettings
+import dev.companion.domain.model.DimmingSettings
+import dev.companion.domain.model.DockSettings
 import dev.companion.domain.model.Effort
 import dev.companion.domain.model.HistorySettings
 import dev.companion.domain.model.Integrations
@@ -16,6 +21,8 @@ import dev.companion.domain.model.SpeechSettings
 import dev.companion.domain.model.SttEngine
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.time.LocalTime
+import java.time.format.DateTimeParseException
 
 /**
  * Merges configuration layers in order; later layers win
@@ -62,7 +69,55 @@ public object SettingsMerger {
         speech = overlaySpeech(base.speech, top.speech),
         camera = overlayCamera(base.camera, top.camera),
         look = overlayLook(base.look, top.look),
+        dock = overlayDock(base.dock, top.dock),
     )
+
+    private fun overlayDock(base: DockLayer?, top: DockLayer?): DockLayer? {
+        if (base == null || top == null) return top ?: base
+        return DockLayer(
+            activateOnCharge = top.activateOnCharge ?: base.activateOnCharge,
+            exitOnUnplug = top.exitOnUnplug ?: base.exitOnUnplug,
+            clock = top.clock ?: base.clock,
+            calendar = overlayDockCalendar(base.calendar, top.calendar),
+            brief = overlayDockBrief(base.brief, top.brief),
+            dimming = overlayDockDimming(base.dimming, top.dimming),
+        )
+    }
+
+    private fun overlayDockCalendar(base: DockCalendarLayer?, top: DockCalendarLayer?): DockCalendarLayer? {
+        if (base == null || top == null) return top ?: base
+        return DockCalendarLayer(
+            source = top.source ?: base.source,
+            lookaheadHours = top.lookaheadHours ?: base.lookaheadHours,
+            refreshMinutes = top.refreshMinutes ?: base.refreshMinutes,
+            maxEvents = top.maxEvents ?: base.maxEvents,
+        )
+    }
+
+    private fun overlayDockBrief(base: DockBriefLayer?, top: DockBriefLayer?): DockBriefLayer? {
+        if (base == null || top == null) return top ?: base
+        return DockBriefLayer(
+            enabled = top.enabled ?: base.enabled,
+            modeId = top.modeId ?: base.modeId,
+            prompt = top.prompt ?: base.prompt,
+            refreshMinutes = top.refreshMinutes ?: base.refreshMinutes,
+            maxTokens = top.maxTokens ?: base.maxTokens,
+            shareEventDetails = top.shareEventDetails ?: base.shareEventDetails,
+            shareDuetDetails = top.shareDuetDetails ?: base.shareDuetDetails,
+        )
+    }
+
+    private fun overlayDockDimming(base: DockDimmingLayer?, top: DockDimmingLayer?): DockDimmingLayer? {
+        if (base == null || top == null) return top ?: base
+        return DockDimmingLayer(
+            keepScreenOn = top.keepScreenOn ?: base.keepScreenOn,
+            dimAfterSeconds = top.dimAfterSeconds ?: base.dimAfterSeconds,
+            dimBrightness = top.dimBrightness ?: base.dimBrightness,
+            nightStart = top.nightStart ?: base.nightStart,
+            nightEnd = top.nightEnd ?: base.nightEnd,
+            nightBrightness = top.nightBrightness ?: base.nightBrightness,
+        )
+    }
 
     private fun overlaySpeech(base: SpeechLayer?, top: SpeechLayer?): SpeechLayer? {
         if (base == null || top == null) return top ?: base
@@ -172,7 +227,76 @@ public object SettingsMerger {
             speech = (speech ?: SpeechLayer()).toSpeechSettings(),
             camera = (camera ?: CameraLayer()).toCameraSettings(),
             look = (look ?: LookLayer()).toLookSettings(),
+            dock = (dock ?: DockLayer()).toDockSettings(),
         )
+    }
+
+    private fun DockLayer.toDockSettings(): DockSettings {
+        val defaults = DockSettings()
+        return DockSettings(
+            activateOnCharge = activateOnCharge ?: defaults.activateOnCharge,
+            exitOnUnplug = exitOnUnplug ?: defaults.exitOnUnplug,
+            use24HourClock = clock?.let(::parseClock),
+            calendar = (calendar ?: DockCalendarLayer()).toCalendarSettings(),
+            brief = (brief ?: DockBriefLayer()).toBriefSettings(),
+            dimming = (dimming ?: DockDimmingLayer()).toDimmingSettings(),
+        )
+    }
+
+    private fun DockCalendarLayer.toCalendarSettings(): CalendarSettings = CalendarSettings(
+        source = source?.let(::parseCalendarSource) ?: CalendarSourceType.NONE,
+        lookaheadHours = lookaheadHours ?: CalendarSettings.DEFAULT_LOOKAHEAD_HOURS,
+        refreshMinutes = refreshMinutes ?: CalendarSettings.DEFAULT_REFRESH_MINUTES,
+        maxEvents = maxEvents ?: CalendarSettings.DEFAULT_MAX_EVENTS,
+    )
+
+    private fun DockBriefLayer.toBriefSettings(): BriefSettings {
+        val defaults = BriefSettings()
+        return BriefSettings(
+            enabled = enabled ?: defaults.enabled,
+            modeId = modeId?.trim()?.takeIf { it.isNotEmpty() },
+            prompt = prompt?.takeIf { it.isNotBlank() } ?: defaults.prompt,
+            refreshMinutes = refreshMinutes ?: defaults.refreshMinutes,
+            maxTokens = maxTokens ?: defaults.maxTokens,
+            shareEventDetails = shareEventDetails ?: defaults.shareEventDetails,
+            shareDuetDetails = shareDuetDetails ?: defaults.shareDuetDetails,
+        )
+    }
+
+    private fun DockDimmingLayer.toDimmingSettings(): DimmingSettings {
+        val defaults = DimmingSettings()
+        return DimmingSettings(
+            keepScreenOn = keepScreenOn ?: defaults.keepScreenOn,
+            dimAfterSeconds = dimAfterSeconds ?: defaults.dimAfterSeconds,
+            dimBrightness = dimBrightness ?: defaults.dimBrightness,
+            nightStart = if (nightStart == null) defaults.nightStart else parseTimeOfDay(nightStart),
+            nightEnd = if (nightEnd == null) defaults.nightEnd else parseTimeOfDay(nightEnd),
+            nightBrightness = nightBrightness ?: defaults.nightBrightness,
+        )
+    }
+
+    /** `system` follows the device setting (`null`); `12h` and `24h` force a format. */
+    private fun parseClock(value: String): Boolean? = when (value.trim().lowercase()) {
+        "", "system" -> null
+        "24h" -> true
+        "12h" -> false
+        else -> throw IllegalArgumentException("unknown dock clock '$value' (expected system, 12h or 24h)")
+    }
+
+    private fun parseCalendarSource(value: String): CalendarSourceType {
+        val expected = CalendarSourceType.entries.joinToString { it.name.lowercase() }
+        return CalendarSourceType.entries.firstOrNull { it.name.equals(value.trim(), ignoreCase = true) }
+            ?: throw IllegalArgumentException("unknown calendar source '$value' (expected one of $expected)")
+    }
+
+    /** `HH:mm`, or empty for "off". */
+    private fun parseTimeOfDay(value: String): LocalTime? {
+        if (value.isBlank()) return null
+        return try {
+            LocalTime.parse(value.trim())
+        } catch (e: DateTimeParseException) {
+            throw IllegalArgumentException("invalid time of day '$value' (expected HH:mm)", e)
+        }
     }
 
     private fun HistoryLayer.toHistorySettings(): HistorySettings {

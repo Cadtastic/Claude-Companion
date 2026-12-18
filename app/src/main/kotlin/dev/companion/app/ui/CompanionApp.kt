@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -15,10 +17,16 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.companion.app.ui.debug.DebugScreen
+import dev.companion.app.ui.dock.DockActivationViewModel
 import dev.companion.app.ui.look.LookRoute
 import dev.companion.app.ui.setup.ApiKeyScreen
+import dev.companion.app.ui.setup.CalendarSetupScreen
 import dev.companion.app.ui.talk.TalkScreen
+import dev.companion.app.ui.talk.TalkViewModel
 import dev.companion.app.ui.theme.CompanionTheme
+import dev.companion.domain.dock.DockTransition
+import dev.companion.domain.model.TalkPhase
+import dev.companion.feature.dock.DockScreen
 import dev.companion.feature.duet.DuetPagerScreen
 
 /** Root of the launcher UI: first-run API key setup, then the walkie-talkie screen and feature cards. */
@@ -37,32 +45,97 @@ fun CompanionApp(viewModel: AppViewModel = viewModel()) {
     }
 }
 
-private enum class Screen { Talk, Debug, DuetPager, Look }
+private enum class Screen { Talk, Debug, DuetPager, Look, Dock, CalendarSetup }
 
 // Minimal navigation until a home screen lands: walkie-talkie by default, Back returns to it.
 @Composable
 private fun ReadyScreens(onReplaceKey: () -> Unit) {
     var screen by rememberSaveable { mutableStateOf(Screen.Talk) }
+    // Where the Duet pager returns to: the dock opens it too.
+    var pagerReturn by rememberSaveable { mutableStateOf(Screen.Talk) }
+    // The dock was opened by plugging in, so unplugging may close it again.
+    var dockedByCharger by rememberSaveable { mutableStateOf(false) }
+    DockOnCharge(
+        current = { screen },
+        onEnter = {
+            screen = Screen.Dock
+            dockedByCharger = true
+        },
+        onExit = {
+            if (screen == Screen.Dock && dockedByCharger) screen = Screen.Talk
+            dockedByCharger = false
+        },
+    )
     when (screen) {
         Screen.Talk ->
             TalkScreen(
                 onOpenDebug = { screen = Screen.Debug },
-                onOpenDuetPager = { screen = Screen.DuetPager },
+                onOpenDuetPager = {
+                    pagerReturn = Screen.Talk
+                    screen = Screen.DuetPager
+                },
                 onOpenLook = { screen = Screen.Look },
             )
         Screen.Debug -> {
             BackHandler { screen = Screen.Talk }
             DebugScreen(
                 onReplaceKey = onReplaceKey,
-                onOpenDuetPager = { screen = Screen.DuetPager },
+                onOpenDuetPager = {
+                    pagerReturn = Screen.Talk
+                    screen = Screen.DuetPager
+                },
                 onOpenLook = { screen = Screen.Look },
+                onOpenDock = {
+                    dockedByCharger = false
+                    screen = Screen.Dock
+                },
+                onOpenCalendarSetup = { screen = Screen.CalendarSetup },
             )
         }
         // The Duet pager has its own back handling.
-        Screen.DuetPager -> DuetPagerScreen(onBack = { screen = Screen.Talk })
+        Screen.DuetPager -> DuetPagerScreen(onBack = { screen = pagerReturn })
         Screen.Look -> {
             BackHandler { screen = Screen.Talk }
             LookRoute(onBack = { screen = Screen.Talk })
+        }
+        // The dock has its own back handling.
+        Screen.Dock ->
+            DockScreen(
+                onExit = {
+                    dockedByCharger = false
+                    screen = Screen.Talk
+                },
+                onOpenDuetPager = {
+                    pagerReturn = Screen.Dock
+                    screen = Screen.DuetPager
+                },
+            )
+        Screen.CalendarSetup -> {
+            BackHandler { screen = Screen.Debug }
+            CalendarSetupScreen(onBack = { screen = Screen.Debug })
+        }
+    }
+}
+
+/**
+ * Follows charger transitions (F6): plugging in opens the dock, but only from an
+ * idle walkie-talkie screen, so it never interrupts Look, a setting or an answer.
+ */
+@Composable
+private fun DockOnCharge(current: () -> Screen, onEnter: () -> Unit, onExit: () -> Unit) {
+    val activation: DockActivationViewModel = viewModel()
+    // The same activity-scoped instance the talk screen uses.
+    val talk: TalkViewModel = viewModel()
+    val screen by rememberUpdatedState(current)
+    val enter by rememberUpdatedState(onEnter)
+    val exit by rememberUpdatedState(onExit)
+    LaunchedEffect(activation, talk) {
+        activation.transitions.collect { transition ->
+            when (transition) {
+                DockTransition.ENTER ->
+                    if (screen() == Screen.Talk && talk.state.value.phase == TalkPhase.IDLE) enter()
+                DockTransition.EXIT -> exit()
+            }
         }
     }
 }

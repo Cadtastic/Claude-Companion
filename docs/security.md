@@ -99,6 +99,15 @@ in this repo assume all of them.
   its own. Someone who can run code on your unlocked R1 can still read it;
   short retention limits what they get ([ADR-0011](adr/0011-encrypted-conversation-history.md)).
 
+### Dock calendar
+
+- [ ] Use an app-specific password for CalDAV, or a private iCal link you can
+      reset, so the R1's access can be revoked on its own. Both are stored
+      sealed with a Keystore key on the device ([dock.md](dock.md#privacy)).
+- [ ] Decide what the dock's brief may tell Claude: set
+      `brief.shareEventDetails` and `brief.shareDuetDetails` to `false` to send
+      only times and counts ([configuration.md](configuration.md#dock)).
+
 ### Claude credentials
 
 - [ ] Use an API key dedicated to this device, in its own Anthropic Console

@@ -40,6 +40,8 @@ fun DebugScreen(
     onReplaceKey: () -> Unit,
     onOpenDuetPager: () -> Unit,
     onOpenLook: () -> Unit,
+    onOpenDock: () -> Unit,
+    onOpenCalendarSetup: () -> Unit,
     viewModel: DebugViewModel = viewModel(),
 ) {
     val events by viewModel.events.collectAsStateWithLifecycle()
@@ -61,6 +63,8 @@ fun DebugScreen(
         Section("Features") {
             OutlinedButton(onClick = onOpenDuetPager) { Text("Duet pager") }
             OutlinedButton(onClick = onOpenLook) { Text("Look (camera)") }
+            OutlinedButton(onClick = onOpenDock) { Text("Desk dock") }
+            OutlinedButton(onClick = onOpenCalendarSetup) { Text("Calendar") }
         }
 
         Section("Last key") {

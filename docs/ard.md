@@ -70,11 +70,11 @@ flowchart TB
 
 | Module | Responsibility | May depend on |
 |--------|----------------|---------------|
-| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `DuetPager`), port interfaces. | Kotlin stdlib, coroutines |
-| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011). | `:domain` |
-| `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, Room 3 history database and Keystore history key. | `:data` |
-| `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, sensors, notification listener. Gesture detection itself lives in `:domain` (ADR-0008). | `:domain` |
-| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases. First: `:feature-look` (F2). | `:domain` |
+| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `DuetPager`, `DockDashboard`, `GenerateBrief`), port interfaces. | Kotlin stdlib, coroutines |
+| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011), iCal and CalDAV calendar readers (ADR-0012). | `:domain` |
+| `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore` and calendar account store, Room 3 history database and Keystore history key. | `:data` |
+| `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, sensors, charger monitor, notification listener. Gesture detection itself lives in `:domain` (ADR-0008). | `:domain` |
+| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-dock` (F6). | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
 
 ### Domain ports
@@ -93,6 +93,9 @@ interface SettingsRepository     { val settings: Flow<CompanionSettings> }
 interface SecretStore       { suspend fun apiKey(): String? }
 interface DuetBridge        { suspend fun open(): DuetResult }
 interface DuetNotificationCenter { val inbox: Flow<DuetInbox>; suspend fun perform(key: String, target: DuetTarget): DuetResult; /* dismiss, requestAccess, refresh */ }
+interface PowerMonitor      { val status: Flow<PowerStatus> }      // charging, battery percent (F6)
+interface CalendarSource    { suspend fun upcoming(from: Instant, until: Instant): CalendarResult }
+interface CalendarAccountStore { suspend fun get(): CalendarAccount?; suspend fun set(account: CalendarAccount); suspend fun clear() }
 ```
 
 Features depend only on these interfaces (Dependency Inversion). Each adapter
@@ -205,6 +208,35 @@ sequenceDiagram
    re-checking the live notification. The launcher never automates the browser
    or Duet's UI. Details and fallbacks: [duet-pager.md](duet-pager.md).
 
+**Desk dock (F6)**
+
+```mermaid
+sequenceDiagram
+    participant PM as PowerMonitor
+    participant Nav as Navigation (:app)
+    participant D as DockDashboard
+    participant C as CalendarSource (iCal / CalDAV)
+    participant N as DuetNotificationCenter
+    participant B as GenerateBrief
+    participant LLM as LlmGateway
+    PM-->>Nav: charger connected
+    Nav->>D: run() while the dock is visible
+    D->>C: upcoming(now, now + lookahead)
+    N-->>D: pending Duet cards
+    D->>B: facts allowed by brief settings
+    B->>LLM: one stateless request (no history)
+    LLM-->>D: brief text
+    PM-->>Nav: charger disconnected
+    Nav->>D: leave dock (loops stop)
+```
+
+1. `dockTransitions` turns charger changes into enter and exit requests; the
+   app follows them only from an idle walkie-talkie screen.
+2. `DockDashboard` refreshes the calendar and the brief on their schedules and
+   dims the screen after a quiet period, only while it runs.
+3. Calendar credentials come from `CalendarAccountStore` (Keystore-sealed);
+   the brief bypasses `AskClaude` so it never enters history (ADR-0012).
+
 ## 6. Quality attribute scenarios
 
 | Attribute | Scenario | Response |
@@ -241,6 +273,7 @@ sequenceDiagram
 | Persistence | Room 3 (history, per-message AES-GCM with a Keystore key, short retention), DataStore (settings) | ADR-0003, [ADR-0011](adr/0011-encrypted-conversation-history.md) |
 | Speech | Vosk on-device STT with a SHA-256-pinned, downloaded model; Android `TextToSpeech` with an F-Droid engine | [ADR-0009](adr/0009-offline-speech.md) |
 | Camera | CameraX, adapter-owned lifecycle, upright downscaled JPEGs | ADR-0003, [ADR-0010](adr/0010-camera-and-look.md) |
+| Calendar | Private iCal link or CalDAV over HTTPS, parsed with biweekly; account sealed with a Keystore key | [ADR-0012](adr/0012-desk-dock-and-calendar.md) |
 
 ## 9. Deployment
 

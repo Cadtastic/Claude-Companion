@@ -10,11 +10,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.security.GeneralSecurityException
-import java.util.Base64
-import javax.crypto.Cipher
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Stores the Anthropic API key encrypted with AES-256-GCM under a
@@ -26,23 +21,14 @@ import javax.crypto.spec.GCMParameterSpec
  * (see the app's backup rules).
  */
 class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : SecretStore {
+    private val sealer = KeystoreSealer(KEY_ALIAS)
+
     // Serialises Keystore access so two first-time callers cannot generate two different keys.
     private val keystoreLock = Mutex()
 
     override suspend fun apiKey(): String? {
         val stored = dataStore.data.first()[API_KEY] ?: return null
-        val plain =
-            keystoreLock.withLock {
-                withContext(Dispatchers.IO) {
-                    try {
-                        decrypt(stored)
-                    } catch (_: GeneralSecurityException) {
-                        null
-                    } catch (_: IllegalArgumentException) {
-                        null
-                    }
-                }
-            }
+        val plain = keystoreLock.withLock { withContext(Dispatchers.IO) { sealer.open(stored) } }
         // Key invalidated or data damaged (for example after a device reset): drop the unreadable
         // ciphertext so the user is asked for the key again.
         if (plain == null) clearApiKey()
@@ -51,7 +37,7 @@ class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : Secre
 
     override suspend fun setApiKey(value: String) {
         require(value.isNotBlank()) { "API key must not be blank" }
-        val encrypted = keystoreLock.withLock { withContext(Dispatchers.IO) { encrypt(value.trim()) } }
+        val encrypted = keystoreLock.withLock { withContext(Dispatchers.IO) { sealer.seal(value.trim()) } }
         dataStore.edit { it[API_KEY] = encrypted }
     }
 
@@ -59,30 +45,8 @@ class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : Secre
         dataStore.edit { it.remove(API_KEY) }
     }
 
-    private fun encrypt(plain: String): String {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        val iv = cipher.iv
-        val sealed = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
-        val encoder = Base64.getEncoder()
-        return encoder.encodeToString(iv) + SEPARATOR + encoder.encodeToString(sealed)
-    }
-
-    private fun decrypt(stored: String): String {
-        val (ivPart, sealedPart) = stored.split(SEPARATOR, limit = 2).also { require(it.size == 2) }
-        val decoder = Base64.getDecoder()
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(GCM_TAG_BITS, decoder.decode(ivPart)))
-        return String(cipher.doFinal(decoder.decode(sealedPart)), Charsets.UTF_8)
-    }
-
-    private fun secretKey(): SecretKey = KeystoreKeys.aesGcmKey(KEY_ALIAS)
-
     private companion object {
         const val KEY_ALIAS = "companion_api_key"
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
-        const val GCM_TAG_BITS = 128
-        const val SEPARATOR = ":"
         val API_KEY = stringPreferencesKey("anthropic_api_key_encrypted")
     }
 }

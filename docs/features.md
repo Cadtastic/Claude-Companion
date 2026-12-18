@@ -82,6 +82,15 @@ Duet items, a short brief.
 
 - **Acceptance:** activates on charger connect (configurable); readable from
   arm's length; screen dimming schedule configurable.
+- **Calendar:** Google-free: a private iCal link or a CalDAV calendar, entered
+  on the device and stored encrypted (ADR-0012).
+- **Status:** implemented in `:feature-dock` with `DockDashboard` and
+  `GenerateBrief` in `:domain`, calendar readers in `:data` and a charger
+  monitor in `:hardware`. Plugging in opens the dock from an idle
+  walkie-talkie screen; the wheel moves through Duet requests, PTT rewrites the
+  brief, double PTT opens the pager and a wheel press leaves. Setup, controls
+  and privacy: [dock.md](dock.md). Unverified on hardware: brightness control,
+  charging detection and readability.
 
 ## F7. Away from Wi-Fi (P1)
 

@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Desk dock mode (F6): `:feature-dock` screen with a large clock, the next
+  calendar events, waiting Duet requests and a short Claude-written brief.
+  Opens when a charger connects (from an idle walkie-talkie screen) and closes
+  on disconnect; dims after a quiet period and further at night; wheel, PTT
+  and touch controls. Calendar from a private iCal link or CalDAV, parsed with
+  biweekly, with the account sealed under its own Keystore key and entered on
+  the device (**Debug → Calendar**). Configured in `config/dock.json`
+  (ADR-0012, [dock.md](dock.md)).
 - Conversation history that survives restarts (F1, PRD FR-5): Room 3 database,
   each message sealed with AES-256-GCM under a Keystore key, 7-day and
   100-message retention by default, images not saved unless enabled,

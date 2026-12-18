@@ -4,6 +4,7 @@ import dev.companion.domain.model.Button
 import dev.companion.domain.model.CameraSettings
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.Conversation
+import dev.companion.domain.model.DockSettings
 import dev.companion.domain.model.DuetInbox
 import dev.companion.domain.model.DuetResult
 import dev.companion.domain.model.DuetTarget
@@ -108,6 +109,7 @@ fun testSettings(
     defaultModeId: String = "quick",
     camera: CameraSettings = CameraSettings(),
     look: LookSettings = LookSettings(),
+    dock: DockSettings = DockSettings(),
 ): CompanionSettings = CompanionSettings(
     keyMap =
     KeyMap(
@@ -128,4 +130,5 @@ fun testSettings(
     ),
     camera = camera,
     look = look,
+    dock = dock,
 )
