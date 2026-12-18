@@ -35,6 +35,8 @@ flowchart LR
     featureDuet --> domain
     app --> featureDock[":feature-dock"]
     featureDock --> domain
+    app --> capture[":feature-capture"]
+    capture --> domain
     dataAndroid --> data
     data --> domain[":domain"]
     hardware --> domain
@@ -42,12 +44,13 @@ flowchart LR
 
 | Module | Type | What lives there |
 |--------|------|------------------|
-| `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, `WalkieTalkie`, sentence chunking for speech, button gesture and posture detection, `MotionGestures`, fakes in `testFixtures`. |
-| `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, encrypted history logic and retention, speech model download and install, iCal and CalDAV calendar readers. |
-| `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store, Room 3 history database (Robolectric tests). |
-| `:hardware` | Android library | Key event mapping, CameraX camera adapter and camera motor, microphone capture, Vosk speech-to-text, Android text-to-speech, accelerometer, Do Not Disturb and battery saver, charger monitor, Duet notification listener and browser intents. |
+| `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, `WalkieTalkie`, `VoiceCapture`, sentence chunking for speech, button gesture and posture detection, `MotionGestures`, fakes in `testFixtures`. |
+| `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, encrypted history logic and retention, speech model download and install, capture organizer, webhook sink and encrypted capture list, iCal and CalDAV calendar readers. |
+| `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store, capture destinations and calendar account, Room 3 history database, capture list file (Robolectric tests). |
+| `:hardware` | Android library | Key event mapping, CameraX camera adapter and camera motor, microphone capture, Vosk speech-to-text, Android text-to-speech, accelerometer, Do Not Disturb and battery saver, charger monitor, Duet notification listener and browser intents, email capture sink. |
 | `:feature-duet` | Android library | Duet approval pager screen and ViewModel (F5). |
 | `:feature-look` | Android library | Look (F2) screen and ViewModel. |
+| `:feature-capture` | Android library | Voice capture (F9) screen, setup page and ViewModels. |
 | `:feature-dock` | Android library | Desk dock (F6) screen and ViewModel ([dock.md](dock.md)). |
 | `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, walkie-talkie screen with the mode dial, settings screen, debug screen, navigation. |
 

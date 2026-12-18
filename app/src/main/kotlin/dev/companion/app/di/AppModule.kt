@@ -13,16 +13,22 @@ import dev.companion.data.android.DataStoreModeSelectionStore
 import dev.companion.data.android.DataStoreSettingsOverrideStore
 import dev.companion.data.android.KeystoreCalendarAccountStore
 import dev.companion.data.android.KeystoreSecretStore
+import dev.companion.data.android.capture.CaptureStorage
+import dev.companion.data.android.capture.KeystoreCaptureDestinationStore
 import dev.companion.data.android.history.HistoryStorage
 import dev.companion.data.android.secretsDataStore
 import dev.companion.data.android.settingsDataStore
 import dev.companion.data.anthropic.AnthropicLlmGateway
 import dev.companion.data.calendar.ConfiguredCalendarSource
+import dev.companion.data.capture.ClaudeCaptureOrganizer
+import dev.companion.data.capture.WebhookCaptureSink
 import dev.companion.data.config.LayeredSettingsRepository
 import dev.companion.data.config.SettingsOverrideStore
 import dev.companion.data.conversation.InMemoryConversationRepository
 import dev.companion.data.history.SwitchableConversationRepository
 import dev.companion.data.speech.DownloadingSpeechModelRepository
+import dev.companion.domain.capture.LocalListSink
+import dev.companion.domain.capture.VoiceCapture
 import dev.companion.domain.dock.DockDashboard
 import dev.companion.domain.dock.GenerateBrief
 import dev.companion.domain.duet.DuetPager
@@ -39,6 +45,9 @@ import dev.companion.domain.port.CalendarAccountStore
 import dev.companion.domain.port.CalendarSource
 import dev.companion.domain.port.CameraMotor
 import dev.companion.domain.port.CameraPort
+import dev.companion.domain.port.CaptureDestinationStore
+import dev.companion.domain.port.CaptureInbox
+import dev.companion.domain.port.CaptureOrganizer
 import dev.companion.domain.port.ConversationRepository
 import dev.companion.domain.port.DuetBridge
 import dev.companion.domain.port.DuetNotificationCenter
@@ -52,13 +61,17 @@ import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.port.SpeechModelRepository
 import dev.companion.domain.port.SpeechToText
 import dev.companion.domain.port.TextToSpeech
+import dev.companion.domain.speech.Dictation
 import dev.companion.domain.usecase.AskClaude
 import dev.companion.domain.usecase.ClearHistory
 import dev.companion.domain.usecase.DescribeImage
+import dev.companion.feature.capture.CaptureSetupViewModel
+import dev.companion.feature.capture.CaptureViewModel
 import dev.companion.feature.look.LookViewModel
 import dev.companion.hardware.AndroidKeyInputSource
 import dev.companion.hardware.camera.CameraXCameraPort
 import dev.companion.hardware.camera.SysfsCameraMotor
+import dev.companion.hardware.capture.EmailIntentCaptureSink
 import dev.companion.hardware.duet.AndroidDuetBridge
 import dev.companion.hardware.duet.AndroidDuetNotificationCenter
 import dev.companion.hardware.motion.AndroidAccelerometer
@@ -317,7 +330,55 @@ object AppModule {
     fun duetPager(center: DuetNotificationCenter, bridge: DuetBridge, settings: SettingsRepository): DuetPager =
         DuetPager(center, bridge, settings)
 
-    // Desk dock (F6, ADR-0013).
+    // Voice capture (F9, ADR-0013).
+    @Provides
+    @Singleton
+    fun captureInbox(@ApplicationContext context: Context): CaptureInbox =
+        // Never log capture content; the exception type is enough to diagnose key problems.
+        CaptureStorage.create(context) { Log.w(TAG, "Capture list unreadable: ${it.javaClass.simpleName}") }
+
+    @Provides
+    @Singleton
+    fun captureDestinationStore(@ApplicationContext context: Context): CaptureDestinationStore =
+        KeystoreCaptureDestinationStore(context.secretsDataStore)
+
+    @Provides
+    fun captureOrganizer(llm: LlmGateway): CaptureOrganizer = ClaudeCaptureOrganizer(llm)
+
+    // Built here rather than with @HiltViewModel so :feature-capture needs no DI framework.
+    @Provides
+    fun captureViewModel(
+        @ApplicationContext context: Context,
+        hardware: HardwareInput,
+        simulated: SimulatedButtonSource,
+        speechToText: SpeechToText,
+        organizer: CaptureOrganizer,
+        inbox: CaptureInbox,
+        destinations: CaptureDestinationStore,
+        settings: SettingsRepository,
+    ): CaptureViewModel = CaptureViewModel(hardware, inbox, simulated) { scope ->
+        VoiceCapture(
+            dictation = Dictation(speechToText),
+            organizer = organizer,
+            sinks =
+            listOf(
+                LocalListSink(inbox, settings),
+                WebhookCaptureSink(destinations, settings),
+                EmailIntentCaptureSink(context, destinations, settings),
+            ),
+            inbox = inbox,
+            settings = settings,
+            scope = scope,
+        )
+    }
+
+    @Provides
+    fun captureSetupViewModel(
+        destinations: CaptureDestinationStore,
+        settings: SettingsRepository,
+    ): CaptureSetupViewModel = CaptureSetupViewModel(destinations, settings)
+
+    // Desk dock (F6, ADR-0014).
     // One battery receiver for the whole app, registered only while something listens.
     @Provides
     @Singleton

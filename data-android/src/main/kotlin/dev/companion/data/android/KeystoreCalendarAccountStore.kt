@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
+import java.security.GeneralSecurityException
 import java.security.ProviderException
 
 /**
@@ -22,14 +23,24 @@ import java.security.ProviderException
  * tokens, so the URL is sealed too, not only the password.
  */
 class KeystoreCalendarAccountStore(private val dataStore: DataStore<Preferences>) : CalendarAccountStore {
-    private val sealer = KeystoreSealer(KEY_ALIAS)
+    private val sealer = KeystoreStringSealer(KEY_ALIAS)
     private val keystoreLock = Mutex()
 
     override suspend fun get(): CalendarAccount? {
         val stored = dataStore.data.first()[ACCOUNT] ?: return null
         val opened =
             try {
-                keystoreLock.withLock { withContext(Dispatchers.IO) { sealer.open(stored) } }
+                keystoreLock.withLock {
+                    withContext(Dispatchers.IO) {
+                        try {
+                            sealer.open(stored)
+                        } catch (_: GeneralSecurityException) {
+                            null
+                        } catch (_: IllegalArgumentException) {
+                            null
+                        }
+                    }
+                }
             } catch (_: ProviderException) {
                 // Keystore temporarily unavailable: report no account now, keep the data for later.
                 return null

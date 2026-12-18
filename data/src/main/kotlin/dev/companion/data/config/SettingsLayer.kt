@@ -20,6 +20,7 @@ public data class SettingsLayer(
     val look: LookLayer? = null,
     val dock: DockLayer? = null,
     val gestures: GesturesLayer? = null,
+    val capture: CaptureLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -178,4 +179,21 @@ public data class DockDimmingLayer(
     val nightStart: String? = null,
     val nightEnd: String? = null,
     val nightBrightness: Float? = null,
+)
+
+/**
+ * `config/capture.json` (docs/configuration.md#voice-capture). [sinks] are
+ * `local`, `webhook` or `email`; a layer that lists them replaces the whole
+ * list. An empty [modeId] means the default mode. Destinations (URLs, tokens,
+ * addresses) are never part of a layer: they are entered on the device.
+ */
+@Serializable
+public data class CaptureLayer(
+    val modeId: String? = null,
+    val instructions: String? = null,
+    val sinks: List<String>? = null,
+    val localMaxCaptures: Int? = null,
+    val includeTranscript: Boolean? = null,
+    val maxTokens: Long? = null,
+    val maxListenMs: Long? = null,
 )

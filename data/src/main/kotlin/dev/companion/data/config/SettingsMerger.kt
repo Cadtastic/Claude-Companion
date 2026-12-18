@@ -7,6 +7,7 @@ import dev.companion.domain.model.CalendarSourceType
 import dev.companion.domain.model.CameraLens
 import dev.companion.domain.model.CameraMotorSettings
 import dev.companion.domain.model.CameraSettings
+import dev.companion.domain.model.CaptureSettings
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.DimmingSettings
 import dev.companion.domain.model.DockSettings
@@ -18,6 +19,7 @@ import dev.companion.domain.model.KeyMap
 import dev.companion.domain.model.LookPrompt
 import dev.companion.domain.model.LookSettings
 import dev.companion.domain.model.Mode
+import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechSettings
 import dev.companion.domain.model.SttEngine
 import kotlinx.serialization.SerializationException
@@ -72,6 +74,7 @@ public object SettingsMerger {
         look = overlayLook(base.look, top.look),
         dock = overlayDock(base.dock, top.dock),
         gestures = overlayGestures(base.gestures, top.gestures),
+        capture = overlayCapture(base.capture, top.capture),
     )
 
     private fun overlayDock(base: DockLayer?, top: DockLayer?): DockLayer? {
@@ -216,6 +219,19 @@ public object SettingsMerger {
         return LookLayer(modeId = top.modeId ?: base.modeId, prompts = top.prompts ?: base.prompts)
     }
 
+    private fun overlayCapture(base: CaptureLayer?, top: CaptureLayer?): CaptureLayer? {
+        if (base == null || top == null) return top ?: base
+        return CaptureLayer(
+            modeId = top.modeId ?: base.modeId,
+            instructions = top.instructions ?: base.instructions,
+            sinks = top.sinks ?: base.sinks,
+            localMaxCaptures = top.localMaxCaptures ?: base.localMaxCaptures,
+            includeTranscript = top.includeTranscript ?: base.includeTranscript,
+            maxTokens = top.maxTokens ?: base.maxTokens,
+            maxListenMs = top.maxListenMs ?: base.maxListenMs,
+        )
+    }
+
     private fun SettingsLayer.toSettings(): CompanionSettings {
         val keyMapLayer = keyMap ?: KeyMapLayer()
         val modeConfigs = modes?.modes.orEmpty()
@@ -249,6 +265,7 @@ public object SettingsMerger {
             look = (look ?: LookLayer()).toLookSettings(),
             dock = (dock ?: DockLayer()).toDockSettings(),
             gestures = (gestures ?: GesturesLayer()).toGestureSettings(),
+            capture = (capture ?: CaptureLayer()).toCaptureSettings(),
         )
     }
 
@@ -336,6 +353,25 @@ public object SettingsMerger {
         } catch (e: DateTimeParseException) {
             throw IllegalArgumentException("invalid time of day '$value' (expected HH:mm)", e)
         }
+    }
+
+    private fun CaptureLayer.toCaptureSettings(): CaptureSettings {
+        val defaults = CaptureSettings()
+        return CaptureSettings(
+            modeId = modeId?.trim()?.takeIf { it.isNotEmpty() },
+            instructions = instructions?.trim().orEmpty(),
+            sinks = sinks?.map(::parseSink) ?: defaults.sinks,
+            localMaxCaptures = localMaxCaptures ?: defaults.localMaxCaptures,
+            includeTranscript = includeTranscript ?: defaults.includeTranscript,
+            maxTokens = maxTokens ?: defaults.maxTokens,
+            maxListenMs = maxListenMs ?: defaults.maxListenMs,
+        )
+    }
+
+    private fun parseSink(value: String): SinkType {
+        val expected = SinkType.entries.joinToString { it.name.lowercase() }
+        return SinkType.entries.firstOrNull { it.name.equals(value.trim(), ignoreCase = true) }
+            ?: throw IllegalArgumentException("unknown capture sink '$value' (expected one of $expected)")
     }
 
     private fun HistoryLayer.toHistorySettings(): HistorySettings {

@@ -2,6 +2,7 @@ package dev.companion.domain.fake
 
 import dev.companion.domain.model.Button
 import dev.companion.domain.model.CameraSettings
+import dev.companion.domain.model.CaptureSettings
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.Conversation
 import dev.companion.domain.model.DockSettings
@@ -111,6 +112,7 @@ fun testSettings(
     camera: CameraSettings = CameraSettings(),
     look: LookSettings = LookSettings(),
     dock: DockSettings = DockSettings(),
+    capture: CaptureSettings = CaptureSettings(),
 ): CompanionSettings = CompanionSettings(
     keyMap =
     KeyMap(
@@ -132,6 +134,7 @@ fun testSettings(
     camera = camera,
     look = look,
     dock = dock,
+    capture = capture,
 )
 
 /** In-memory [ModeSelectionStore]; [selections] records every write. */

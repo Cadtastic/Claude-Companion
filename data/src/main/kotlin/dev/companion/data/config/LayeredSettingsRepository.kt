@@ -71,6 +71,8 @@ public class LayeredSettingsRepository(
                 "dock.json" to { text -> SettingsLayer(dock = decode(DockLayer.serializer(), text, "dock.json")) },
                 "gestures.json" to
                     { text -> SettingsLayer(gestures = decode(GesturesLayer.serializer(), text, "gestures.json")) },
+                "capture.json" to
+                    { text -> SettingsLayer(capture = decode(CaptureLayer.serializer(), text, "capture.json")) },
             )
 
         public val REPO_FILE_NAMES: List<String> = REPO_FILES.map { it.first }

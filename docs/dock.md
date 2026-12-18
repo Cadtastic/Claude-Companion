@@ -4,7 +4,7 @@ While the R1 charges on your desk, Companion can show a glanceable screen
 (F6): a large clock, your next calendar events, Duet requests waiting for
 you, and a one- or two-sentence brief written by Claude.
 
-Design and trade-offs: [ADR-0013](adr/0013-desk-dock-and-calendar.md).
+Design and trade-offs: [ADR-0014](adr/0014-desk-dock-and-calendar.md).
 Settings: [configuration.md](configuration.md#dock).
 
 ## When it appears

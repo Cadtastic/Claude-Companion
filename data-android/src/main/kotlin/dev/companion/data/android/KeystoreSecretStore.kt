@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.security.GeneralSecurityException
 
 /**
  * Stores the Anthropic API key encrypted with AES-256-GCM under a
@@ -21,14 +22,24 @@ import kotlinx.coroutines.withContext
  * (see the app's backup rules).
  */
 class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : SecretStore {
-    private val sealer = KeystoreSealer(KEY_ALIAS)
-
     // Serialises Keystore access so two first-time callers cannot generate two different keys.
     private val keystoreLock = Mutex()
+    private val sealer = KeystoreStringSealer(KEY_ALIAS)
 
     override suspend fun apiKey(): String? {
         val stored = dataStore.data.first()[API_KEY] ?: return null
-        val plain = keystoreLock.withLock { withContext(Dispatchers.IO) { sealer.open(stored) } }
+        val plain =
+            keystoreLock.withLock {
+                withContext(Dispatchers.IO) {
+                    try {
+                        decrypt(stored)
+                    } catch (_: GeneralSecurityException) {
+                        null
+                    } catch (_: IllegalArgumentException) {
+                        null
+                    }
+                }
+            }
         // Key invalidated or data damaged (for example after a device reset): drop the unreadable
         // ciphertext so the user is asked for the key again.
         if (plain == null) clearApiKey()
@@ -37,13 +48,17 @@ class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : Secre
 
     override suspend fun setApiKey(value: String) {
         require(value.isNotBlank()) { "API key must not be blank" }
-        val encrypted = keystoreLock.withLock { withContext(Dispatchers.IO) { sealer.seal(value.trim()) } }
+        val encrypted = keystoreLock.withLock { withContext(Dispatchers.IO) { encrypt(value.trim()) } }
         dataStore.edit { it[API_KEY] = encrypted }
     }
 
     override suspend fun clearApiKey() {
         dataStore.edit { it.remove(API_KEY) }
     }
+
+    private fun encrypt(plain: String): String = sealer.seal(plain)
+
+    private fun decrypt(stored: String): String = sealer.open(stored)
 
     private companion object {
         const val KEY_ALIAS = "companion_api_key"

@@ -6,26 +6,26 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Seals short strings with AES-256-GCM under the non-exportable Keystore key
- * [alias]. The sealed form is `base64(iv):base64(ciphertext)`. Blocking; call
- * it off the main thread.
+ * Seals short strings with AES-256-GCM under a non-exportable Keystore key,
+ * as `base64(iv):base64(ciphertext+tag)`. One alias per purpose, so clearing
+ * one secret never affects another.
  */
-internal class KeystoreSealer(private val alias: String) {
+internal class KeystoreStringSealer(private val alias: String) {
     fun seal(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, KeystoreKeys.aesGcmKey(alias))
+        val iv = cipher.iv
         val sealed = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
         val encoder = Base64.getEncoder()
-        return encoder.encodeToString(cipher.iv) + SEPARATOR + encoder.encodeToString(sealed)
+        return encoder.encodeToString(iv) + SEPARATOR + encoder.encodeToString(sealed)
     }
 
     /**
-     * The plain text, or `null` when the key was invalidated or the data is damaged.
-     * Transient Keystore failures still throw [java.security.ProviderException], so callers
-     * do not delete data that may be readable again later.
+     * @throws GeneralSecurityException when the key is gone or the value was altered.
+     * @throws IllegalArgumentException when [stored] is not in the sealed format.
      */
-    fun open(sealed: String): String? = try {
-        val (ivPart, sealedPart) = sealed.split(SEPARATOR, limit = 2).also { require(it.size == 2) }
+    fun open(stored: String): String {
+        val (ivPart, sealedPart) = stored.split(SEPARATOR, limit = 2).also { require(it.size == 2) }
         val decoder = Base64.getDecoder()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(
@@ -33,11 +33,7 @@ internal class KeystoreSealer(private val alias: String) {
             KeystoreKeys.aesGcmKey(alias),
             GCMParameterSpec(GCM_TAG_BITS, decoder.decode(ivPart)),
         )
-        String(cipher.doFinal(decoder.decode(sealedPart)), Charsets.UTF_8)
-    } catch (_: GeneralSecurityException) {
-        null
-    } catch (_: IllegalArgumentException) {
-        null
+        return String(cipher.doFinal(decoder.decode(sealedPart)), Charsets.UTF_8)
     }
 
     private companion object {
