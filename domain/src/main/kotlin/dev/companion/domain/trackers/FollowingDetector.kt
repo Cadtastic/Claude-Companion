@@ -15,9 +15,10 @@ import kotlin.math.roundToInt
  * single-threaded: the caller serialises calls.
  *
  * Every tag heard becomes a track. A track collects the distinct places it
- * was heard at, using the device's own location fixes: a sighting takes the
- * latest fix if it is recent, and a new fix is given to every tag heard
- * recently. A tag is a suspect once it has been heard at
+ * was heard at, using the device's own location fixes: a fix and a sighting
+ * pair up only when they are within [TrackerSettings.pairWindowMs] of each
+ * other, so a tag left behind (or not yet reached) never gets your new
+ * position. A tag is a suspect once it has been heard at
  * [TrackerSettings.minPlaces] places at least
  * [TrackerSettings.placeSeparationMeters] apart, spread over
  * [TrackerSettings.minSpreadMeters], across [TrackerSettings.minFollowMs].
@@ -26,12 +27,17 @@ import kotlin.math.roundToInt
  *
  * Tags that change address every few minutes are followed across a change
  * only when the link is unambiguous. A new address starts its own track; once
- * it has been heard for [TrackerSettings.linkGapMs], it takes over the history
- * of the one tag of the same kind that went quiet within
- * [TrackerSettings.linkGapMs] before it appeared and was never heard again,
- * provided no other tag of that kind was around then.
+ * it has been heard for the link gap ([TrackerSettings.linkGapMs] plus the
+ * current [scanPauseMs]), it joins the one tag of the same kind that went
+ * quiet within the gap before it appeared and was never heard again,
+ * provided no other tag of that kind was around then. The older track keeps
+ * its id.
  */
-public class FollowingDetector(private val settings: TrackerSettings) {
+public class FollowingDetector(
+    private val settings: TrackerSettings,
+    /** Prefixes track ids, so ids from different runs of the watch never collide. */
+    private val idPrefix: String = "t",
+) {
     private class Track(
         val id: String,
         val kind: TrackerKind,
@@ -60,6 +66,12 @@ public class FollowingDetector(private val settings: TrackerSettings) {
     /** Keys (`KIND:ADDRESS`) of tags the user ignored; a track matching any of its addresses never alerts. */
     public var ignored: Set<String> = emptySet()
 
+    /**
+     * The scan's current pause between windows. An address change during a
+     * pause is heard that much later, so it is added to the link gap.
+     */
+    public var scanPauseMs: Long = 0
+
     /** Records a sighting. Returns the tracks that should alert now. */
     public fun observe(sighting: TrackerSighting): List<SuspectTracker> {
         var track = byAddress[sighting.address] ?: newTrack(sighting)
@@ -70,7 +82,7 @@ public class FollowingDetector(private val settings: TrackerSettings) {
         track.canPlaySound = sighting.dult
         track.rotatesOften = sighting.rotatesOften
         lastFix?.takeIf {
-            abs(it.timeMillis - sighting.timeMillis) <= settings.maxFixAgeMs
+            abs(it.timeMillis - sighting.timeMillis) <= settings.pairWindowMs
         }?.let { addPlace(track, it) }
         return dueAlerts(sighting.timeMillis, listOf(track))
     }
@@ -80,7 +92,8 @@ public class FollowingDetector(private val settings: TrackerSettings) {
         if (fix.accuracyMeters > settings.maxFixAccuracyMeters) return emptyList()
         if (lastFix?.let { it.timeMillis > fix.timeMillis } == true) return emptyList()
         lastFix = fix
-        val near = tracks.values.filter { abs(it.lastSeenMillis - fix.timeMillis) <= settings.maxFixAgeMs }
+        // Only tags heard just before this fix: a tag left behind minutes ago was not here.
+        val near = tracks.values.filter { abs(it.lastSeenMillis - fix.timeMillis) <= settings.pairWindowMs }
         near.forEach { addPlace(it, fix) }
         return dueAlerts(fix.timeMillis, near)
     }
@@ -112,9 +125,10 @@ public class FollowingDetector(private val settings: TrackerSettings) {
      */
     private fun linkPredecessor(track: Track, nowMillis: Long): Track {
         if (!track.rotatesOften || track.linkChecked || settings.linkGapMs == 0L) return track
-        if (nowMillis - track.firstSeenMillis < settings.linkGapMs) return track
+        val gap = settings.linkGapMs + scanPauseMs
+        if (nowMillis - track.firstSeenMillis < gap) return track
         track.linkChecked = true
-        val windowStart = track.firstSeenMillis - settings.linkGapMs
+        val windowStart = track.firstSeenMillis - gap
         val around =
             tracks.values.filter {
                 it !== track && it.kind == track.kind && it.lastSeenMillis >= windowStart
@@ -122,23 +136,24 @@ public class FollowingDetector(private val settings: TrackerSettings) {
         val predecessor = around.singleOrNull() ?: return track
         // Heard after the new address appeared: a different tag, not an address change.
         if (!predecessor.rotatesOften || predecessor.lastSeenMillis > track.firstSeenMillis) return track
-        merge(predecessor, into = track)
-        return track
+        absorb(track, into = predecessor)
+        return predecessor
     }
 
-    private fun merge(old: Track, into: Track) {
-        remove(old)
-        into.firstSeenMillis = minOf(into.firstSeenMillis, old.firstSeenMillis)
-        into.sightings += old.sightings
-        into.alertedAtMillis = old.alertedAtMillis ?: into.alertedAtMillis
-        val addresses = (old.addresses + into.addresses).toList().takeLast(MAX_ADDRESSES_PER_TRACK)
+    /** The older track keeps its id (and so its alert and notification); it takes the new address. */
+    private fun absorb(newer: Track, into: Track) {
+        remove(newer)
+        into.address = newer.address
+        into.lastSeenMillis = maxOf(into.lastSeenMillis, newer.lastSeenMillis)
+        into.lastRssi = newer.lastRssi
+        into.sightings += newer.sightings
+        into.linkChecked = true
+        val addresses = (into.addresses + newer.addresses).toList().takeLast(MAX_ADDRESSES_PER_TRACK)
+        into.addresses.forEach { if (byAddress[it] === into) byAddress.remove(it) }
         into.addresses.clear()
         into.addresses += addresses
         addresses.forEach { byAddress[it] = into }
-        val newer = into.places.toList()
-        into.places.clear()
-        into.spreadMeters = 0.0
-        (old.places + newer).forEach { addPoint(into, it) }
+        newer.places.forEach { addPoint(into, it) }
     }
 
     private fun newTrack(sighting: TrackerSighting): Track {
@@ -147,7 +162,7 @@ public class FollowingDetector(private val settings: TrackerSettings) {
         }
         val track =
             Track(
-                id = "t${nextId++}",
+                id = "$idPrefix${nextId++}",
                 kind = sighting.kind,
                 address = sighting.address,
                 firstSeenMillis = sighting.timeMillis,

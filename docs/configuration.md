@@ -654,6 +654,7 @@ Ignored tags are set on the device and never belong here.
   "fixIntervalMs": 120000,
   "maxFixAccuracyMeters": 100,
   "maxFixAgeMs": 300000,
+  "pairWindowMs": 60000,
   "placeSeparationMeters": 250,
   "minPlaces": 3,
   "minSpreadMeters": 500,
@@ -674,17 +675,18 @@ Ignored tags are set on the device and never belong here.
 | `scanPauseMs` | `0` | Pause between scans in the normal tier. |
 | `saverScanWindowMs` | `30000` | Scan length in the saver and critical tiers. At least 5000. |
 | `saverScanPauseMs` | `150000` | Pause between those scans. |
-| `reportDelayMs` | `10000` | Let the radio batch results this long, where it can batch on its own. `0` delivers at once. |
+| `reportDelayMs` | `10000` | Let the radio batch results this long, where it can batch on its own, in the normal tier only (short saver windows deliver at once). `0` delivers at once. |
 | `minRssiDbm` | `-90` | Weaker sightings are ignored (-127 to 0). |
 | `fixIntervalMs` | `120000` | Location fix interval while a tag is around (doubled, low-power, when saving battery). At least 10000. |
 | `maxFixAccuracyMeters` | `100` | Less accurate fixes never count as a new place. |
-| `maxFixAgeMs` | `300000` | A sighting and a fix further apart than this are not paired. Also how long after the last sighting fixes keep coming. |
+| `maxFixAgeMs` | `300000` | How long after the last sighting fixes keep coming. |
+| `pairWindowMs` | `60000` | A fix counts as a place a tag was at only if the tag was heard within this long of it, before or after. At most `maxFixAgeMs`. |
 | `placeSeparationMeters` | `250` | A place is new when this far from every place the tag was heard before. |
 | `minPlaces` | `3` | Places needed before an alert (at least 2). |
 | `minSpreadMeters` | `500` | The places must spread at least this far. |
 | `minFollowMs` | `1800000` | Over at least this long. |
 | `forgetAfterMs` | `7200000` | A tag not heard for this long is forgotten. |
-| `linkGapMs` | `60000` | How close in time an address change must be to link two addresses of one tag. `0` never links. |
+| `linkGapMs` | `60000` | How close in time an address change must be to link two addresses of one tag, plus the current scan pause. `0` never links. |
 | `realertAfterMs` | `21600000` | Alert again about a tag still with you after this long. |
 | `maxTracked` | `300` | Tags followed at once; the stalest are dropped first. |
 

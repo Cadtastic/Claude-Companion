@@ -17,6 +17,7 @@ import dev.companion.domain.port.TrackerSoundPlayer
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
+import kotlin.reflect.KClass
 
 /**
  * Asks a separated DULT tag to play its sound (F14, ADR-0026), using the
@@ -57,19 +58,19 @@ class DultSoundPlayer(context: Context) : TrackerSoundPlayer {
             } catch (e: IllegalArgumentException) {
                 return SoundResult.UNREACHABLE
             }
-        val events = Channel<Event>(Channel.UNLIMITED)
+        val events = GattEvents()
         val callback =
             object : BluetoothGattCallback() {
                 override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-                    events.trySend(Event.Connection(newState == BluetoothProfile.STATE_CONNECTED))
+                    events.post(Event.Connection(newState == BluetoothProfile.STATE_CONNECTED))
                 }
 
                 override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-                    events.trySend(Event.Discovered(status == BluetoothGatt.GATT_SUCCESS))
+                    events.post(Event.Discovered(status == BluetoothGatt.GATT_SUCCESS))
                 }
 
                 override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
-                    events.trySend(Event.DescriptorWritten(status == BluetoothGatt.GATT_SUCCESS))
+                    events.post(Event.DescriptorWritten(status == BluetoothGatt.GATT_SUCCESS))
                 }
 
                 override fun onCharacteristicWrite(
@@ -77,7 +78,7 @@ class DultSoundPlayer(context: Context) : TrackerSoundPlayer {
                     characteristic: BluetoothGattCharacteristic,
                     status: Int,
                 ) {
-                    events.trySend(Event.Written(status == BluetoothGatt.GATT_SUCCESS))
+                    events.post(Event.Written(status == BluetoothGatt.GATT_SUCCESS))
                 }
 
                 override fun onCharacteristicChanged(
@@ -85,7 +86,7 @@ class DultSoundPlayer(context: Context) : TrackerSoundPlayer {
                     characteristic: BluetoothGattCharacteristic,
                     value: ByteArray,
                 ) {
-                    if (characteristic.uuid == NON_OWNER_CHARACTERISTIC) events.trySend(Event.Indication(value))
+                    if (characteristic.uuid == NON_OWNER_CHARACTERISTIC) events.post(Event.Indication(value))
                 }
             }
         val gatt =
@@ -111,9 +112,9 @@ class DultSoundPlayer(context: Context) : TrackerSoundPlayer {
         }
     }
 
-    private suspend fun converse(gatt: BluetoothGatt, events: Channel<Event>): SoundResult {
-        if (!(events.awaitEvent<Event.Connection>().connected)) return SoundResult.UNREACHABLE
-        if (!gatt.discoverServices() || !events.awaitEvent<Event.Discovered>().ok) return SoundResult.UNREACHABLE
+    private suspend fun converse(gatt: BluetoothGatt, events: GattEvents): SoundResult {
+        if (!(events.awaitEvent(Event.Connection::class).connected)) return SoundResult.UNREACHABLE
+        if (!gatt.discoverServices() || !events.awaitEvent(Event.Discovered::class).ok) return SoundResult.UNREACHABLE
         val characteristic =
             gatt.getService(NON_OWNER_SERVICE)?.getCharacteristic(NON_OWNER_CHARACTERISTIC)
                 ?: return SoundResult.NOT_SUPPORTED
@@ -124,21 +125,21 @@ class DultSoundPlayer(context: Context) : TrackerSoundPlayer {
             val queued =
                 gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE) ==
                     BluetoothGatt.GATT_SUCCESS
-            if (queued) events.awaitEvent<Event.DescriptorWritten>()
+            if (queued) events.awaitEvent(Event.DescriptorWritten::class)
         }
 
         val command = byteArrayOf((SOUND_START and 0xFF).toByte(), (SOUND_START shr 8).toByte())
         val queued =
             gatt.writeCharacteristic(characteristic, command, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) ==
                 BluetoothGatt.GATT_SUCCESS
-        if (!queued || !events.awaitEvent<Event.Written>().ok) return SoundResult.REFUSED
+        if (!queued || !events.awaitEvent(Event.Written::class).ok) return SoundResult.REFUSED
 
         // A tag that answers says whether it accepted; one that does not is assumed to be playing.
         val response =
             withTimeoutOrNull(RESPONSE_TIMEOUT_MS) {
                 var indication: Event.Indication
                 do {
-                    indication = events.awaitEvent()
+                    indication = events.awaitEvent(Event.Indication::class)
                 } while (indication.value.opcode() != COMMAND_RESPONSE)
                 indication.value
             } ?: return SoundResult.STARTED
@@ -146,12 +147,33 @@ class DultSoundPlayer(context: Context) : TrackerSoundPlayer {
         return if (response.size >= 6 && response.u16(4) == 0) SoundResult.STARTED else SoundResult.REFUSED
     }
 
-    /** The next event of type [T]; a disconnect on the way fails the conversation. */
-    private suspend inline fun <reified T : Event> Channel<Event>.awaitEvent(): T {
-        while (true) {
-            val event = receive()
-            if (event is T) return event
-            if (event is Event.Connection && !event.connected) throw Disconnected()
+    /**
+     * GATT callbacks in arrival order. Android does not promise that a write's
+     * callback comes before an indication the tag sends straight after it, so
+     * events that arrive early are kept for the step that wants them.
+     */
+    private class GattEvents {
+        private val channel = Channel<Event>(Channel.UNLIMITED)
+        private val early = ArrayDeque<Event>()
+
+        fun post(event: Event) {
+            channel.trySend(event)
+        }
+
+        fun close() {
+            channel.close()
+        }
+
+        /** The next event of type [T]; a disconnect on the way fails the conversation. */
+        suspend fun <T : Event> awaitEvent(type: KClass<T>): T {
+            val index = early.indexOfFirst { type.isInstance(it) }
+            if (index >= 0) return type.java.cast(early.removeAt(index))
+            while (true) {
+                val event = channel.receive()
+                if (type.isInstance(event)) return type.java.cast(event)
+                if (event is Event.Connection && !event.connected) throw Disconnected()
+                early.addLast(event)
+            }
         }
     }
 

@@ -50,10 +50,15 @@ Unlicense repo and others are GPL ([ADR-0005](0005-public-domain-and-repo-hygien
   keys) never gathers places, so it never alerts. Every number is in
   `config/trackers.json`.
 - **Address changes are linked only when unambiguous.** A new address starts
-  its own track. After a minute, it takes over the history of the one
+  its own track. After a minute (plus the scan pause in the saver tier), it joins the one
   same-kind tag that went quiet within a minute before it appeared and has
   not been heard since, and only if no other tag of that kind was around.
-  Two tags heard together are never merged.
+  Two tags heard together are never merged. The older track keeps its id,
+  so an alert is updated rather than repeated.
+- **Places only from fixes taken while the tag is heard.** A fix and a
+  sighting pair up only within `pairWindowMs` (1 minute) of each other, so a
+  tag you leave behind, or have not reached yet, never gets your new
+  position. Driving away from a stranger's tag does not make it a suspect.
 - **Low power by design.**
   - The radio filters for the five formats itself, so the CPU wakes only for
     tags and Android keeps delivering results with the screen off.

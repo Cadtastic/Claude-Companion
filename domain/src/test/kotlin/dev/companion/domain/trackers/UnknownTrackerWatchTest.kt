@@ -119,6 +119,18 @@ class UnknownTrackerWatchTest {
     }
 
     @Test
+    fun `fixes are asked for again after location goes away while a tag is around`() = runTest {
+        watch()
+        airTag()
+        assertEquals(1, location.requests.size)
+        location.endUpdates()
+        runCurrent()
+        airTag()
+        advanceTimeBy(60_001)
+        assertEquals(2, location.requests.size)
+    }
+
+    @Test
     fun `near-owner tags and switched-off kinds are ignored`() = runTest {
         settings.value = TrackerSettings(kinds = setOf(TrackerKind.TILE))
         watch()
@@ -134,7 +146,8 @@ class UnknownTrackerWatchTest {
     fun `the saver tier scans in short windows with pauses and low-power fixes`() = runTest {
         tier.value = PowerTier.SAVER
         watch()
-        assertEquals(1, scanner.scans.size)
+        // Short windows deliver at once: batching would hold back their end.
+        assertEquals(listOf(ScanPower.LOW_POWER to 0L), scanner.scans)
         advanceTimeBy(TrackerSettings.DEFAULT_SAVER_SCAN_WINDOW_MS + 1)
         advanceTimeBy(TrackerSettings.DEFAULT_SAVER_SCAN_PAUSE_MS - 2)
         assertEquals(1, scanner.scans.size)

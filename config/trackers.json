@@ -11,6 +11,7 @@
   "fixIntervalMs": 120000,
   "maxFixAccuracyMeters": 100,
   "maxFixAgeMs": 300000,
+  "pairWindowMs": 60000,
   "placeSeparationMeters": 250,
   "minPlaces": 3,
   "minSpreadMeters": 500,

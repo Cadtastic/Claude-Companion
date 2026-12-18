@@ -90,6 +90,47 @@ class FollowingDetectorTest {
     }
 
     @Test
+    fun `driving away from a tag that stays put never alerts`() {
+        val detector = FollowingDetector(settings)
+        // Forty minutes in a cafe next to a stranger's Tile, then a drive: fixes keep coming for a while.
+        val tile = { time: Long -> seen(time, "T1", TrackerKind.TILE).copy(separated = null) }
+        detector.onFix(fix(0.0, 0))
+        (0..40L step 5).forEach { detector.observe(tile(it * MINUTE)) }
+        detector.onFix(fix(30.0, 40 * MINUTE))
+        val alerts =
+            detector.onFix(fix(1_000.0, 41 * MINUTE + 30_000)) +
+                detector.onFix(fix(3_000.0, 43 * MINUTE)) +
+                detector.onFix(fix(5_000.0, 44 * MINUTE))
+        assertTrue(alerts.isEmpty())
+        assertTrue(detector.suspects().isEmpty())
+    }
+
+    @Test
+    fun `arriving with an old fix does not place a tag there`() {
+        val detector = FollowingDetector(settings)
+        detector.onFix(fix(0.0, 0))
+        detector.observe(seen(0))
+        detector.onFix(fix(400.0, 15 * MINUTE))
+        // Heard three minutes after the last fix, which was taken far back down the road.
+        detector.observe(seen(18 * MINUTE))
+        detector.onFix(fix(5_000.0, 30 * MINUTE))
+        assertTrue(detector.observe(seen(33 * MINUTE)).isEmpty())
+    }
+
+    @Test
+    fun `during a scan pause the link gap grows`() {
+        val detector = FollowingDetector(settings)
+        detector.scanPauseMs = 150_000
+        fun smartTag(time: Long, address: String) = seen(time, address, TrackerKind.SMARTTAG, rotatesOften = true)
+        detector.observe(smartTag(0, "A1"))
+        detector.observe(smartTag(30_000, "A1"))
+        // Changed address during the pause, first heard 2.5 minutes later.
+        detector.observe(smartTag(180_000, "A2"))
+        detector.observe(smartTag(180_000 + 210_000, "A2"))
+        assertEquals(setOf("SMARTTAG:A1", "SMARTTAG:A2"), detector.ignoreKeys("t0"))
+    }
+
+    @Test
     fun `places closer than the separation count once`() {
         val detector = FollowingDetector(settings)
         val alerts = detector.follow(stops = 6, stepMeters = 100.0, stepMinutes = 10)
@@ -151,6 +192,8 @@ class FollowingDetectorTest {
         assertEquals(0L, suspect.firstSeenMillis)
         assertEquals(3, suspect.places)
         assertEquals(setOf("SMARTTAG:A1", "SMARTTAG:A2"), detector.ignoreKeys(suspect.id))
+        // The older track keeps its id, so its notification is updated rather than duplicated.
+        assertEquals("t0", suspect.id)
     }
 
     @Test

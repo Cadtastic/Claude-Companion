@@ -416,6 +416,7 @@ public data class TrackersLayer(
     val fixIntervalMs: Long? = null,
     val maxFixAccuracyMeters: Int? = null,
     val maxFixAgeMs: Long? = null,
+    val pairWindowMs: Long? = null,
     val placeSeparationMeters: Int? = null,
     val minPlaces: Int? = null,
     val minSpreadMeters: Int? = null,

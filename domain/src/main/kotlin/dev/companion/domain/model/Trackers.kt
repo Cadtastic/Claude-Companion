@@ -151,8 +151,14 @@ public data class TrackerSettings(
     val fixIntervalMs: Long = DEFAULT_FIX_INTERVAL_MS,
     /** Fixes less accurate than this never count as a new place. */
     val maxFixAccuracyMeters: Int = DEFAULT_MAX_FIX_ACCURACY_METERS,
-    /** A sighting uses the latest fix only if it is at most this old. */
+    /** Keep asking for fixes until this long after the last tag was heard. */
     val maxFixAgeMs: Long = DEFAULT_MAX_FIX_AGE_MS,
+    /**
+     * A fix places a tag only if the tag was heard within this long of it,
+     * before or after, so fixes taken after you leave a tag behind (or before
+     * you reach it) never count as places it was.
+     */
+    val pairWindowMs: Long = DEFAULT_PAIR_WINDOW_MS,
     /** A place counts as new when it is at least this far from every place the tag was seen before. */
     val placeSeparationMeters: Int = DEFAULT_PLACE_SEPARATION_METERS,
     /** Alert once a tag has been seen at this many distinct places... */
@@ -182,6 +188,7 @@ public data class TrackerSettings(
         require(fixIntervalMs >= MIN_FIX_INTERVAL_MS) { "trackers fixIntervalMs must be at least $MIN_FIX_INTERVAL_MS" }
         require(maxFixAccuracyMeters > 0) { "trackers maxFixAccuracyMeters must be positive" }
         require(maxFixAgeMs > 0) { "trackers maxFixAgeMs must be positive" }
+        require(pairWindowMs in 1..maxFixAgeMs) { "trackers pairWindowMs must be positive and at most maxFixAgeMs" }
         require(placeSeparationMeters > 0) { "trackers placeSeparationMeters must be positive" }
         require(minPlaces >= 2) { "trackers minPlaces must be at least 2" }
         require(minSpreadMeters >= 0) { "trackers minSpreadMeters must not be negative" }
@@ -203,6 +210,7 @@ public data class TrackerSettings(
         public const val DEFAULT_FIX_INTERVAL_MS: Long = 120_000
         public const val DEFAULT_MAX_FIX_ACCURACY_METERS: Int = 100
         public const val DEFAULT_MAX_FIX_AGE_MS: Long = 300_000
+        public const val DEFAULT_PAIR_WINDOW_MS: Long = 60_000
         public const val DEFAULT_PLACE_SEPARATION_METERS: Int = 250
         public const val DEFAULT_MIN_PLACES: Int = 3
         public const val DEFAULT_MIN_SPREAD_METERS: Int = 500

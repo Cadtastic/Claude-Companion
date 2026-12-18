@@ -62,6 +62,9 @@ public class UnknownTrackerWatch(
     private val lock = Mutex()
     private var detector: FollowingDetector? = null
 
+    /** Counts runs, so track ids (and the notifications keyed by them) never repeat across runs. */
+    private var runs = 0L
+
     private val mutableSuspects = MutableStateFlow<List<SuspectTracker>>(emptyList())
 
     /** Tags that seem to be following you, most recently heard first. Kept until the next watch starts. */
@@ -107,8 +110,12 @@ public class UnknownTrackerWatch(
     }
 
     private suspend fun watch(config: TrackerSettings) = coroutineScope {
-        val detector = FollowingDetector(config)
-        lock.withLock { this@UnknownTrackerWatch.detector = detector }
+        val detector = lock.withLock {
+            FollowingDetector(config, idPrefix = "r${runs++}t").also {
+                this@UnknownTrackerWatch.detector =
+                    it
+            }
+        }
         val wantsFixes = MutableStateFlow(false)
 
         launch {
@@ -134,9 +141,13 @@ public class UnknownTrackerWatch(
                 .distinctUntilChanged()
                 .collectLatest { tier ->
                     if (tier != null) {
-                        location.fixes(fixRequest(config, tier)).collect { fix ->
-                            val due = lock.withLock { detector.onFix(fix).also { publish(detector) } }
-                            due.forEach { alert(it) }
+                        // The stream ends when location is switched off; keep asking while a tag is around.
+                        while (true) {
+                            location.fixes(fixRequest(config, tier)).collect { fix ->
+                                val due = lock.withLock { detector.onFix(fix).also { publish(detector) } }
+                                due.forEach { alert(it) }
+                            }
+                            delay(UNAVAILABLE_RETRY_MS)
                         }
                     }
                 }
@@ -154,6 +165,9 @@ public class UnknownTrackerWatch(
         val window = if (normal) config.scanWindowMs else config.saverScanWindowMs
         val pause = if (normal) config.scanPauseMs else config.saverScanPauseMs
         val power = if (normal) config.scanPower else ScanPower.LOW_POWER
+        // Batching would hold back the end of a short window, and stopping the scan drops what is held.
+        val reportDelay = if (normal) config.reportDelayMs else 0L
+        lock.withLock { detector.scanPauseMs = pause }
         while (true) {
             val status = scanner.status()
             mutableScannerStatus.value = status
@@ -163,7 +177,7 @@ public class UnknownTrackerWatch(
             }
             val timedOut =
                 withTimeoutOrNull(window) {
-                    scanner.scan(power, config.reportDelayMs).collect { advert ->
+                    scanner.scan(power, reportDelay).collect { advert ->
                         val sighting = TrackerAdvertParser.parse(advert) ?: return@collect
                         if (!wanted(sighting, config)) return@collect
                         val due =
