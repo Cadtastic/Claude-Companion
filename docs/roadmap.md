@@ -9,7 +9,8 @@ Milestones are ordered; each ends with something usable on a real R1.
 | **M2. Launcher skeleton** | Gradle modules, HOME activity, DI, ports with fakes, key map loader, settings, secure API key entry, CI. | Launcher boots as HOME; PTT/wheel events visible in a debug screen; tests green. |
 | **M3. Core loop (F1)** | Speech in, streaming Claude answer, TTS, history. | Hold-to-talk works end to end on device. |
 | **M4. Look and Duet (F2, F5)** | Camera capture with vision, Duet notification pager, Duet handoff. | Both features pass acceptance criteria. |
-| **M5. Dock and modes (F6, F3, F4)** | Dock dashboard, mode dial, gestures. | v1 feature set complete. |
-| **M6. Beyond v1 (F7–F11)** | Offline queue, voice capture targets, proxy with tools/MCP, dev pager, location reminders. | Prioritised after v1 use. |
+| **M5. Desk dock (F6)** | Dock dashboard while charging. | v1 feature set (F1, F2, F5, F6) complete and tested on device. |
+| **M6. v2 first wave (F3, F4, F9)** | Mode dial with a settings screen, gestures, voice capture to configured targets. | Each feature passes its acceptance criteria on device. |
+| **M7. v2 second wave (F7, F8, F10, F11)** | Cellular and offline queue, dev pager, self-hosted proxy with tools/MCP, location reminders. | Each feature passes its acceptance criteria on device. |
 
 See [changelog.md](changelog.md) for what has shipped.

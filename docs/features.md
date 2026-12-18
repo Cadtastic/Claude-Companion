@@ -1,8 +1,8 @@
 # Features
 
 Feature catalogue with behaviour, acceptance criteria and open questions.
-IDs match the [PRD](prd.md). Priorities: P0 = v1 must-have, P1 = v1 if time
-allows, P2 = later.
+IDs match the [PRD](prd.md). Priorities: P0 = v1, P1 = v2 first wave,
+P2 = v2 second wave (see [roadmap](roadmap.md)).
 
 ## F1. Walkie-talkie Claude (P0)
 
@@ -95,7 +95,7 @@ Duet items, a short brief.
 - **Acceptance:** activates on charger connect (configurable); readable from
   arm's length; screen dimming schedule configurable.
 
-## F7. Away from Wi-Fi (P1)
+## F7. Away from Wi-Fi (P2)
 
 Works on cellular data with a SIM. Shows connection state clearly and queues
 voice captures when offline.
