@@ -38,7 +38,12 @@ import dev.companion.domain.model.HistorySettings
  * configuration (docs/configuration.md).
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenDebug: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onOpenDebug: () -> Unit,
+    onOpenReminders: () -> Unit,
+    viewModel: SettingsViewModel = viewModel(),
+) {
     val dial by viewModel.dial.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val clearing by viewModel.clearing.collectAsStateWithLifecycle()
@@ -69,6 +74,10 @@ fun SettingsScreen(onBack: () -> Unit, onOpenDebug: () -> Unit, viewModel: Setti
                 Text("Clear history")
             }
             clearing.message()?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+
+        Section("Location reminders") {
+            TextButton(onClick = onOpenReminders) { Text("Places and reminders") }
         }
 
         Section("Developer") {
