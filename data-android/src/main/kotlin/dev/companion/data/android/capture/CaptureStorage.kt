@@ -10,7 +10,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 
-/** Builds the encrypted local capture list (F9, ADR-0012). */
+/** Builds the encrypted local capture list (F9, ADR-0013). */
 object CaptureStorage {
     /** Own Keystore alias, so clearing captures never touches history or the API key. */
     const val KEY_ALIAS: String = "companion_captures"

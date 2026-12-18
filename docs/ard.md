@@ -70,10 +70,10 @@ flowchart TB
 
 | Module | Responsibility | May depend on |
 |--------|----------------|---------------|
-| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `DuetPager`), port interfaces. | Kotlin stdlib, coroutines |
+| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `DuetPager`, `MotionGestures`), posture detection, port interfaces. | Kotlin stdlib, coroutines |
 | `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011). | `:domain` |
 | `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, Room 3 history database and Keystore history key. | `:data` |
-| `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, sensors, notification listener. Gesture detection itself lives in `:domain` (ADR-0008). | `:domain` |
+| `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, accelerometer, Do Not Disturb and battery saver adapters, notification listener. Button gestures and posture detection live in `:domain` (ADR-0008, ADR-0012). | `:domain` |
 | `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9). | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
 
@@ -87,10 +87,13 @@ interface SpeechModelRepository { val state: StateFlow<SpeechModelState>; suspen
 interface CameraPort        { suspend fun capture(): ImageBytes; suspend fun prepare(); fun release() }
 interface CameraMotor       { suspend fun move(position: CameraPosition): Boolean }  // optional; R1 rotating camera
 interface HardwareInput     { val events: Flow<HardwareEvent> }  // PttDown, PttUp, WheelUp, WheelDown, WheelPress, DoublePtt
-interface MotionSensor      { val posture: Flow<Posture> }       // FaceDown, PickedUp, Still
+interface Accelerometer     { val available: Boolean; fun samples(periodMs: Long, maxLatencyMs: Long): Flow<AccelerationSample> }
+interface NotificationSilencer { fun hasAccess(): Boolean; fun requestAccess(); suspend fun silence(): Boolean; suspend fun restore() }
+interface BatterySaver      { val active: Flow<Boolean> }
 interface ConversationRepository { /* history and memory */ }
 interface SettingsRepository     { val settings: Flow<CompanionSettings> }
 interface SecretStore       { suspend fun apiKey(): String? }
+interface ModeSelectionStore { val selectedModeId: Flow<String?>; suspend fun select(modeId: String) }  // mode dial (F3)
 interface DuetBridge        { suspend fun open(): DuetResult }
 interface DuetNotificationCenter { val inbox: Flow<DuetInbox>; suspend fun perform(key: String, target: DuetTarget): DuetResult; /* dismiss, requestAccess, refresh */ }
 interface CaptureOrganizer  { suspend fun organize(transcript: String, mode: Mode, instructions: String, maxTokens: Long): OrganizeResult }
@@ -209,6 +212,74 @@ sequenceDiagram
    re-checking the live notification. The launcher never automates the browser
    or Duet's UI. Details and fallbacks: [duet-pager.md](duet-pager.md).
 
+**Mode dial (F3)**
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant In as HardwareInput
+    participant VM as TalkViewModel
+    participant Dial as ModeDial
+    participant Store as ModeSelectionStore
+    participant Cfg as SettingsRepository
+    participant WT as WalkieTalkie
+    User->>In: turn wheel
+    In->>VM: WheelDown / WheelUp
+    VM->>Dial: turn(+1 / -1)
+    Dial->>Cfg: current modes (config order)
+    Dial->>Store: select(next mode ID)
+    Store-->>Dial: selectedModeId
+    Dial-->>VM: DialPosition (mode name, 2/4)
+    VM-->>User: mode chip + brief large flash
+    User->>In: press PTT
+    In->>VM: PttDown
+    VM->>WT: pttDown(selected mode ID)
+```
+
+1. Modes come from configuration in the order listed; the dial wraps at both
+   ends. Only the selected mode ID is persisted (DataStore, on the device),
+   so editing `modes.json` never leaves stale copies of a mode behind. An ID
+   that is no longer configured falls back to `defaultMode`.
+2. The talk screen reads the selection synchronously at PTT down, so the
+   answer always uses the mode that was on screen at the press.
+3. Look answers with `look.modeId` when set, otherwise with the dial's mode,
+   and shows that mode's name in its header.
+
+**Motion gestures (F4)**
+
+```mermaid
+sequenceDiagram
+    participant Act as MainActivity (started)
+    participant MG as MotionGestures
+    participant Acc as Accelerometer
+    participant PD as PostureDetector
+    participant TTS as QuietAwareTextToSpeech
+    participant DND as NotificationSilencer
+    participant UI as Navigation
+    Act->>MG: run() while in the foreground
+    MG->>Acc: samples(200 ms) if a gesture is on and battery saver is off
+    loop each sample
+        Acc-->>MG: AccelerationSample
+        MG->>PD: update(sample)
+    end
+    PD-->>MG: PostureChanged(FACE_DOWN)
+    MG->>TTS: quiet = true (stops speech)
+    MG->>DND: silence() if allowed
+    PD-->>MG: PostureChanged(MOVING)
+    MG->>TTS: quiet = false
+    MG->>DND: restore() (only its own change)
+    PD-->>MG: PickedUp (after a 5 s rest)
+    MG-->>UI: pickUps
+    UI->>UI: show the home card
+```
+
+1. The sensor is registered only while the launcher is on screen and a
+   gesture is enabled; battery saver pauses it (ADR-0012).
+2. `PostureDetector` in `:domain` classifies rest, face-down and lifts from
+   raw samples, so other devices only need a new adapter.
+3. Quiet survives the screen turning off and ends at the first reading the
+   other way up.
+
 **Voice capture (F9)**
 
 ```mermaid
@@ -252,7 +323,7 @@ sequenceDiagram
    document. Due dates stay in the speaker's words.
 3. Sinks run in the configured order: the encrypted on-device list, an HTTPS
    webhook and email-to-self. Their destinations live only on the device
-   (ADR-0012). Nothing said is lost: a failed organise keeps the transcript
+   (ADR-0013). Nothing said is lost: a failed organise keeps the transcript
    as a note, and an undelivered capture stays on the device.
 
 ## 6. Quality attribute scenarios
@@ -291,7 +362,8 @@ sequenceDiagram
 | Persistence | Room 3 (history, per-message AES-GCM with a Keystore key, short retention), DataStore (settings) | ADR-0003, [ADR-0011](adr/0011-encrypted-conversation-history.md) |
 | Speech | Vosk on-device STT with a SHA-256-pinned, downloaded model; Android `TextToSpeech` with an F-Droid engine | [ADR-0009](adr/0009-offline-speech.md) |
 | Camera | CameraX, adapter-owned lifecycle, upright downscaled JPEGs | ADR-0003, [ADR-0010](adr/0010-camera-and-look.md) |
-| Voice capture | Claude organises transcripts into JSON items; local, webhook and email sinks; destinations sealed on the device | [ADR-0012](adr/0012-voice-capture-and-sinks.md) |
+| Motion gestures | Platform accelerometer, posture logic in `:domain`, foreground-only sensing, system Do Not Disturb | [ADR-0012](adr/0012-motion-gestures.md) |
+| Voice capture | Claude organises transcripts into JSON items; local, webhook and email sinks; destinations sealed on the device | [ADR-0013](adr/0013-voice-capture-and-sinks.md) |
 
 ## 9. Deployment
 

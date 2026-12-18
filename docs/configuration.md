@@ -23,9 +23,9 @@ Secrets are never part of layers 1 or 2.
 
 | Secret | Where it lives | How to set it |
 |--------|----------------|---------------|
-| Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (a Settings screen comes later) |
+| Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (**⚙ Settings › Debug screen**) |
 | Voice capture webhook URL, webhook token and email address | Same as above, under their own key | **Note** → **Setup** on the device ([Voice capture](#voice-capture)) |
-| Other tokens (code host, proxy) | Same as above | Settings → Integrations |
+| Other tokens (code host, proxy) | Same as above | Planned: not settable on the device yet (F8, F10) |
 
 - Never put keys in `gradle.properties`, `local.properties`, `BuildConfig` or
   source. They are excluded from Android backups.
@@ -62,8 +62,10 @@ name and number.
 
 ## Modes and models
 
-`config/modes.json` defines the modes shown on the mode dial (F3). Model IDs
-are plain strings, so new Claude models need no code change.
+`config/modes.json` defines the modes shown on the mode dial (F3), in dial
+order. Model IDs are plain strings, so new Claude models need no code change.
+The repo ships **Quick**, **Deep**, **Coder** and **Coach**; replace them
+with your own.
 
 ```json
 {
@@ -87,6 +89,10 @@ are plain strings, so new Claude models need no code change.
 
 A layer that lists `modes` replaces the whole list, so your fork's modes are
 exactly the ones you wrote.
+
+`defaultMode` is used until a mode is picked on the dial. The pick is stored
+on the device (only its ID) and survives restarts; if you later remove that
+mode from the config, the dial falls back to `defaultMode`.
 
 ## Speech
 
@@ -164,6 +170,7 @@ deletes every message and destroys the encryption key.
 | Screen density | 180 | Set with `adb shell wm density <value>`; documented in [flashing.md](flashing.md). |
 | Dock mode on charge | on | F6 |
 | Dock dim schedule | off | F6 |
+| Motion gestures | on | F4, see [Gestures](#gestures) |
 
 ## Integrations
 
@@ -221,14 +228,55 @@ card, and which mode answers them.
 }
 ```
 
-- `modeId` names a mode from `modes.json`; empty uses the default mode.
+- `modeId` names a mode from `modes.json`; empty uses the mode picked on the
+  mode dial (F3).
 - A layer that lists `prompts` replaces the whole list. `label` is what the
   card shows; `question` is what Claude receives with the photo.
+
+## Gestures
+
+`config/gestures.json` configures the motion gestures (F4, ADR-0012).
+
+```json
+{
+  "faceDownQuiet": true,
+  "silenceNotifications": true,
+  "pickUpShowsHome": true,
+  "samplingPeriodMs": 200,
+  "maxReportLatencyMs": 0,
+  "settleMs": 1000,
+  "faceDownToleranceDegrees": 30,
+  "pickUpTiltDegrees": 25,
+  "pickUpShakeMs2": 2.5,
+  "pickUpMinRestMs": 5000,
+  "pickUpConfirmMs": 600,
+  "pauseInBatterySaver": true
+}
+```
+
+| Setting | Default | Notes |
+|---------|---------|-------|
+| `faceDownQuiet` | `true` | Face-down stops and mutes spoken answers until the device is turned over. |
+| `silenceNotifications` | `true` | While face-down, also turn on Do Not Disturb (priority only, so alarms still ring). Needs **Allow Do Not Disturb** on the debug screen once. Never overrides a mode you set yourself. |
+| `pickUpShowsHome` | `true` | Picking the device up after a rest returns to the home card. |
+| `samplingPeriodMs` | `200` | Time between sensor samples, 20 to 1000. Slower saves battery but reacts later. |
+| `maxReportLatencyMs` | `0` | Lets the sensor hub batch samples for up to this long (0 to 10000). Saves power on hardware that supports batching, at the cost of slower reactions. |
+| `settleMs` | `1000` | How long the device must lie still to count as resting or face-down. At least `samplingPeriodMs`. |
+| `faceDownToleranceDegrees` | `30` | How far from flat, screen down, still counts as face-down (1 to 89). |
+| `pickUpTiltDegrees` | `25` | Tilt from the resting position that counts as a lift (2 to 90). |
+| `pickUpShakeMs2` | `2.5` | Jolt, in m/s², that counts as a lift (up to 20). |
+| `pickUpMinRestMs` | `5000` | Rest needed before a lift counts as a pick-up, so carrying the device does not keep jumping home. |
+| `pickUpConfirmMs` | `600` | How long a lift must last without turning face-down before it counts as a pick-up (0 to 5000). |
+| `pauseInBatterySaver` | `true` | Switch gestures off, and lift any quiet they set, while battery saver is on. |
+
+With `faceDownQuiet` and `pickUpShowsHome` both `false`, the accelerometer is
+never registered. Gestures only run while the launcher is on screen, so they
+cost nothing with the screen off.
 
 ## Voice capture
 
 `config/capture.json` turns sinks on and tunes how Claude organises a
-capture (F9, [ADR-0012](adr/0012-voice-capture-and-sinks.md)). It holds no
+capture (F9, [ADR-0013](adr/0013-voice-capture-and-sinks.md)). It holds no
 destinations: those are personal and are entered on the device.
 
 ```json

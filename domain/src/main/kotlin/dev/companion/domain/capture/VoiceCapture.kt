@@ -32,7 +32,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Voice capture (F9, ARD §5, ADR-0012): hold PTT and ramble, release, and
+ * Voice capture (F9, ARD §5, ADR-0013): hold PTT and ramble, release, and
  * Claude turns what was said into tasks and notes that go to the configured
  * sinks.
  *

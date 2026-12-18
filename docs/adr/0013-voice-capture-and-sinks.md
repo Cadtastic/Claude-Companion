@@ -1,4 +1,4 @@
-# ADR-0012: Voice capture, organising with Claude, and capture sinks
+# ADR-0013: Voice capture, organising with Claude, and capture sinks
 
 - **Status:** Accepted
 - **Date:** 2026-12-18

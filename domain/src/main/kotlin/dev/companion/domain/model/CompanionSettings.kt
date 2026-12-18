@@ -10,6 +10,7 @@ public data class CompanionSettings(
     val camera: CameraSettings = CameraSettings(),
     val look: LookSettings = LookSettings(),
     val speech: SpeechSettings = SpeechSettings(),
+    val gestures: GestureSettings = GestureSettings(),
     val capture: CaptureSettings = CaptureSettings(),
 ) {
     init {

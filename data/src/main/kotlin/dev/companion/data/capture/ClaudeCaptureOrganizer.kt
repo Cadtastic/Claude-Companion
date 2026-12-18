@@ -22,7 +22,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 /**
- * Organises a voice capture with Claude (F9, ADR-0012). The capture prompt
+ * Organises a voice capture with Claude (F9, ADR-0013). The capture prompt
  * replaces the mode's system prompt; the mode supplies model, effort and the
  * refusal fallback setting. Captures never enter conversation history.
  *

@@ -42,14 +42,14 @@ flowchart LR
 
 | Module | Type | What lives there |
 |--------|------|------------------|
-| `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, `WalkieTalkie`, `VoiceCapture`, sentence chunking for speech, gesture detection, fakes in `testFixtures`. |
+| `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, `WalkieTalkie`, `VoiceCapture`, sentence chunking for speech, button gesture and posture detection, `MotionGestures`, fakes in `testFixtures`. |
 | `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, encrypted history logic and retention, speech model download and install, capture organizer, webhook sink and encrypted capture list. |
 | `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store and capture destinations, Room 3 history database, capture list file (Robolectric tests). |
-| `:hardware` | Android library | Key event mapping, CameraX camera adapter and camera motor, microphone capture, Vosk speech-to-text, Android text-to-speech, Duet notification listener and browser intents, email capture sink. |
+| `:hardware` | Android library | Key event mapping, CameraX camera adapter and camera motor, microphone capture, Vosk speech-to-text, Android text-to-speech, accelerometer, Do Not Disturb and battery saver, Duet notification listener and browser intents, email capture sink. |
 | `:feature-duet` | Android library | Duet approval pager screen and ViewModel (F5). |
 | `:feature-look` | Android library | Look (F2) screen and ViewModel. |
 | `:feature-capture` | Android library | Voice capture (F9) screen, setup page and ViewModels. |
-| `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, walkie-talkie screen, debug screen, navigation. |
+| `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, walkie-talkie screen with the mode dial, settings screen, debug screen, navigation. |
 
 Features arrive as `:feature-*` modules that depend on `:domain` only.
 `:app` builds their ViewModels from the Hilt graph and passes in any
@@ -75,12 +75,20 @@ platform UI they need, such as the camera viewfinder (ADR-0010).
    text-to-speech engine is installed (see
    [configuration.md](configuration.md#speech)). Double-press PTT or tap
    **Duet** for the Duet pager ([duet-pager.md](duet-pager.md)).
-4. Tap **Debug** for the debug screen (Back returns). It shows:
+4. The wheel (volume keys on an emulator) turns the mode dial; tap the mode
+   name for the same thing by touch. Tap **⚙** for settings: pick a mode,
+   clear conversation history, or open the debug screen (Back returns). The
+   debug screen shows:
    - **Last key:** the name and number of any button you press, for filling
      in `config/keymap.json`.
    - **Events:** the normalised events (`PttDown`, `PttLongPress`,
      `DoublePtt`, `WheelUp`, ...) from physical buttons or the on-screen
      simulator.
+   - **Gestures:** whether the accelerometer is on, the live posture
+     (`resting`, `face_down`, `moving`) and whether face-down quiet is in
+     effect. **Allow Do Not Disturb** opens the system screen that lets
+     face-down silence notifications. Pick-ups appear under **Events** as
+     `PickedUp`. Tune thresholds in `config/gestures.json`.
    - **Claude → Ping:** a short streamed round trip that checks the key.
 
 On an emulator, the volume keys stand in for the wheel and the on-screen pad

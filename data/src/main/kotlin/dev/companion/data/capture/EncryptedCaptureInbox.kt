@@ -39,7 +39,7 @@ public interface CaptureBlobStore {
 
 /**
  * The local capture list (F9), sealed as one AES-GCM blob with its own key
- * (ADR-0012). The list is small (a few hundred short items at most), so it is
+ * (ADR-0013). The list is small (a few hundred short items at most), so it is
  * rewritten whole on each change. If the key is gone (for example after a
  * device reset) the unreadable blob is dropped and the list starts empty.
  */

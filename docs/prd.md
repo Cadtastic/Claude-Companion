@@ -139,5 +139,5 @@ Personal-device project, so metrics are qualitative checks:
 
 1. Direct API key on device vs. a thin self-hosted proxy from day one? (See ADR-0004.)
 2. ~~Which targets should voice capture (F9) support first?~~ Decided in
-   [ADR-0012](adr/0012-voice-capture-and-sinks.md): the local list, a webhook and email-to-self.
+   [ADR-0013](adr/0013-voice-capture-and-sinks.md): the local list, a webhook and email-to-self.
 3. Is camera-motor control (needs root) worth supporting?

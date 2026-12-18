@@ -1,0 +1,136 @@
+package dev.companion.app.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.companion.app.ui.settings.SettingsViewModel.ClearState
+import dev.companion.domain.mode.DialPosition
+import dev.companion.domain.model.HistorySettings
+
+/**
+ * Minimal on-device settings: pick a mode by touch (the wheel does the same on
+ * the walkie-talkie screen) and clear conversation history. Everything else is
+ * configuration (docs/configuration.md).
+ */
+@Composable
+fun SettingsScreen(onBack: () -> Unit, onOpenDebug: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
+    val dial by viewModel.dial.collectAsStateWithLifecycle()
+    val history by viewModel.history.collectAsStateWithLifecycle()
+    val clearing by viewModel.clearing.collectAsStateWithLifecycle()
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    DisposableEffect(viewModel) { onDispose { viewModel.dismissClearResult() } }
+
+    Column(
+        modifier =
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(8.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("‹ Back") }
+            Text("Settings", style = MaterialTheme.typography.titleSmall)
+        }
+
+        Section("Mode") {
+            dial?.let { ModeList(it, onSelect = viewModel::selectMode) } ?: Text("Loading…")
+        }
+
+        Section("History") {
+            history?.let { Text(it.describe(), style = MaterialTheme.typography.bodySmall) }
+            OutlinedButton(onClick = { confirming = true }, enabled = clearing != ClearState.CLEARING) {
+                Text("Clear history")
+            }
+            clearing.message()?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+
+        Section("Developer") {
+            TextButton(onClick = onOpenDebug) { Text("Debug screen") }
+        }
+    }
+
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text("Clear history?") },
+            text = { Text("Deletes every saved conversation on this device. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirming = false
+                    viewModel.clearHistory()
+                }) { Text("Clear") }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun ModeList(dial: DialPosition, onSelect: (String) -> Unit) {
+    Column {
+        dial.modes.forEach { mode ->
+            val selected = mode.id == dial.mode.id
+            Row(
+                modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(mode.id) }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = selected, onClick = null)
+                Column(Modifier.padding(start = 4.dp)) {
+                    Text(mode.name, style = MaterialTheme.typography.bodyMedium)
+                    Text(mode.model, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        content()
+    }
+}
+
+private fun HistorySettings.describe(): String = if (persist) {
+    "Saved encrypted on this device for $retentionDays days."
+} else {
+    "Kept in memory only; nothing is saved."
+}
+
+private fun ClearState.message(): String? = when (this) {
+    ClearState.IDLE -> null
+    ClearState.CLEARING -> "Clearing…"
+    ClearState.CLEARED -> "History cleared."
+    ClearState.FAILED -> "Couldn't clear history. Try again."
+}

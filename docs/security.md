@@ -108,7 +108,7 @@ in this repo assume all of them.
 - The on-device capture list and the webhook and email settings are encrypted
   with their own Keystore keys and are not in backups. **Clear all** on the
   capture screen deletes the list and its key
-  ([ADR-0012](adr/0012-voice-capture-and-sinks.md)).
+  ([ADR-0013](adr/0013-voice-capture-and-sinks.md)).
 
 ### Claude credentials
 

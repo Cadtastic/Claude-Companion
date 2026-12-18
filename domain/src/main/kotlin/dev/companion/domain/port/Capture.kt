@@ -9,7 +9,7 @@ import dev.companion.domain.model.SinkOutcome
 import dev.companion.domain.model.SinkType
 import kotlinx.coroutines.flow.Flow
 
-/** Turns a spoken ramble into tasks and notes (F9, ADR-0012). */
+/** Turns a spoken ramble into tasks and notes (F9, ADR-0013). */
 public fun interface CaptureOrganizer {
     /**
      * Asks Claude, using [mode]'s model and effort, to split [transcript] into
