@@ -93,6 +93,3 @@ public sealed interface SpeechModelState {
 
     public data class Failed(val reason: String) : SpeechModelState
 }
-
-/** A Duet notification from the official Claude app, shown as a pager card (F5). */
-public data class DuetNotification(val key: String, val title: String, val text: String, val postedAtMs: Long)

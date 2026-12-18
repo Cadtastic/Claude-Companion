@@ -39,13 +39,17 @@ import dev.companion.domain.model.SpeechModelState
 import dev.companion.domain.model.TalkError
 import dev.companion.domain.model.TalkPhase
 
-/** Walkie-talkie (F1): hold PTT, speak, release; the answer streams in and is read aloud. */
+/**
+ * Walkie-talkie (F1): hold PTT, speak, release; the answer streams in and is read aloud.
+ * Double-press PTT (or tap Duet) for the Duet pager.
+ */
 @Composable
-fun TalkScreen(onOpenDebug: () -> Unit, viewModel: TalkViewModel = viewModel()) {
+fun TalkScreen(onOpenDebug: () -> Unit, onOpenDuetPager: () -> Unit, viewModel: TalkViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val model by viewModel.model.collectAsStateWithLifecycle()
 
     MicrophonePermissionRequest()
+    LaunchedEffect(viewModel) { viewModel.openDuetPager.collect { onOpenDuetPager() } }
     DisposableEffect(viewModel) {
         viewModel.setVisible(true)
         onDispose { viewModel.setVisible(false) }
@@ -62,6 +66,7 @@ fun TalkScreen(onOpenDebug: () -> Unit, viewModel: TalkViewModel = viewModel()) 
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
+            TextButton(onClick = onOpenDuetPager) { Text("Duet") }
             TextButton(onClick = onOpenDebug) { Text("Debug") }
         }
 

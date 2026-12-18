@@ -28,6 +28,8 @@ flowchart LR
     app[":app"] --> dataAndroid[":data-android"]
     app --> hardware[":hardware"]
     app --> data[":data"]
+    app --> featureDuet[":feature-duet"]
+    featureDuet --> domain
     dataAndroid --> data
     data --> domain[":domain"]
     hardware --> domain
@@ -38,8 +40,9 @@ flowchart LR
 | `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, `WalkieTalkie`, sentence chunking for speech, gesture detection, fakes in `testFixtures`. |
 | `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, in-memory history, speech model download and install. |
 | `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store. |
-| `:hardware` | Android library | Key event mapping, placeholder camera, microphone capture, Vosk speech-to-text, Android text-to-speech. |
-| `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, walkie-talkie screen, debug screen. |
+| `:hardware` | Android library | Key event mapping, placeholder camera, microphone capture, Vosk speech-to-text, Android text-to-speech, Duet notification listener and browser intents. |
+| `:feature-duet` | Android library | Duet approval pager screen and ViewModel (F5). |
+| `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, walkie-talkie screen, debug screen, navigation. |
 
 Features (F1 onward) arrive as `:feature-*` modules that depend on `:domain`
 only.
@@ -62,7 +65,8 @@ only.
    the status line shows progress. Then hold PTT (or the on-screen **Hold to
    talk** pad), speak, and release. Answers are read aloud once a
    text-to-speech engine is installed (see
-   [configuration.md](configuration.md#speech)).
+   [configuration.md](configuration.md#speech)). Double-press PTT or tap
+   **Duet** for the Duet pager ([duet-pager.md](duet-pager.md)).
 4. Tap **Debug** for the debug screen (Back returns). It shows:
    - **Last key:** the name and number of any button you press, for filling
      in `config/keymap.json`.

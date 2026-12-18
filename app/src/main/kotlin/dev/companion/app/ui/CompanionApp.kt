@@ -18,6 +18,7 @@ import dev.companion.app.ui.debug.DebugScreen
 import dev.companion.app.ui.setup.ApiKeyScreen
 import dev.companion.app.ui.talk.TalkScreen
 import dev.companion.app.ui.theme.CompanionTheme
+import dev.companion.feature.duet.DuetPagerScreen
 
 /** Root of the launcher UI: first-run API key setup, then the walkie-talkie screen. */
 @Composable
@@ -29,20 +30,26 @@ fun CompanionApp(viewModel: AppViewModel = viewModel()) {
                 AppViewModel.State.Loading ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 AppViewModel.State.NeedsApiKey -> ApiKeyScreen(onSaved = viewModel::refresh)
-                AppViewModel.State.Ready -> MainScreens(onReplaceKey = viewModel::forgetKey)
+                AppViewModel.State.Ready -> ReadyScreens(onReplaceKey = viewModel::forgetKey)
             }
         }
     }
 }
 
-/** Walkie-talkie by default; the debug screen is one tap away and Back returns. */
+private enum class Screen { Talk, Debug, DuetPager }
+
+// Minimal navigation until a home screen lands: walkie-talkie by default, Back returns to it.
 @Composable
-private fun MainScreens(onReplaceKey: () -> Unit) {
-    var showDebug by rememberSaveable { mutableStateOf(false) }
-    if (showDebug) {
-        BackHandler { showDebug = false }
-        DebugScreen(onReplaceKey = onReplaceKey)
-    } else {
-        TalkScreen(onOpenDebug = { showDebug = true })
+private fun ReadyScreens(onReplaceKey: () -> Unit) {
+    var screen by rememberSaveable { mutableStateOf(Screen.Talk) }
+    when (screen) {
+        Screen.Talk ->
+            TalkScreen(onOpenDebug = { screen = Screen.Debug }, onOpenDuetPager = { screen = Screen.DuetPager })
+        Screen.Debug -> {
+            BackHandler { screen = Screen.Talk }
+            DebugScreen(onReplaceKey = onReplaceKey, onOpenDuetPager = { screen = Screen.DuetPager })
+        }
+        // The Duet pager has its own back handling.
+        Screen.DuetPager -> DuetPagerScreen(onBack = { screen = Screen.Talk })
     }
 }

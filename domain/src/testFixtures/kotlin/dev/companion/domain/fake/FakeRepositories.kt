@@ -3,17 +3,20 @@ package dev.companion.domain.fake
 import dev.companion.domain.model.Button
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.Conversation
-import dev.companion.domain.model.DuetNotification
+import dev.companion.domain.model.DuetInbox
+import dev.companion.domain.model.DuetResult
+import dev.companion.domain.model.DuetTarget
 import dev.companion.domain.model.Integrations
 import dev.companion.domain.model.KeyMap
 import dev.companion.domain.model.Message
 import dev.companion.domain.model.Mode
+import dev.companion.domain.model.NotificationAccess
 import dev.companion.domain.port.ConversationRepository
 import dev.companion.domain.port.DuetBridge
+import dev.companion.domain.port.DuetNotificationCenter
 import dev.companion.domain.port.SecretStore
 import dev.companion.domain.port.SettingsRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
@@ -47,13 +50,45 @@ class FakeSecretStore(private var key: String? = null) : SecretStore {
     }
 }
 
-class FakeDuetBridge : DuetBridge {
+class FakeDuetBridge(var result: DuetResult = DuetResult.DONE) : DuetBridge {
     var opened: Int = 0
         private set
-    override val notifications: MutableSharedFlow<DuetNotification> = MutableSharedFlow(extraBufferCapacity = 16)
 
-    override fun open() {
+    override suspend fun open(): DuetResult {
         opened++
+        return result
+    }
+}
+
+/** In-memory [DuetNotificationCenter]. Tests set [inbox] and read back what was performed. */
+class FakeDuetNotificationCenter(initial: DuetInbox = DuetInbox(NotificationAccess.GRANTED)) : DuetNotificationCenter {
+    override val inbox: MutableStateFlow<DuetInbox> = MutableStateFlow(initial)
+    val performed: MutableList<Pair<String, DuetTarget>> = mutableListOf()
+    val dismissed: MutableList<String> = mutableListOf()
+    var accessRequests: Int = 0
+        private set
+    var refreshes: Int = 0
+        private set
+    var performResult: DuetResult = DuetResult.DONE
+
+    override suspend fun perform(key: String, target: DuetTarget): DuetResult {
+        performed += key to target
+        return performResult
+    }
+
+    override suspend fun dismiss(key: String): DuetResult {
+        dismissed += key
+        inbox.value = inbox.value.copy(notifications = inbox.value.notifications.filterNot { it.key == key })
+        return DuetResult.DONE
+    }
+
+    override suspend fun requestAccess(): DuetResult {
+        accessRequests++
+        return DuetResult.DONE
+    }
+
+    override fun refresh() {
+        refreshes++
     }
 }
 

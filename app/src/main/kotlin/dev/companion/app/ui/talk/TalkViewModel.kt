@@ -17,7 +17,10 @@ import dev.companion.domain.port.TextToSpeech
 import dev.companion.domain.usecase.AskClaude
 import dev.companion.domain.usecase.WalkieTalkie
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -25,6 +28,7 @@ import javax.inject.Inject
  * Backs the walkie-talkie screen (F1): the physical PTT button, or the
  * on-screen pad, drives [WalkieTalkie]. PTT is only handled while the screen is
  * visible, so pressing it on the debug screen does not start a conversation.
+ * A double PTT press opens the Duet pager.
  */
 @HiltViewModel
 class TalkViewModel
@@ -43,6 +47,11 @@ constructor(
     val state: StateFlow<TalkState> = talk.state
     val model: StateFlow<SpeechModelState> = models.state
 
+    private val mutableOpenDuetPager = Channel<Unit>(Channel.CONFLATED)
+
+    /** Fires when a double PTT press asks for the Duet pager (F5). */
+    val openDuetPager: Flow<Unit> = mutableOpenDuetPager.receiveAsFlow()
+
     private var visible = false
     private var prepareJob: Job? = null
 
@@ -53,6 +62,11 @@ constructor(
                 when (event) {
                     HardwareEvent.PttDown -> talk.pttDown()
                     HardwareEvent.PttUp -> talk.pttUp()
+                    // The first press of a double press already began an exchange; drop it and open the pager.
+                    HardwareEvent.DoublePtt -> {
+                        talk.cancel()
+                        mutableOpenDuetPager.trySend(Unit)
+                    }
                     else -> Unit
                 }
             }

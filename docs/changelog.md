@@ -13,6 +13,11 @@ All notable changes to this project are documented here. The format follows
   recognised on the device with Vosk, using a model downloaded on first run
   and pinned by SHA-256; text-to-speech uses any installed Android engine
   (ADR-0009). Configured in `config/speech.json`.
+- Duet approval pager (F5): notification listener that keeps only the
+  configured browser's alerts for the Duet origin, wheel and PTT driven cards
+  that fire the notification's own intents, a `DuetBridge` that opens the Duet
+  URL, and fallbacks for missing access, browser or push
+  ([duet-pager.md](duet-pager.md)).
 - Launcher skeleton (M2): Gradle multi-module build (`:domain`, `:data`,
   `:data-android`, `:hardware`, `:app`), domain ports with fakes, gesture
   detection for PTT and wheel, layered settings from `config/*.json`,
