@@ -135,6 +135,10 @@ Known GSI issues:
 - If the camera stops working, community reports suggest reflashing the newest
   stock `boot.img`/`vendor.img`.
 
+The R1's battery is small. Work through the settings in
+[battery.md](battery.md) now; they matter more than anything else for
+standby time.
+
 Optional: to use the R1 away from Wi-Fi, insert a nano-SIM and follow
 [cellular.md](cellular.md) (mobile data, APN, what the launcher does offline).
 

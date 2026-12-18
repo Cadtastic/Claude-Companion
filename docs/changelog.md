@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Battery guide ([battery.md](battery.md)): post-flash settings ranked by
+  impact, how to measure standby drain with `batterystats`, and how to
+  check deep sleep and location providers on the GSI.
 - Dev pager (F8): `:feature-devpager` screen (**Dev** on the walkie-talkie
   screen). Open pull requests of configured GitHub repositories as cards with
   their check runs and commit statuses, failing first, with a **Claude
