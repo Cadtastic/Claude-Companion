@@ -74,6 +74,7 @@ everything else moves to v2.
 | F12 | Security guard | P3 | One switch for battery-heavy privacy and security features, off at home. |
 | F15 | Report a camera | P3 | Photograph a surveillance camera; Claude helps identify it; post a confirmed OpenStreetMap note (ADR-0021). |
 | F18 | Hotel room check | P3 | Passive scan for likely cameras and look-alike Wi-Fi, explained by Claude. |
+| F17 | Panic and duress button | P2 | Five PTT presses alert your own contacts over data with your location; never calls 911 (ADR-0023). |
 
 \* F5 depends on what Duet puts into its Android notifications. If they lack
 the needed content, F5 falls back to "notify and open Duet" (see Risks).

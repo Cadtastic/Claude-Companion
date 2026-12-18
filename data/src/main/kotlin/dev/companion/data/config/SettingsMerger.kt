@@ -98,6 +98,7 @@ public object SettingsMerger {
         guard = overlayGuard(base.guard, top.guard),
         cameraReport = overlayCameraReport(base.cameraReport, top.cameraReport),
         roomCheck = overlayRoomCheck(base.roomCheck, top.roomCheck),
+        panic = overlayPanic(base.panic, top.panic),
     )
 
     private fun overlayGuard(base: GuardLayer?, top: GuardLayer?): GuardLayer? {
@@ -575,6 +576,7 @@ public object SettingsMerger {
             guard = (guard ?: GuardLayer()).toGuardSettings(),
             cameraReport = (cameraReport ?: CameraReportLayer()).toCameraReportSettings(),
             roomCheck = (roomCheck ?: RoomCheckLayer()).toRoomCheckSettings(),
+            panic = panic.toPanicSettings(),
         )
     }
 

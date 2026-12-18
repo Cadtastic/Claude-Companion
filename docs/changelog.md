@@ -30,6 +30,18 @@ All notable changes to this project are documented here. The format follows
   video and look-alike networks, and has Claude explain the findings
   without sending addresses. Lists of makers and patterns live in
   `config/roomcheck.json`.
+
+- Panic and duress button (F17, ADR-0023, [panic.md](panic.md)): five quick
+  PTT presses on any screen start a five-second countdown (wheel, Cancel or
+  Back stops it), then an alert with your message, location, a map link and
+  battery goes to your own ntfy topics or JSON webhooks, followed by
+  location updates until you mark yourself safe. Data only: it never calls
+  or texts anyone, and every screen and message says so. Optional safe PIN,
+  a duress PIN that looks like "safe" but tells contacts and keeps updating
+  in secret, optional wipe of the launcher's data on duress, discreet mode,
+  and a test message. Contacts and PIN hashes sealed with their own Keystore
+  key; `config/panic.json`; `:feature-panic`.
+
 - Setup script (`scripts/r1-setup`, ADR-0025,
   [setup-script.md](setup-script.md)): one resumable tool for the stock
   backup, bootloader unlock, GSI flash, first-boot settings, security and

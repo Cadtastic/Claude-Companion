@@ -22,6 +22,9 @@ import dev.companion.app.ui.debug.DebugScreen
 import dev.companion.app.ui.dock.DockActivationViewModel
 import dev.companion.app.ui.guard.GuardRoute
 import dev.companion.app.ui.look.LookRoute
+import dev.companion.app.ui.panic.PanicAlertRoute
+import dev.companion.app.ui.panic.PanicSetupRoute
+import dev.companion.app.ui.panic.panicViewModel
 import dev.companion.app.ui.reminders.RemindersRoute
 import dev.companion.app.ui.roomcheck.RoomCheckRoute
 import dev.companion.app.ui.settings.SettingsScreen
@@ -33,6 +36,7 @@ import dev.companion.app.ui.talk.TalkScreen
 import dev.companion.app.ui.talk.TalkViewModel
 import dev.companion.app.ui.theme.CompanionTheme
 import dev.companion.domain.dock.DockTransition
+import dev.companion.domain.model.PanicState
 import dev.companion.domain.model.TalkPhase
 import dev.companion.feature.devpager.DevPagerScreen
 import dev.companion.feature.dock.DockScreen
@@ -45,6 +49,7 @@ fun CompanionApp(viewModel: AppViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     CompanionTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
+            if (PanicOverlay()) return@Surface
             when (state) {
                 AppViewModel.State.Loading ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -72,6 +77,7 @@ private enum class Screen {
     DevPagerSetup,
     CameraReport,
     RoomCheck,
+    PanicSetup,
 }
 
 /**
@@ -93,6 +99,7 @@ private val STAY_ON_PICK_UP =
         Screen.DevPagerSetup,
         Screen.CameraReport,
         Screen.RoomCheck,
+        Screen.PanicSetup,
     )
 
 // Minimal navigation until a home screen lands: walkie-talkie by default, Back returns to it.
@@ -146,6 +153,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 onOpenTools = { screen = Screen.ToolsSetup },
                 onOpenCameraReport = { screen = Screen.CameraReport },
                 onOpenRoomCheck = { screen = Screen.RoomCheck },
+                onOpenPanic = { screen = Screen.PanicSetup },
             )
         }
         Screen.Debug -> {
@@ -209,6 +217,10 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         }
         // Capture handles Back itself, to leave its setup page first.
         Screen.Capture -> CaptureRoute(onBack = { screen = Screen.Talk })
+        Screen.PanicSetup -> {
+            BackHandler { screen = Screen.Settings }
+            PanicSetupRoute(onBack = { screen = Screen.Settings })
+        }
         Screen.Reminders -> {
             BackHandler { screen = Screen.Settings }
             RemindersRoute(onBack = { screen = Screen.Settings })
@@ -225,6 +237,36 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
             BackHandler { screen = Screen.Settings }
             RoomCheckRoute(onBack = { screen = Screen.Settings })
         }
+    }
+}
+
+/**
+ * The panic countdown and alert (F17) cover every screen, the first-run screen
+ * included. A discreet alert has no screen once sent, and a duress alert never
+ * shows (ADR-0023). The screens underneath leave composition meanwhile, so
+ * they come back on the walkie-talkie screen, whichever way the alert ended.
+ * Returns true while the overlay is showing.
+ */
+@Composable
+private fun PanicOverlay(): Boolean {
+    val panicModel = panicViewModel()
+    val panic by panicModel.state.collectAsStateWithLifecycle()
+    return when (val current = panic) {
+        is PanicState.CountingDown -> {
+            BackHandler { panicModel.cancelCountdown() }
+            PanicAlertRoute()
+            true
+        }
+        is PanicState.Active ->
+            if (current.discreet) {
+                false
+            } else {
+                // Back must not hide a live alert by accident; "I'm safe" ends it.
+                BackHandler {}
+                PanicAlertRoute()
+                true
+            }
+        PanicState.Idle, PanicState.NotSetUp -> false
     }
 }
 
