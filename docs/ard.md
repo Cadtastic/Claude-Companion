@@ -1,0 +1,155 @@
+# Architecture Requirements Document (ARD)
+
+| | |
+|---|---|
+| **System** | Claude Companion for the Rabbit R1 |
+| **Status** | Draft v0.1 |
+| **Last updated** | 2026-12-18 |
+| **Related** | [PRD](prd.md) · [ADRs](adr/README.md) · [Configuration](configuration.md) |
+
+## 1. Context
+
+```
+            ┌──────────────┐        ┌──────────────────────┐
+  user ───▶ │ R1 hardware  │ ─────▶ │ Companion launcher   │ ──HTTPS──▶ Claude API
+  (voice,   │ PTT, wheel,  │ keys,  │ (this repo)          │
+   camera)  │ cam, sensors │ frames └──────────┬───────────┘ ──HTTPS──▶ optional self-hosted
+            └──────────────┘                   │ intents,                proxy (tools / MCP)
+                                               │ notification access
+                                               ▼
+                                     Official Claude app (chat, Duet) ──▶ Anthropic cloud
+```
+
+The launcher owns everything hardware-facing. The Claude app owns Duet. The two
+interact only through public Android mechanisms: launch intents and
+notifications (ADR-0002).
+
+## 2. Architectural drivers
+
+| Driver | Source | Architectural response |
+|--------|--------|------------------------|
+| Hardware-first UX | G1, NFR-2 | Hardware input normalised into domain events; UI built around a wheel focus model. |
+| Forkability | G4, NFR-9 | All user values in configuration; R1 specifics isolated in `:hardware`. |
+| Testability | NFR-7 | Pure-Kotlin `:domain` with ports; adapters swappable with fakes. |
+| Privacy and secrets | G5, NFR-4/5 | Keystore storage; no telemetry; repo hygiene rules. |
+| Uncertain platform | Risks | Ports and adapters so GSI quirks are contained in one module. |
+
+## 3. Constraints
+
+- **Platform:** Android 14 (API 34) GSI on a MediaTek Helio P35, 4 GB RAM,
+  2.88" touchscreen. `minSdk` 33, `targetSdk` 34.
+- **Language and UI:** Kotlin 2.x, Jetpack Compose (ADR-0003).
+- **Duet:** no public API; only intents and notifications (ADR-0002).
+- **License:** everything in the repo is public domain (Unlicense); dependencies
+  must have permissive licenses compatible with redistribution.
+
+## 4. Logical architecture
+
+Clean Architecture with dependencies pointing inward (ADR-0003).
+
+```
+ :app ──────────────┐   composition root: HOME activity, DI graph, navigation
+   │                │
+ :feature-*  ───────┤   Compose screens + ViewModels (talk, look, pager, dock, settings)
+   │                │
+ :data  :hardware ──┤   adapters implementing domain ports
+   │       │        │
+   └───────┴──▶ :domain   entities, use cases, ports. Pure Kotlin, no Android imports.
+```
+
+| Module | Responsibility | May depend on |
+|--------|----------------|---------------|
+| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `HandleDuetNotification`), port interfaces. | Kotlin stdlib, coroutines |
+| `:data` | `AnthropicLlmGateway`, Room conversation store, DataStore settings, Keystore secrets. | `:domain` |
+| `:hardware` | `R1InputSource` (KeyEvents → `HardwareEvent` via key map), CameraX adapter, speech in/out, sensors, notification listener. | `:domain` |
+| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases. | `:domain` |
+| `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
+
+### Domain ports
+
+```kotlin
+interface LlmGateway        { fun stream(request: ChatRequest): Flow<ChatDelta> }
+interface SpeechToText      { fun listen(): Flow<SpeechResult> }
+interface TextToSpeech      { suspend fun speak(text: String); fun stop() }
+interface CameraPort        { suspend fun capture(): ImageBytes }
+interface HardwareInput     { val events: Flow<HardwareEvent> }  // PttDown, PttUp, WheelUp, WheelDown, WheelPress, DoublePtt
+interface MotionSensor      { val posture: Flow<Posture> }       // FaceDown, PickedUp, Still
+interface ConversationRepository { /* history and memory */ }
+interface SettingsRepository     { val settings: Flow<CompanionSettings> }
+interface SecretStore       { suspend fun apiKey(): String? }
+interface DuetBridge        { fun open(); val notifications: Flow<DuetNotification> }
+```
+
+Features depend only on these interfaces (Dependency Inversion). Each adapter
+has a fake in a shared test-fixtures source set.
+
+## 5. Key runtime flows
+
+**Walkie-talkie (F1)**
+
+1. `R1InputSource` maps the configured PTT key down to `PttDown`.
+2. Talk ViewModel starts `SpeechToText.listen()` and stops TTS.
+3. `PttUp` ends capture; `AskClaude` builds a `ChatRequest` from the active
+   `Mode` (model ID, system prompt) and recent history.
+4. `LlmGateway.stream()` emits deltas; the UI renders them; complete sentences
+   go to `TextToSpeech`.
+5. The exchange is saved through `ConversationRepository`.
+
+**Duet pager (F5)**
+
+1. A `NotificationListenerService` in `:hardware` filters notifications by the
+   configured Claude app package.
+2. They become `DuetNotification` entities and render as pager cards.
+3. PTT on a card fires the notification's own action or content intent. The
+   launcher never automates the Claude app's UI.
+
+## 6. Quality attribute scenarios
+
+| Attribute | Scenario | Response |
+|-----------|----------|----------|
+| Performance | PTT release on Wi-Fi | First token on screen ≤ 2 s; streaming, no blocking UI work. |
+| Modifiability | Port to another device | Replace `:hardware` key map and adapters only. |
+| Security | Device lost | API key unusable off-device (Keystore, non-exportable); revoke in console. |
+| Availability | No network | Clear offline state; queued voice capture (P1). |
+| Testability | CI run | Domain and ViewModel tests run on JVM without a device. |
+
+## 7. Cross-cutting concerns
+
+- **Configuration:** layered defaults → `config/*.json` in repo (non-secret
+  defaults) → on-device settings (DataStore). See [configuration.md](configuration.md).
+- **Secrets:** API key entered on device, encrypted with an Android Keystore
+  key. Never in source, Gradle files, logs or Android backups
+  (`allowBackup=false` for secrets).
+- **Logging:** Logcat only, no remote telemetry; prompts and responses are not
+  logged in release builds.
+- **Error handling:** domain returns typed results; UI shows short,
+  glanceable errors with a PTT retry.
+- **Accessibility:** large type, high contrast, every flow reachable without touch.
+
+## 8. Technology choices
+
+| Concern | Choice | Decision |
+|---------|--------|----------|
+| OS | LineageOS 21 GSI with Google apps | [ADR-0001](adr/0001-android-gsi-platform.md) |
+| Duet integration | Official app via intents and notifications | [ADR-0002](adr/0002-duet-via-official-app.md) |
+| App architecture | Kotlin, Compose, Clean Architecture modules, Hilt | [ADR-0003](adr/0003-kotlin-clean-architecture.md) |
+| Claude access | Direct API from device, optional proxy later | [ADR-0004](adr/0004-direct-api-optional-proxy.md) |
+| Repo and license | Unlicense, docs in `docs/`, dot-dirs ignored | [ADR-0005](adr/0005-public-domain-and-repo-hygiene.md) |
+| Claude SDK | Official Anthropic Java SDK (version pinned at scaffold time) | ADR-0004 |
+| Persistence | Room (history), DataStore (settings) | ADR-0003 |
+| Speech | Android `SpeechRecognizer` and `TextToSpeech` | ADR-0003 |
+| Camera | CameraX | ADR-0003 |
+
+## 9. Deployment
+
+- Debug and release APKs built with Gradle; installed with `adb install`.
+- No app-store distribution planned. Forkers build their own signed APK with
+  their own keystore (git-ignored).
+- CI (GitHub Actions, later): build, lint, unit tests on every PR.
+
+## 10. Open architecture questions
+
+1. Proxy timing: needed as soon as tools/MCP (F8, F10) arrive. Shape TBD.
+2. PTT delivery: plain `KeyEvent` vs. accessibility service vs. root input
+   reader. Decided after key-code capture on real hardware.
+3. Camera motor control requires root via sysfs; keep behind an optional port.

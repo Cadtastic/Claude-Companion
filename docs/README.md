@@ -1,0 +1,13 @@
+# Documentation
+
+| Document | Purpose |
+|----------|---------|
+| [prd.md](prd.md) | Product requirements: goals, users, features, requirements, risks. |
+| [ard.md](ard.md) | Architecture requirements: drivers, constraints, modules, ports, flows. |
+| [adr/](adr/README.md) | Architecture decision records. |
+| [features.md](features.md) | Feature catalogue with acceptance criteria. |
+| [roadmap.md](roadmap.md) | Milestones and exit criteria. |
+| [flashing.md](flashing.md) | Runbook: stock R1 to Android GSI, and back. |
+| [configuration.md](configuration.md) | Everything a forker sets: secrets, key map, modes, integrations. |
+| [contributing.md](contributing.md) | Ground rules, doc conventions, PR process. |
+| [changelog.md](changelog.md) | What changed, release by release. |

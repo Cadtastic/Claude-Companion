@@ -1,0 +1,95 @@
+# Configuration
+
+Everything specific to a person or a device is configuration. Nothing in
+source code should need editing to run Companion on your own R1.
+
+> **Status:** specification. The launcher implementing it lands in milestone
+> M2 ([roadmap](roadmap.md)). Names below are the intended contract.
+
+## Layers
+
+Settings resolve in this order; later layers win:
+
+1. **Built-in defaults** in source (safe, generic values).
+2. **Repo defaults** in `config/*.json` (committed, non-secret, shared by
+   everyone who forks).
+3. **On-device settings** edited in the launcher's settings screen and stored
+   with DataStore. These never leave the device.
+
+Secrets are never part of layers 1 or 2.
+
+## Secrets
+
+| Secret | Where it lives | How to set it |
+|--------|----------------|---------------|
+| Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup or Settings → Claude |
+| Other tokens (code host, proxy) | Same as above | Settings → Integrations |
+
+- Never put keys in `gradle.properties`, `local.properties`, `BuildConfig` or
+  source. They are excluded from Android backups.
+- Create a key at the [Anthropic Console](https://console.anthropic.com/) and
+  revoke it there if the device is lost.
+
+## Hardware key map
+
+`config/keymap.json` maps raw Android key codes to Companion events. Defaults
+are filled in after the first device capture (milestone M1). Override per
+device in Settings → Hardware, which includes a "press a button" capture tool.
+
+```json
+{
+  "ptt":        { "keyCode": "KEYCODE_TBD" },
+  "wheelUp":    { "keyCode": "KEYCODE_VOLUME_UP" },
+  "wheelDown":  { "keyCode": "KEYCODE_VOLUME_DOWN" },
+  "wheelPress": { "keyCode": "KEYCODE_TBD" },
+  "doublePressWindowMs": 350,
+  "longPressMs": 500
+}
+```
+
+Community reports say the wheel arrives as volume keys on the GSI; PTT is
+unconfirmed.
+
+## Modes and models
+
+`config/modes.json` defines the modes shown on the mode dial (F3). Model IDs
+are plain strings, so new Claude models need no code change.
+
+```json
+{
+  "defaultMode": "quick",
+  "modes": [
+    { "id": "quick", "name": "Quick", "model": "claude-sonnet-5-5", "systemPrompt": "Answer briefly; the screen is tiny.", "speak": true },
+    { "id": "deep",  "name": "Deep",  "model": "claude-opus-5-5",   "systemPrompt": "Think carefully, then answer concisely.", "speak": true }
+  ]
+}
+```
+
+## Display
+
+| Setting | Default | Notes |
+|---------|---------|-------|
+| Screen density | 180 | Set with `adb shell wm density <value>`; documented in [flashing.md](flashing.md). |
+| Dock mode on charge | on | F6 |
+| Dock dim schedule | off | F6 |
+
+## Integrations
+
+| Setting | Default | Notes |
+|---------|---------|-------|
+| Claude app package | official Claude app package | Used for Duet handoff and notification filtering (F5). |
+| Proxy base URL | empty (direct API) | F10, see ADR-0004. |
+| Voice capture target | none | F9 |
+| Calendar source | device calendar | F6 |
+
+## Privacy checklist for forkers
+
+Before you push your fork, make sure you have not committed:
+
+- API keys or tokens, `local.properties`, keystores (`*.jks`, `*.keystore`).
+- Device backups or images (`*.img`, `r1-stock-backup/`).
+- Device identifiers (IMEI, serial, GSF ID), account emails or home locations,
+  including in screenshots and `getevent` logs.
+
+The `.gitignore` covers the file types above, but it cannot catch secrets
+pasted into source or docs.
