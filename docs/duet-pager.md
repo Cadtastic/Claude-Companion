@@ -14,7 +14,8 @@ the browser for every request.
 1. Install IronFox and a UnifiedPush distributor, sign in to Duet at
    `claude.ai/duet` and allow notifications for `claude.ai`
    ([flashing.md](flashing.md), [security.md](security.md)).
-2. Open the launcher's debug screen and tap **Duet pager**.
+2. On the walkie-talkie screen, double-press PTT or tap **Duet** (the debug
+   screen also has a **Duet pager** button).
 3. Grant notification access. Press PTT (or tap **Allow access**) to open the
    system setting and switch on **Companion Duet pager**.
 
@@ -40,7 +41,7 @@ side-loaded apps, so the switch may be greyed out. Either:
 | PTT | Trigger the highlighted choice. **Open** is always the default, so a press never approves anything unless you picked that button. |
 | Double PTT | Open Duet in the browser |
 | Hold PTT | Dismiss the focused card |
-| Touch | Tap a card to focus it, tap a choice to trigger it; **Back** returns to the debug screen |
+| Touch | Tap a card to focus it, tap a choice to trigger it; **Back** returns to the walkie-talkie screen |
 
 A single PTT press fires after the double-press window
 (`keymap.json` → `doublePressWindowMs`, 350 ms by default), so a double press

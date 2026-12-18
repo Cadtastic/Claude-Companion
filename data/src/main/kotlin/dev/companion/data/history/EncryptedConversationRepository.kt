@@ -20,7 +20,7 @@ import kotlin.time.Duration.Companion.hours
 
 /**
  * Conversation history saved on the device, each message sealed with [cipher]
- * (ADR-0009). Retention follows [settings]: messages past `retentionDays` or
+ * (ADR-0010). Retention follows [settings]: messages past `retentionDays` or
  * beyond `maxMessagesPerConversation` are deleted, and turning `persist` off
  * wipes everything saved.
  *

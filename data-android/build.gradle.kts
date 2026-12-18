@@ -23,7 +23,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // Migration tests read the exported schemas as assets (ADR-0009).
+    // Migration tests read the exported schemas as assets (ADR-0010).
     sourceSets.getByName("test").assets.srcDir("$projectDir/schemas")
 
     testOptions {

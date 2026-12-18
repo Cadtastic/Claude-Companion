@@ -63,6 +63,8 @@ public class LayeredSettingsRepository(
                 },
                 "history.json" to
                     { text -> SettingsLayer(history = decode(HistoryLayer.serializer(), text, "history.json")) },
+                "speech.json" to
+                    { text -> SettingsLayer(speech = decode(SpeechLayer.serializer(), text, "speech.json")) },
             )
 
         public val REPO_FILE_NAMES: List<String> = REPO_FILES.map { it.first }

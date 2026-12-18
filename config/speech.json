@@ -1,0 +1,8 @@
+{
+  "sttEngine": "vosk",
+  "modelUrl": "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
+  "modelSha256": "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
+  "maxListenMs": 60000,
+  "ttsEngine": "",
+  "ttsRate": 1.0
+}

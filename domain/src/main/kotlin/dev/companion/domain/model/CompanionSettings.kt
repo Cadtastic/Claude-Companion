@@ -7,6 +7,7 @@ public data class CompanionSettings(
     val defaultModeId: String,
     val integrations: Integrations,
     val history: HistorySettings = HistorySettings(),
+    val speech: SpeechSettings = SpeechSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }

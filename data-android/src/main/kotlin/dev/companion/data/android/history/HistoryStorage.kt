@@ -6,7 +6,7 @@ import dev.companion.data.history.EncryptedConversationRepository
 import dev.companion.domain.model.HistorySettings
 import kotlinx.coroutines.flow.Flow
 
-/** Builds the on-device, encrypted conversation history (ADR-0009). */
+/** Builds the on-device, encrypted conversation history (ADR-0010). */
 object HistoryStorage {
     fun create(
         context: Context,

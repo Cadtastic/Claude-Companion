@@ -48,7 +48,8 @@ in this repo assume all of them.
       the SHA-256 checksum when one is published.
 - [ ] Install apps only from F-Droid or as signed APKs from the developer's own
       release page. Keep the list short: launcher, browser, UnifiedPush
-      distributor, and anything a feature actually needs.
+      distributor, a text-to-speech engine (RHVoice or eSpeak NG), and
+      anything a feature actually needs.
 - [ ] Disable bundled apps you don't use:
       `adb shell pm disable-user --user 0 <package>`. Undo with
       `adb shell pm enable <package>`.
@@ -96,7 +97,7 @@ in this repo assume all of them.
 - History is encrypted per message with a Keystore key that never leaves the
   device, so a copied database or flash dump of the file is unreadable on
   its own. Someone who can run code on your unlocked R1 can still read it;
-  short retention limits what they get ([ADR-0009](adr/0009-encrypted-conversation-history.md)).
+  short retention limits what they get ([ADR-0010](adr/0010-encrypted-conversation-history.md)).
 
 ### Claude credentials
 
