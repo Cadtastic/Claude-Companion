@@ -14,6 +14,7 @@ public data class SettingsLayer(
     val keyMap: KeyMapLayer? = null,
     val modes: ModesLayer? = null,
     val integrations: IntegrationsLayer? = null,
+    val speech: SpeechLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -59,4 +60,18 @@ public data class IntegrationsLayer(
     val duetUrl: String? = null,
     val duetNotificationOrigin: String? = null,
     val proxyBaseUrl: String? = null,
+)
+
+/**
+ * `config/speech.json` (docs/configuration.md#speech). [sttEngine] is `vosk` or
+ * `none`; an empty [ttsEngine] means the system default text-to-speech engine.
+ */
+@Serializable
+public data class SpeechLayer(
+    val sttEngine: String? = null,
+    val modelUrl: String? = null,
+    val modelSha256: String? = null,
+    val maxListenMs: Long? = null,
+    val ttsEngine: String? = null,
+    val ttsRate: Float? = null,
 )

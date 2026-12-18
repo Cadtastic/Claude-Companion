@@ -81,8 +81,9 @@ flowchart TB
 
 ```kotlin
 interface LlmGateway        { fun stream(request: ChatRequest): Flow<ChatDelta> }
-interface SpeechToText      { fun listen(): Flow<SpeechResult> }
+interface SpeechToText      { fun listen(awaitStop: suspend () -> Unit): Flow<SpeechResult>; suspend fun prepare() }
 interface TextToSpeech      { suspend fun speak(text: String); fun stop() }
+interface SpeechModelRepository { val state: StateFlow<SpeechModelState>; suspend fun ensureReady(): SpeechModelState }
 interface CameraPort        { suspend fun capture(): ImageBytes }
 interface HardwareInput     { val events: Flow<HardwareEvent> }  // PttDown, PttUp, WheelUp, WheelDown, WheelPress, DoublePtt
 interface MotionSensor      { val posture: Flow<Posture> }       // FaceDown, PickedUp, Still
@@ -104,8 +105,8 @@ has a fake in a shared test-fixtures source set.
 sequenceDiagram
     actor User
     participant In as R1InputSource
-    participant VM as Talk ViewModel
-    participant STT as SpeechToText
+    participant VM as WalkieTalkie
+    participant STT as SpeechToText (Vosk)
     participant UC as AskClaude
     participant LLM as LlmGateway
     participant TTS as TextToSpeech
@@ -113,25 +114,29 @@ sequenceDiagram
     User->>In: press PTT
     In->>VM: PttDown
     VM->>TTS: stop()
-    VM->>STT: listen()
+    VM->>STT: listen(awaitStop)
+    STT-->>VM: partial transcript (shown live)
     User->>In: release PTT
     In->>VM: PttUp
-    STT-->>VM: transcript
+    VM->>STT: stop signal
+    STT-->>VM: final transcript
     VM->>UC: invoke(transcript, mode)
     UC->>LLM: stream(ChatRequest)
     loop each delta
         LLM-->>VM: ChatDelta (render)
-        VM->>TTS: speak(sentence)
+        VM->>TTS: speak(sentence) when one is complete
     end
     UC->>Repo: save exchange
 ```
 
 1. `R1InputSource` maps the configured PTT key down to `PttDown`.
-2. Talk ViewModel starts `SpeechToText.listen()` and stops TTS.
-3. `PttUp` ends capture; `AskClaude` builds a `ChatRequest` from the active
+2. The `WalkieTalkie` use case (driven by the talk screen's ViewModel) stops
+   TTS, cancels any answer in flight and starts `SpeechToText.listen()`. Vosk
+   recognises on the device (ADR-0009); partial text shows while speaking.
+3. `PttUp` (or `maxListenMs`) ends capture and yields the final transcript; `AskClaude` builds a `ChatRequest` from the active
    `Mode` (model ID, system prompt) and recent history.
-4. `LlmGateway.stream()` emits deltas; the UI renders them; complete sentences
-   go to `TextToSpeech`.
+4. `LlmGateway.stream()` emits deltas; the UI renders them; `SentenceChunker`
+   passes each complete sentence to `TextToSpeech`, minus Markdown symbols.
 5. The exchange is saved through `ConversationRepository`.
 
 **Duet pager (F5)**
@@ -193,7 +198,7 @@ sequenceDiagram
 | Repo and license | Unlicense, docs in `docs/`, dot-dirs ignored | [ADR-0005](adr/0005-public-domain-and-repo-hygiene.md) |
 | Claude SDK | Official Anthropic Java SDK (version pinned at scaffold time) | ADR-0004 |
 | Persistence | Room (history), DataStore (settings) | ADR-0003 |
-| Speech | `SpeechToText` port with a non-Google engine (on-device or via proxy, TBD); Android `TextToSpeech` | ADR-0003, ADR-0006 |
+| Speech | Vosk on-device STT with a SHA-256-pinned, downloaded model; Android `TextToSpeech` with an F-Droid engine | [ADR-0009](adr/0009-offline-speech.md) |
 | Camera | CameraX | ADR-0003 |
 
 ## 9. Deployment
@@ -210,4 +215,4 @@ sequenceDiagram
    reader. Decided after key-code capture on real hardware.
 3. Camera motor control requires root via sysfs; keep behind an optional port.
    Root conflicts with the hardening baseline (ADR-0006), so it stays off by default.
-4. Speech-to-text engine without Google: on-device model vs. cloud via the proxy.
+4. ~~Speech-to-text engine without Google.~~ Decided: Vosk on the device (ADR-0009).

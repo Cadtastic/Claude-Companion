@@ -1,5 +1,6 @@
 package dev.companion.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -15,10 +16,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.companion.app.ui.debug.DebugScreen
 import dev.companion.app.ui.setup.ApiKeyScreen
+import dev.companion.app.ui.talk.TalkScreen
 import dev.companion.app.ui.theme.CompanionTheme
 import dev.companion.feature.duet.DuetPagerScreen
 
-/** Root of the launcher UI: first-run API key setup, then the M2 debug screen and the Duet pager. */
+/** Root of the launcher UI: first-run API key setup, then the walkie-talkie screen. */
 @Composable
 fun CompanionApp(viewModel: AppViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -34,14 +36,20 @@ fun CompanionApp(viewModel: AppViewModel = viewModel()) {
     }
 }
 
-private enum class Screen { Debug, DuetPager }
+private enum class Screen { Talk, Debug, DuetPager }
 
-// Minimal navigation until a home screen lands; the Duet pager has its own back handling.
+// Minimal navigation until a home screen lands: walkie-talkie by default, Back returns to it.
 @Composable
 private fun ReadyScreens(onReplaceKey: () -> Unit) {
-    var screen by rememberSaveable { mutableStateOf(Screen.Debug) }
+    var screen by rememberSaveable { mutableStateOf(Screen.Talk) }
     when (screen) {
-        Screen.Debug -> DebugScreen(onReplaceKey = onReplaceKey, onOpenDuetPager = { screen = Screen.DuetPager })
-        Screen.DuetPager -> DuetPagerScreen(onBack = { screen = Screen.Debug })
+        Screen.Talk ->
+            TalkScreen(onOpenDebug = { screen = Screen.Debug }, onOpenDuetPager = { screen = Screen.DuetPager })
+        Screen.Debug -> {
+            BackHandler { screen = Screen.Talk }
+            DebugScreen(onReplaceKey = onReplaceKey, onOpenDuetPager = { screen = Screen.DuetPager })
+        }
+        // The Duet pager has its own back handling.
+        Screen.DuetPager -> DuetPagerScreen(onBack = { screen = Screen.Talk })
     }
 }
