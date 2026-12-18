@@ -60,3 +60,39 @@ jobs:
           name: companion-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 14
+
+  setup-script:
+    name: Setup script (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v6
+
+      # The oldest Python the script supports.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+
+      - name: Unit tests
+        working-directory: scripts/r1-setup
+        run: python -m unittest discover -s tests -t .
+
+      # Dry runs print every command and touch nothing, so they are safe in CI
+      # and prove each launcher starts on its own platform.
+      - name: Dry run (bash launcher)
+        if: runner.os != 'Windows'
+        run: ./scripts/r1-setup/r1-setup.sh --dry-run --workdir "$RUNNER_TEMP/r1-setup"
+
+      - name: Dry run (Windows PowerShell 5.1 launcher)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/r1-setup/r1-setup.ps1 --dry-run --workdir "$env:RUNNER_TEMP\r1-setup"
+
+      - name: Dry run (PowerShell 7 launcher)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/r1-setup/r1-setup.ps1 --dry-run --workdir "$env:RUNNER_TEMP\r1-setup"

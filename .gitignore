@@ -51,3 +51,10 @@ backups/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ---------------------------------------------------------------------------
+# Setup script (scripts/r1-setup): per-person overrides and Python caches
+# ---------------------------------------------------------------------------
+setup.local.json
+__pycache__/
+*.pyc
