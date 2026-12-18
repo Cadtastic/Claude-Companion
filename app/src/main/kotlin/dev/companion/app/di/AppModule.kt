@@ -24,6 +24,10 @@ import dev.companion.domain.duet.DuetPager
 import dev.companion.domain.hardware.GestureHardwareInput
 import dev.companion.domain.hardware.SimulatedButtonSource
 import dev.companion.domain.model.CompanionSettings
+import dev.companion.domain.motion.MotionGestures
+import dev.companion.domain.motion.QuietAwareTextToSpeech
+import dev.companion.domain.port.Accelerometer
+import dev.companion.domain.port.BatterySaver
 import dev.companion.domain.port.CameraMotor
 import dev.companion.domain.port.CameraPort
 import dev.companion.domain.port.ConversationRepository
@@ -31,6 +35,7 @@ import dev.companion.domain.port.DuetBridge
 import dev.companion.domain.port.DuetNotificationCenter
 import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.LlmGateway
+import dev.companion.domain.port.NotificationSilencer
 import dev.companion.domain.port.SecretStore
 import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.port.SpeechModelRepository
@@ -44,6 +49,9 @@ import dev.companion.hardware.camera.CameraXCameraPort
 import dev.companion.hardware.camera.SysfsCameraMotor
 import dev.companion.hardware.duet.AndroidDuetBridge
 import dev.companion.hardware.duet.AndroidDuetNotificationCenter
+import dev.companion.hardware.motion.AndroidAccelerometer
+import dev.companion.hardware.motion.AndroidBatterySaver
+import dev.companion.hardware.motion.AndroidNotificationSilencer
 import dev.companion.hardware.speech.AndroidTextToSpeech
 import dev.companion.hardware.speech.AudioRecordPcmSource
 import dev.companion.hardware.speech.VoskSpeechToText
@@ -197,10 +205,43 @@ object AppModule {
     fun speechToText(@ApplicationContext context: Context, models: SpeechModelRepository): SpeechToText =
         VoskSpeechToText(models, AudioRecordPcmSource(context))
 
+    // Face-down mutes every spoken answer (F4), so the gate wraps the one shared engine.
     @Provides
     @Singleton
-    fun textToSpeech(@ApplicationContext context: Context, settings: SettingsRepository): TextToSpeech =
-        AndroidTextToSpeech(context, settings)
+    fun textToSpeech(
+        @ApplicationContext context: Context,
+        settings: SettingsRepository,
+        gestures: MotionGestures,
+        @ApplicationScope scope: CoroutineScope,
+    ): TextToSpeech = QuietAwareTextToSpeech(AndroidTextToSpeech(context, settings), gestures.quiet, scope)
+
+    // Motion gestures (F4, ADR-0012). MainActivity runs them while it is in the foreground.
+    @Provides
+    @Singleton
+    fun accelerometer(@ApplicationContext context: Context): Accelerometer = AndroidAccelerometer(context)
+
+    @Provides
+    @Singleton
+    fun notificationSilencer(@ApplicationContext context: Context): NotificationSilencer =
+        AndroidNotificationSilencer(context)
+
+    @Provides
+    @Singleton
+    fun batterySaver(@ApplicationContext context: Context): BatterySaver = AndroidBatterySaver(context)
+
+    @Provides
+    @Singleton
+    fun motionGestures(
+        accelerometer: Accelerometer,
+        silencer: NotificationSilencer,
+        batterySaver: BatterySaver,
+        settings: SettingsRepository,
+    ): MotionGestures = MotionGestures(
+        accelerometer = accelerometer,
+        silencer = silencer,
+        batterySaver = batterySaver,
+        settings = settings.settings.map { it.gestures }.distinctUntilChanged(),
+    )
 
     // One CameraX adapter: Look's ViewModel captures through the CameraPort, the viewfinder reads its preview.
     @Provides

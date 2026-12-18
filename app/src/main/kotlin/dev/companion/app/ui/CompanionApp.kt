@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,6 +21,7 @@ import dev.companion.app.ui.setup.ApiKeyScreen
 import dev.companion.app.ui.talk.TalkScreen
 import dev.companion.app.ui.theme.CompanionTheme
 import dev.companion.feature.duet.DuetPagerScreen
+import kotlinx.coroutines.flow.Flow
 
 /** Root of the launcher UI: first-run API key setup, then the walkie-talkie screen and feature cards. */
 @Composable
@@ -31,7 +33,8 @@ fun CompanionApp(viewModel: AppViewModel = viewModel()) {
                 AppViewModel.State.Loading ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 AppViewModel.State.NeedsApiKey -> ApiKeyScreen(onSaved = viewModel::refresh)
-                AppViewModel.State.Ready -> ReadyScreens(onReplaceKey = viewModel::forgetKey)
+                AppViewModel.State.Ready ->
+                    ReadyScreens(pickUps = viewModel.pickUps, onReplaceKey = viewModel::forgetKey)
             }
         }
     }
@@ -41,8 +44,13 @@ private enum class Screen { Talk, Debug, DuetPager, Look }
 
 // Minimal navigation until a home screen lands: walkie-talkie by default, Back returns to it.
 @Composable
-private fun ReadyScreens(onReplaceKey: () -> Unit) {
+private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
     var screen by rememberSaveable { mutableStateOf(Screen.Talk) }
+    // Picking the device up shows the home card (F4). Look and the debug screen keep their place:
+    // the camera is aimed by hand, and the debug screen is where gestures are tested.
+    LaunchedEffect(pickUps) {
+        pickUps.collect { if (screen != Screen.Look && screen != Screen.Debug) screen = Screen.Talk }
+    }
     when (screen) {
         Screen.Talk ->
             TalkScreen(

@@ -4,14 +4,11 @@ import dev.companion.domain.model.CameraException
 import dev.companion.domain.model.CameraPosition
 import dev.companion.domain.model.HardwareEvent
 import dev.companion.domain.model.ImageBytes
-import dev.companion.domain.model.Posture
 import dev.companion.domain.port.CameraMotor
 import dev.companion.domain.port.CameraPort
 import dev.companion.domain.port.HardwareInput
-import dev.companion.domain.port.MotionSensor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 
 /** Hardware input driven by tests: call [emit] to simulate a press. */
@@ -22,10 +19,6 @@ class FakeHardwareInput : HardwareInput {
     fun emit(event: HardwareEvent) {
         check(flow.tryEmit(event)) { "event buffer full" }
     }
-}
-
-class FakeMotionSensor(initial: Posture = Posture.STILL) : MotionSensor {
-    override val posture: MutableStateFlow<Posture> = MutableStateFlow(initial)
 }
 
 /**

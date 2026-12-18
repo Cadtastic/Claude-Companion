@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Motion gestures (F4): lying the R1 face-down mutes spoken answers and, with
+  Do Not Disturb access, silences notifications (priority only, alarms still
+  ring); picking it up after a rest returns to the home card. Accelerometer
+  sampled only while the launcher is on screen, at 5 Hz, paused in battery
+  saver; each gesture can be turned off in `config/gestures.json`. Debug
+  screen shows the live posture (ADR-0012).
 - Conversation history that survives restarts (F1, PRD FR-5): Room 3 database,
   each message sealed with AES-256-GCM under a Keystore key, 7-day and
   100-message retention by default, images not saved unless enabled,
@@ -42,6 +48,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The `MotionSensor` port is replaced by `Accelerometer`, which delivers raw
+  samples; posture detection moved to `:domain` (ADR-0012).
 - `CameraPort` gained `prepare()` and `release()` so features control when
   the camera is open. The placeholder camera was removed.
 - The R1 now runs a vanilla, de-Googled LineageOS GSI instead of the Google

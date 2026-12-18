@@ -4,7 +4,9 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.companion.domain.motion.MotionGestures
 import dev.companion.domain.port.SecretStore
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,8 +21,11 @@ private const val TAG = "Companion"
 @HiltViewModel
 class AppViewModel
 @Inject
-constructor(private val secrets: SecretStore) : ViewModel() {
+constructor(private val secrets: SecretStore, gestures: MotionGestures) : ViewModel() {
     enum class State { Loading, NeedsApiKey, Ready }
+
+    /** Picking the device up after a rest (F4): the UI returns to the home card. */
+    val pickUps: Flow<Unit> = gestures.pickUps
 
     private val mutableState = MutableStateFlow(State.Loading)
     val state: StateFlow<State> = mutableState.asStateFlow()

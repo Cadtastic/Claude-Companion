@@ -40,10 +40,10 @@ flowchart LR
 
 | Module | Type | What lives there |
 |--------|------|------------------|
-| `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, `WalkieTalkie`, sentence chunking for speech, gesture detection, fakes in `testFixtures`. |
+| `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, `WalkieTalkie`, sentence chunking for speech, button gesture and posture detection, `MotionGestures`, fakes in `testFixtures`. |
 | `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, encrypted history logic and retention, speech model download and install. |
 | `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store, Room 3 history database (Robolectric tests). |
-| `:hardware` | Android library | Key event mapping, CameraX camera adapter and camera motor, microphone capture, Vosk speech-to-text, Android text-to-speech, Duet notification listener and browser intents. |
+| `:hardware` | Android library | Key event mapping, CameraX camera adapter and camera motor, microphone capture, Vosk speech-to-text, Android text-to-speech, accelerometer, Do Not Disturb and battery saver, Duet notification listener and browser intents. |
 | `:feature-duet` | Android library | Duet approval pager screen and ViewModel (F5). |
 | `:feature-look` | Android library | Look (F2) screen and ViewModel. |
 | `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, walkie-talkie screen, debug screen, navigation. |
@@ -78,6 +78,11 @@ platform UI they need, such as the camera viewfinder (ADR-0010).
    - **Events:** the normalised events (`PttDown`, `PttLongPress`,
      `DoublePtt`, `WheelUp`, ...) from physical buttons or the on-screen
      simulator.
+   - **Gestures:** whether the accelerometer is on, the live posture
+     (`resting`, `face_down`, `moving`) and whether face-down quiet is in
+     effect. **Allow Do Not Disturb** opens the system screen that lets
+     face-down silence notifications. Pick-ups appear under **Events** as
+     `PickedUp`. Tune thresholds in `config/gestures.json`.
    - **Claude → Ping:** a short streamed round trip that checks the key.
 
 On an emulator, the volume keys stand in for the wheel and the on-screen pad

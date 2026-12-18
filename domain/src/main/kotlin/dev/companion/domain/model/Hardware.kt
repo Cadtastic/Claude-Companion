@@ -57,6 +57,3 @@ public data class KeyMap(
         public const val DEFAULT_LONG_PRESS_MS: Long = 500
     }
 }
-
-/** Device posture from the motion sensor (F4). */
-public enum class Posture { FACE_DOWN, PICKED_UP, STILL }
