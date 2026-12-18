@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Dev pager (F8): `:feature-devpager` screen (**Dev** on the walkie-talkie
+  screen). Open pull requests of configured GitHub repositories as cards with
+  their check runs and commit statuses, failing first, with a **Claude
+  session** badge for `claude/` branches. Hold PTT (or tap) to ask Claude
+  about the card; it reads the failing check's annotations and the end of its
+  job log and answers in a stateless request outside history. Fine-grained,
+  read-only token sealed with its own Keystore key and entered on the device;
+  ETag revalidation keeps polling off the rate limit. `config/devpager.json`
+  (ADR-0015, [dev-pager.md](dev-pager.md)).
 - Voice capture (F9): `:feature-capture` screen (**Note** on the
   walkie-talkie screen). Hold PTT and ramble; Claude turns it into tasks and
   notes that go to the configured sinks: an encrypted list on the device, an
