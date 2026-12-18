@@ -16,6 +16,9 @@ All notable changes to this project are documented here. The format follows
   biweekly, with the account sealed under its own Keystore key and entered on
   the device (**⚙ Settings › Debug screen › Calendar**). Configured in `config/dock.json`
   (ADR-0013, [dock.md](dock.md)).
+- Illustrated flashing walkthrough (`docs/flashing-walkthrough.md`) with a
+  tools checklist, Mermaid flow, boot-mode and troubleshooting diagrams, and
+  original SVG illustrations in `docs/assets/flashing/`.
 - Motion gestures (F4): lying the R1 face-down mutes spoken answers and, with
   Do Not Disturb access, silences notifications (priority only, alarms still
   ring); picking it up after a rest returns to the home card. Accelerometer
