@@ -25,6 +25,10 @@ public domain under the [Unlicense](../LICENSE).
   `.superpowers/`, `.claude/`). Those directories are git-ignored. If such a
   document needs to be kept, move it into `docs/`, rename it to the convention
   above and link it from [docs/README.md](README.md).
+- Diagrams are [Mermaid](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)
+  code blocks (` ```mermaid `) so GitHub renders them. No ASCII or box-drawing
+  diagrams. Quote node labels that contain punctuation, and use `<br/>` for
+  line breaks.
 - Significant design decisions get an ADR ([adr/README.md](adr/README.md)).
 - Changes that users would notice get a line in [changelog.md](changelog.md).
 

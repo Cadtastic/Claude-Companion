@@ -21,4 +21,4 @@ All notable changes to this project are documented here. The format follows
 - Duet now runs from its web client in IronFox instead of the official app
   (ADR-0007), because the app needs Google Play services and is reported to
   refuse sign-in on unlocked devices.
-- Diagrams in the README and ARD are now Mermaid.
+- Diagrams in the README and ARD are now Mermaid charts that GitHub renders.

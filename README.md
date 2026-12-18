@@ -32,13 +32,15 @@ keeps the hardware and swaps the brain for Claude:
 
 ```mermaid
 flowchart TB
-  subgraph R1["Rabbit R1: de-Googled Android 14 GSI"]
-    L["Claude Companion launcher (this repo)<br/>PTT, wheel, camera, sensors<br/>Home cards, voice, vision"]
-    B["Hardened browser (IronFox)<br/>Claude Duet at claude.ai/duet"]
-    L -- "opens via intent" --> B
-  end
-  L -- "HTTPS, your API key" --> API["Claude API"]
-  B -- "HTTPS" --> Cloud["Anthropic cloud (Duet)"]
+    subgraph R1["Rabbit R1 (de-Googled Android 14 GSI)"]
+        HW["PTT · wheel · camera · sensors"]
+        L["Claude Companion launcher<br/>(this repo)<br/>home cards, voice, vision"]
+        BR["Hardened browser (IronFox)<br/>Claude Duet at claude.ai/duet"]
+        HW --> L
+        L -- "opens via intent,<br/>reads notifications" --> BR
+    end
+    L -- HTTPS --> API["Claude API<br/>(your key)"]
+    BR -- HTTPS --> DUET["Anthropic cloud<br/>(Duet)"]
 ```
 
 ## Planned features
