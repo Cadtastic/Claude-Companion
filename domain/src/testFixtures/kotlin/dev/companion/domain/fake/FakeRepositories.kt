@@ -1,6 +1,7 @@
 package dev.companion.domain.fake
 
 import dev.companion.domain.model.Button
+import dev.companion.domain.model.CameraSettings
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.Conversation
 import dev.companion.domain.model.DuetInbox
@@ -8,6 +9,7 @@ import dev.companion.domain.model.DuetResult
 import dev.companion.domain.model.DuetTarget
 import dev.companion.domain.model.Integrations
 import dev.companion.domain.model.KeyMap
+import dev.companion.domain.model.LookSettings
 import dev.companion.domain.model.Message
 import dev.companion.domain.model.Mode
 import dev.companion.domain.model.NotificationAccess
@@ -104,6 +106,8 @@ fun testSettings(
             Mode(id = "deep", name = "Deep", model = "test-model-deep", systemPrompt = "Think carefully."),
         ),
     defaultModeId: String = "quick",
+    camera: CameraSettings = CameraSettings(),
+    look: LookSettings = LookSettings(),
 ): CompanionSettings = CompanionSettings(
     keyMap =
     KeyMap(
@@ -122,4 +126,6 @@ fun testSettings(
         duetUrl = "https://duet.example",
         duetNotificationOrigin = "duet.example",
     ),
+    camera = camera,
+    look = look,
 )

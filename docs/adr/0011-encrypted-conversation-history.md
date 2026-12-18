@@ -1,4 +1,4 @@
-# ADR-0010: Encrypted, short-lived conversation history
+# ADR-0011: Encrypted, short-lived conversation history
 
 - **Status:** Accepted
 - **Date:** 2026-12-18

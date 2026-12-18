@@ -44,7 +44,12 @@ import dev.companion.domain.model.TalkPhase
  * Double-press PTT (or tap Duet) for the Duet pager.
  */
 @Composable
-fun TalkScreen(onOpenDebug: () -> Unit, onOpenDuetPager: () -> Unit, viewModel: TalkViewModel = viewModel()) {
+fun TalkScreen(
+    onOpenDebug: () -> Unit,
+    onOpenDuetPager: () -> Unit,
+    onOpenLook: () -> Unit,
+    viewModel: TalkViewModel = viewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val model by viewModel.model.collectAsStateWithLifecycle()
 
@@ -66,6 +71,7 @@ fun TalkScreen(onOpenDebug: () -> Unit, onOpenDuetPager: () -> Unit, viewModel: 
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
+            TextButton(onClick = onOpenLook) { Text("Look") }
             TextButton(onClick = onOpenDuetPager) { Text("Duet") }
             TextButton(onClick = onOpenDebug) { Text("Debug") }
         }

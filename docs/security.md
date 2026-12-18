@@ -97,7 +97,7 @@ in this repo assume all of them.
 - History is encrypted per message with a Keystore key that never leaves the
   device, so a copied database or flash dump of the file is unreadable on
   its own. Someone who can run code on your unlocked R1 can still read it;
-  short retention limits what they get ([ADR-0010](adr/0010-encrypted-conversation-history.md)).
+  short retention limits what they get ([ADR-0011](adr/0011-encrypted-conversation-history.md)).
 
 ### Claude credentials
 

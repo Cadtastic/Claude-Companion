@@ -24,6 +24,7 @@ import dev.companion.domain.duet.DuetPager
 import dev.companion.domain.hardware.GestureHardwareInput
 import dev.companion.domain.hardware.SimulatedButtonSource
 import dev.companion.domain.model.CompanionSettings
+import dev.companion.domain.port.CameraMotor
 import dev.companion.domain.port.CameraPort
 import dev.companion.domain.port.ConversationRepository
 import dev.companion.domain.port.DuetBridge
@@ -36,8 +37,11 @@ import dev.companion.domain.port.SpeechModelRepository
 import dev.companion.domain.port.SpeechToText
 import dev.companion.domain.port.TextToSpeech
 import dev.companion.domain.usecase.AskClaude
+import dev.companion.domain.usecase.DescribeImage
+import dev.companion.feature.look.LookViewModel
 import dev.companion.hardware.AndroidKeyInputSource
-import dev.companion.hardware.PlaceholderCameraPort
+import dev.companion.hardware.camera.CameraXCameraPort
+import dev.companion.hardware.camera.SysfsCameraMotor
 import dev.companion.hardware.duet.AndroidDuetBridge
 import dev.companion.hardware.duet.AndroidDuetNotificationCenter
 import dev.companion.hardware.speech.AndroidTextToSpeech
@@ -50,6 +54,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
@@ -122,7 +127,7 @@ object AppModule {
     )
 
     /**
-     * Encrypted on-device history (ADR-0010), or memory only while `history.persist` is off.
+     * Encrypted on-device history (ADR-0011), or memory only while `history.persist` is off.
      * Retention runs for the life of the process, since a launcher rarely restarts.
      */
     @Provides
@@ -197,10 +202,32 @@ object AppModule {
     fun textToSpeech(@ApplicationContext context: Context, settings: SettingsRepository): TextToSpeech =
         AndroidTextToSpeech(context, settings)
 
-    // Placeholder until the CameraX adapter lands with F2 (M4).
+    // One CameraX adapter: Look's ViewModel captures through the CameraPort, the viewfinder reads its preview.
     @Provides
     @Singleton
-    fun cameraPort(): CameraPort = PlaceholderCameraPort()
+    fun cameraXCameraPort(@ApplicationContext context: Context, settings: SettingsRepository): CameraXCameraPort =
+        CameraXCameraPort(context, settings.settings.map { it.camera }.distinctUntilChanged())
+
+    @Provides
+    fun cameraPort(camera: CameraXCameraPort): CameraPort = camera
+
+    @Provides
+    @Singleton
+    fun cameraMotor(settings: SettingsRepository): CameraMotor =
+        SysfsCameraMotor(settings.settings.map { it.camera.motor })
+
+    @Provides
+    fun describeImage(askClaude: AskClaude): DescribeImage = DescribeImage(askClaude)
+
+    // Built here rather than with @HiltViewModel so :feature-look needs no DI framework (ADR-0010).
+    @Provides
+    fun lookViewModel(
+        camera: CameraPort,
+        motor: CameraMotor,
+        hardware: HardwareInput,
+        settings: SettingsRepository,
+        describeImage: DescribeImage,
+    ): LookViewModel = LookViewModel(camera, motor, hardware, settings, describeImage)
 
     // Duet pager (F5, ADR-0007).
     @Provides

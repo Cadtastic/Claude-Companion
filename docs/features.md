@@ -26,8 +26,22 @@ them into notes.
 
 - **Acceptance:** capture happens on PTT down; image and question sent
   together; result readable on the small screen.
-- **Open:** where document-mode notes go (see F9 targets); camera rotation needs
-  root.
+- **Status:** implemented (ADR-0010). Open the Look card with **Look** on the
+  walkie-talkie screen (or from the debug screen). The wheel picks a question while aiming (defaults: "What is this?"
+  and "Read it"), PTT down takes the photo, PTT up sends it, and the answer
+  streams over the viewfinder. Once answered, the wheel scrolls the answer and
+  a wheel press goes back to aiming. A PTT press during an answer starts a new
+  one. Questions, model and camera are configured in `config/look.json` and
+  `config/camera.json` ([configuration](configuration.md#camera)).
+- **Rotating camera:** the R1's camera sits on a motor. Look tries to raise
+  it on open and stow it on close through the motor's sysfs node, which only
+  works if the launcher may write that node (normally needs root, which the
+  hardening baseline leaves off). Otherwise the camera stays where it is and
+  you aim the R1. If the picture comes out sideways or upside down, set
+  `extraRotationDegrees`.
+- **Open:** spoken questions arrive with speech-to-text (F1); document mode and
+  where its notes go (see F9 targets); whether the GSI leaves the camera
+  facing out or down (first device test).
 
 ## F3. Mode dial (P1)
 

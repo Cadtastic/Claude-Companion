@@ -9,7 +9,7 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 
 /**
- * Conversation history (ADR-0010). Schemas are exported to `data-android/schemas`
+ * Conversation history (ADR-0011). Schemas are exported to `data-android/schemas`
  * and committed; every version bump needs a migration in [HistoryMigrations]
  * and passes `HistoryDatabaseMigrationTest`.
  */

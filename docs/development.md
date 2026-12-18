@@ -28,6 +28,8 @@ How to build, test and run the launcher. For repo rules see
 flowchart LR
     app[":app"] --> dataAndroid[":data-android"]
     app --> hardware[":hardware"]
+    app --> look[":feature-look"]
+    look --> domain
     app --> data[":data"]
     app --> featureDuet[":feature-duet"]
     featureDuet --> domain
@@ -41,12 +43,14 @@ flowchart LR
 | `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, `WalkieTalkie`, sentence chunking for speech, gesture detection, fakes in `testFixtures`. |
 | `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, encrypted history logic and retention, speech model download and install. |
 | `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store, Room 3 history database (Robolectric tests). |
-| `:hardware` | Android library | Key event mapping, placeholder camera, microphone capture, Vosk speech-to-text, Android text-to-speech, Duet notification listener and browser intents. |
+| `:hardware` | Android library | Key event mapping, CameraX camera adapter and camera motor, microphone capture, Vosk speech-to-text, Android text-to-speech, Duet notification listener and browser intents. |
 | `:feature-duet` | Android library | Duet approval pager screen and ViewModel (F5). |
+| `:feature-look` | Android library | Look (F2) screen and ViewModel. |
 | `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, walkie-talkie screen, debug screen, navigation. |
 
-Features (F1 onward) arrive as `:feature-*` modules that depend on `:domain`
-only.
+Features arrive as `:feature-*` modules that depend on `:domain` only.
+`:app` builds their ViewModels from the Hilt graph and passes in any
+platform UI they need, such as the camera viewfinder (ADR-0010).
 
 ## First run
 

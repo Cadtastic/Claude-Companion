@@ -1,11 +1,16 @@
 package dev.companion.data.config
 
 import dev.companion.domain.model.Button
+import dev.companion.domain.model.CameraLens
+import dev.companion.domain.model.CameraMotorSettings
+import dev.companion.domain.model.CameraSettings
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.Effort
 import dev.companion.domain.model.HistorySettings
 import dev.companion.domain.model.Integrations
 import dev.companion.domain.model.KeyMap
+import dev.companion.domain.model.LookPrompt
+import dev.companion.domain.model.LookSettings
 import dev.companion.domain.model.Mode
 import dev.companion.domain.model.SpeechSettings
 import dev.companion.domain.model.SttEngine
@@ -55,6 +60,8 @@ public object SettingsMerger {
         integrations = overlayIntegrations(base.integrations, top.integrations),
         history = overlayHistory(base.history, top.history),
         speech = overlaySpeech(base.speech, top.speech),
+        camera = overlayCamera(base.camera, top.camera),
+        look = overlayLook(base.look, top.look),
     )
 
     private fun overlaySpeech(base: SpeechLayer?, top: SpeechLayer?): SpeechLayer? {
@@ -109,6 +116,31 @@ public object SettingsMerger {
         )
     }
 
+    private fun overlayCamera(base: CameraLayer?, top: CameraLayer?): CameraLayer? {
+        if (base == null || top == null) return top ?: base
+        return CameraLayer(
+            lens = top.lens ?: base.lens,
+            extraRotationDegrees = top.extraRotationDegrees ?: base.extraRotationDegrees,
+            maxLongEdgePx = top.maxLongEdgePx ?: base.maxLongEdgePx,
+            jpegQuality = top.jpegQuality ?: base.jpegQuality,
+            motor = overlayMotor(base.motor, top.motor),
+        )
+    }
+
+    private fun overlayMotor(base: CameraMotorLayer?, top: CameraMotorLayer?): CameraMotorLayer? {
+        if (base == null || top == null) return top ?: base
+        return CameraMotorLayer(
+            sysfsPath = top.sysfsPath ?: base.sysfsPath,
+            raisedValue = top.raisedValue ?: base.raisedValue,
+            stowedValue = top.stowedValue ?: base.stowedValue,
+        )
+    }
+
+    private fun overlayLook(base: LookLayer?, top: LookLayer?): LookLayer? {
+        if (base == null || top == null) return top ?: base
+        return LookLayer(modeId = top.modeId ?: base.modeId, prompts = top.prompts ?: base.prompts)
+    }
+
     private fun SettingsLayer.toSettings(): CompanionSettings {
         val keyMapLayer = keyMap ?: KeyMapLayer()
         val modeConfigs = modes?.modes.orEmpty()
@@ -138,6 +170,8 @@ public object SettingsMerger {
             ),
             history = (history ?: HistoryLayer()).toHistorySettings(),
             speech = (speech ?: SpeechLayer()).toSpeechSettings(),
+            camera = (camera ?: CameraLayer()).toCameraSettings(),
+            look = (look ?: LookLayer()).toLookSettings(),
         )
     }
 
@@ -167,6 +201,36 @@ public object SettingsMerger {
                     it.name.lowercase()
                 }})",
             )
+
+    private fun CameraLayer.toCameraSettings(): CameraSettings = CameraSettings(
+        lens = lens?.let(::parseLens) ?: CameraLens.AUTO,
+        extraRotationDegrees = extraRotationDegrees ?: 0,
+        maxLongEdgePx = maxLongEdgePx ?: CameraSettings.DEFAULT_MAX_LONG_EDGE_PX,
+        jpegQuality = jpegQuality ?: CameraSettings.DEFAULT_JPEG_QUALITY,
+        motor = motor?.toMotorSettings(),
+    )
+
+    /** An absent or empty sysfs path means "no motor control". */
+    private fun CameraMotorLayer.toMotorSettings(): CameraMotorSettings? {
+        val path = sysfsPath?.trim().orEmpty()
+        if (path.isEmpty()) return null
+        return CameraMotorSettings(
+            sysfsPath = path,
+            raisedValue = raisedValue.orEmpty().trim(),
+            stowedValue = stowedValue.orEmpty().trim(),
+        )
+    }
+
+    private fun LookLayer.toLookSettings(): LookSettings = LookSettings(
+        prompts = prompts?.map { LookPrompt(it.id, it.label, it.question) } ?: LookSettings.DEFAULT_PROMPTS,
+        modeId = modeId?.trim()?.takeIf { it.isNotEmpty() },
+    )
+
+    private fun parseLens(value: String): CameraLens {
+        val expected = CameraLens.entries.joinToString { it.name.lowercase() }
+        return CameraLens.entries.firstOrNull { it.name.equals(value.trim(), ignoreCase = true) }
+            ?: throw IllegalArgumentException("unknown camera lens '$value' (expected one of $expected)")
+    }
 
     private fun KeyBinding?.keyCodeOrNull(): String? =
         this?.keyCode?.trim()?.takeUnless { it.isEmpty() || it == KeyMapLayer.UNMAPPED }

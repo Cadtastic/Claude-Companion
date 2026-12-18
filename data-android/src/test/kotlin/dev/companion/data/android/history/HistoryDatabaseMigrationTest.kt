@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Guards the committed schemas in `data-android/schemas` (ADR-0010): the
+ * Guards the committed schemas in `data-android/schemas` (ADR-0011): the
  * exported schema must match the code, and every older version must migrate
  * to the current one without losing data.
  */

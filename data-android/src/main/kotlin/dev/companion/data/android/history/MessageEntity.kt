@@ -7,7 +7,7 @@ import androidx.room3.PrimaryKey
 
 /**
  * One saved message. Only routing metadata is in the clear; [payload] is
- * AES-GCM ciphertext (ADR-0010). Changing this class changes the schema:
+ * AES-GCM ciphertext (ADR-0011). Changing this class changes the schema:
  * bump [HistoryDatabase.VERSION] and add a migration.
  */
 @Entity(

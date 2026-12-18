@@ -12,7 +12,13 @@ All notable changes to this project are documented here. The format follows
   each message sealed with AES-256-GCM under a Keystore key, 7-day and
   100-message retention by default, images not saved unless enabled,
   configurable in `config/history.json`, exported schemas with migration
-  tests (ADR-0010).
+  tests (ADR-0011).
+- Look (F2): `:feature-look` card with a live viewfinder; PTT down takes a
+  photo, PTT up asks the selected question, and the answer streams over the
+  picture. CameraX adapter with configurable lens, rotation correction and
+  downscaling for Claude vision; optional motor control for the R1's rotating
+  camera; `DescribeImage` use case; `config/camera.json` and
+  `config/look.json` (ADR-0010).
 - Walkie-talkie (F1): hold PTT, speak, release; the answer streams on screen
   and is read aloud sentence by sentence. A new press interrupts. Speech is
   recognised on the device with Vosk, using a model downloaded on first run
@@ -36,6 +42,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `CameraPort` gained `prepare()` and `release()` so features control when
+  the camera is open. The placeholder camera was removed.
 - The R1 now runs a vanilla, de-Googled LineageOS GSI instead of the Google
   apps build (ADR-0006).
 - Duet now runs from its web client in IronFox instead of the official app

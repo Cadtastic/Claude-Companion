@@ -135,7 +135,7 @@ talk screen opens. Allow it "while using the app".
 `config/history.json` controls how much conversation history the launcher
 keeps. The R1 is a low-trust device ([security.md](security.md)), so the
 defaults keep little. History is encrypted on the device with a Keystore key
-and never leaves it ([ADR-0010](adr/0010-encrypted-conversation-history.md)).
+and never leaves it ([ADR-0011](adr/0011-encrypted-conversation-history.md)).
 
 ```json
 {
@@ -177,6 +177,52 @@ Set in `config/integrations.json` (`duetBrowserPackage`, `duetUrl`,
 | Proxy base URL | empty (direct API) | F10, see ADR-0004. |
 | Voice capture target | none | F9 |
 | Calendar source | device calendar | F6 |
+
+## Camera
+
+`config/camera.json` configures the camera used by Look (F2, ADR-0010).
+
+```json
+{
+  "lens": "auto",
+  "extraRotationDegrees": 0,
+  "maxLongEdgePx": 1568,
+  "jpegQuality": 85,
+  "motor": {
+    "sysfsPath": "/sys/devices/platform/step_motor_ms35774/orientation",
+    "raisedValue": "180",
+    "stowedValue": "90"
+  }
+}
+```
+
+| Setting | Default | Notes |
+|---------|---------|-------|
+| `lens` | `auto` | `auto` (back, else front, else any camera), `back` or `front`. |
+| `extraRotationDegrees` | `0` | Clockwise correction, `0`/`90`/`180`/`270`, for a rotating module whose picture comes out turned. |
+| `maxLongEdgePx` | `1568` | Long edge of the photo sent to Claude, 200 to 2576. Raise towards 2576 for small print on models with high-resolution vision; larger costs more tokens and upload time. |
+| `jpegQuality` | `85` | 1 to 100. |
+| `motor.sysfsPath` | R1 motor node | Empty turns motor control off. Must be under `/sys/`. The launcher never runs `su`; it only writes the node if your setup allows it. |
+| `motor.raisedValue` / `stowedValue` | `180` / `90` | Values written to face out and to stow (point down). |
+
+## Look
+
+`config/look.json` sets the questions the wheel cycles through on the Look
+card, and which mode answers them.
+
+```json
+{
+  "modeId": "",
+  "prompts": [
+    { "id": "describe", "label": "What is this?", "question": "What am I looking at? Answer in two or three sentences." },
+    { "id": "read", "label": "Read it", "question": "Read out all the text you can see, exactly as written." }
+  ]
+}
+```
+
+- `modeId` names a mode from `modes.json`; empty uses the default mode.
+- A layer that lists `prompts` replaces the whole list. `label` is what the
+  card shows; `question` is what Claude receives with the photo.
 
 ## Privacy checklist for forkers
 
