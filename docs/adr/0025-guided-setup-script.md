@@ -1,4 +1,4 @@
-# ADR-0020: A guided setup script in Python
+# ADR-0025: A guided setup script in Python
 
 - **Status:** Accepted
 - **Date:** 2026-12-18

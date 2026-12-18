@@ -42,7 +42,10 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenDebug: () -> Unit,
     onOpenReminders: () -> Unit,
+    onOpenGuard: () -> Unit,
     onOpenTools: () -> Unit,
+    onOpenCameraReport: () -> Unit,
+    onOpenRoomCheck: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val dial by viewModel.dial.collectAsStateWithLifecycle()
@@ -81,12 +84,36 @@ fun SettingsScreen(
             TextButton(onClick = onOpenReminders) { Text("Places and reminders") }
         }
 
+        Section("Security guard") {
+            Text(
+                "One switch for the battery-heavy privacy and security features, with auto off at home.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenGuard) { Text("Security guard") }
+        }
+
+        Section("Room check") {
+            Text(
+                "Look for hidden cameras and fake Wi-Fi in a hotel room or rental.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenRoomCheck) { Text("Check this room") }
+        }
+
         Section("Your tools") {
             Text(
                 "Let Claude use your own MCP servers, such as home automation.",
                 style = MaterialTheme.typography.bodySmall,
             )
             TextButton(onClick = onOpenTools) { Text("Set up tools") }
+        }
+
+        Section("Report a camera") {
+            Text(
+                "Photograph a surveillance camera or plate reader and add it to OpenStreetMap as a public note.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenCameraReport) { Text("Report a camera") }
         }
 
         Section("Developer") {

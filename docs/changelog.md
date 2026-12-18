@@ -8,7 +8,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- Setup script (`scripts/r1-setup`, ADR-0020,
+- Security guard (F12, ADR-0020): one switch (off, on, auto) for the
+  battery-heavy privacy and security features, under **⚙ Settings ›
+  Security guard**. Auto pauses them at home, recognised by home Wi-Fi, a
+  home Bluetooth device or a marked place, all sealed on the device. The
+  critical battery tier pauses the guard. Features join through
+  `GuardedFeature`; `config/guard.json` tunes timings and per-feature
+  switches ([guard.md](guard.md)).
+- Report a camera (F15, ADR-0021): `:feature-camerareport` screen
+  (**⚙ Settings › Report a camera**). Photograph a surveillance camera or
+  ALPR; Claude classifies the photo into closed sets; the draft OpenStreetMap
+  note is shown exactly as it would be posted, with suggested tags, open
+  camera notes nearby and a disclosure line. Unsure answers need the
+  person's own words; a rough fix blocks posting; posting needs a wheel press
+  and a PTT confirmation. Anonymous notes, no photo upload, Claude never gets
+  the location. `config/camerareport.json`
+  ([camera-report.md](camera-report.md)).
+- Hotel room check (F18, ADR-0024): **⚙ Settings › Room check** scans
+  nearby Wi-Fi and listens for mDNS and SSDP on the joined network, flags
+  camera makers' access points, camera set-up hotspots, devices offering
+  video and look-alike networks, and has Claude explain the findings
+  without sending addresses. Lists of makers and patterns live in
+  `config/roomcheck.json`.
+- Setup script (`scripts/r1-setup`, ADR-0025,
   [setup-script.md](setup-script.md)): one resumable tool for the stock
   backup, bootloader unlock, GSI flash, first-boot settings, security and
   battery hardening and app installs. Dry-run mode, typed confirmation

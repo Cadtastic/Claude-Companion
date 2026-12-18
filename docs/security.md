@@ -127,6 +127,17 @@ debugging) and lists the rest for you to do by hand.
   are not in backups. Claude sees place names, never coordinates, and no
   geocoding service is used ([ADR-0017](adr/0017-location-reminders.md)).
 
+### Report a camera
+
+- A posted note is public and shows that someone stood there at that time.
+  Nothing is posted without your confirmation of the exact text. See
+  [camera-report.md](camera-report.md#privacy).
+- Claude sees the photo but not the location; OpenStreetMap gets an area
+  around you when you move to post, then the point and text on confirm, and
+  the device's IP address, but not the photo. Notes
+  are anonymous, and nothing is kept on the device
+  ([ADR-0021](adr/0021-report-a-camera-to-openstreetmap.md)).
+
 ### Your tools
 
 - [ ] Give each tool server a token of its own, with the least access your

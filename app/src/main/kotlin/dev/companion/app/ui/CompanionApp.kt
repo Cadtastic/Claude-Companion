@@ -16,11 +16,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.companion.app.ui.camerareport.CameraReportRoute
 import dev.companion.app.ui.capture.CaptureRoute
 import dev.companion.app.ui.debug.DebugScreen
 import dev.companion.app.ui.dock.DockActivationViewModel
+import dev.companion.app.ui.guard.GuardRoute
 import dev.companion.app.ui.look.LookRoute
 import dev.companion.app.ui.reminders.RemindersRoute
+import dev.companion.app.ui.roomcheck.RoomCheckRoute
 import dev.companion.app.ui.settings.SettingsScreen
 import dev.companion.app.ui.setup.ApiKeyScreen
 import dev.companion.app.ui.setup.CalendarSetupScreen
@@ -63,15 +66,18 @@ private enum class Screen {
     Dock,
     CalendarSetup,
     Reminders,
+    Guard,
     ToolsSetup,
     DevPager,
     DevPagerSetup,
+    CameraReport,
+    RoomCheck,
 }
 
 /**
  * Screens a pick-up never leaves: Look is aimed by hand, Capture and Reminders may be mid-request, Debug tests
  * gestures, the dock already is the glanceable brief, setup pages may be mid-entry and the dev pager may be
- * mid-question.
+ * mid-question; a room check may be mid-scan.
  */
 private val STAY_ON_PICK_UP =
     setOf(
@@ -81,9 +87,12 @@ private val STAY_ON_PICK_UP =
         Screen.Dock,
         Screen.CalendarSetup,
         Screen.Reminders,
+        Screen.Guard,
         Screen.ToolsSetup,
         Screen.DevPager,
         Screen.DevPagerSetup,
+        Screen.CameraReport,
+        Screen.RoomCheck,
     )
 
 // Minimal navigation until a home screen lands: walkie-talkie by default, Back returns to it.
@@ -133,7 +142,10 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 onBack = { screen = Screen.Talk },
                 onOpenDebug = { screen = Screen.Debug },
                 onOpenReminders = { screen = Screen.Reminders },
+                onOpenGuard = { screen = Screen.Guard },
                 onOpenTools = { screen = Screen.ToolsSetup },
+                onOpenCameraReport = { screen = Screen.CameraReport },
+                onOpenRoomCheck = { screen = Screen.RoomCheck },
             )
         }
         Screen.Debug -> {
@@ -200,6 +212,18 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         Screen.Reminders -> {
             BackHandler { screen = Screen.Settings }
             RemindersRoute(onBack = { screen = Screen.Settings })
+        }
+        Screen.Guard -> {
+            BackHandler { screen = Screen.Settings }
+            GuardRoute(onBack = { screen = Screen.Settings })
+        }
+        Screen.CameraReport -> {
+            BackHandler { screen = Screen.Settings }
+            CameraReportRoute(onBack = { screen = Screen.Settings })
+        }
+        Screen.RoomCheck -> {
+            BackHandler { screen = Screen.Settings }
+            RoomCheckRoute(onBack = { screen = Screen.Settings })
         }
     }
 }

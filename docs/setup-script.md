@@ -5,7 +5,7 @@ parts of the [hardening](security.md) and [battery](battery.md) checklists
 that a computer can do: tool checks, verified downloads, the stock backup,
 the bootloader unlock, the flash, first-boot settings and app installs. It
 stops and tells you what to do wherever a person is needed. The decisions
-behind it are in [ADR-0020](adr/0020-guided-setup-script.md).
+behind it are in [ADR-0025](adr/0025-guided-setup-script.md).
 
 > ⚠️ **Not yet run against a real R1.** The logic is covered by unit tests and
 > dry runs on Windows, macOS and Linux, but the device commands come from the

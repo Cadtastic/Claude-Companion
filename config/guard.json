@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "pauseWhenCritical": true,
+  "pauseInSaver": false,
+  "homeRadiusMeters": 150,
+  "exitHysteresisMeters": 50,
+  "maxFixAccuracyMeters": 200,
+  "homeCheckIntervalMs": 300000,
+  "awayGraceMs": 120000,
+  "features": {}
+}

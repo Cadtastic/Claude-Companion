@@ -10,8 +10,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import dev.companion.app.guard.GuardService
 import dev.companion.app.reminders.LocationReminderService
 import dev.companion.app.ui.CompanionApp
+import dev.companion.domain.guard.GuardRuntime
 import dev.companion.domain.model.LocationStatus
 import dev.companion.domain.motion.MotionGestures
 import dev.companion.domain.port.LocationSource
@@ -40,6 +42,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var location: LocationSource
 
+    @Inject
+    lateinit var guard: GuardRuntime
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -56,6 +61,17 @@ class MainActivity : ComponentActivity() {
                     needed && status == LocationStatus.READY
                 }.distinctUntilChanged().collect { ready ->
                     if (ready) LocationReminderService.start(this@MainActivity)
+                }
+            }
+        }
+        // Security guard (F12): the same rule. It runs while the switch is on, a guarded feature exists and
+        // location is allowed; the service stops itself when the switch goes off (ADR-0020).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(guard.needed, location.statusChanges()) { needed, status ->
+                    needed && status == LocationStatus.READY
+                }.distinctUntilChanged().collect { ready ->
+                    if (ready) GuardService.start(this@MainActivity)
                 }
             }
         }

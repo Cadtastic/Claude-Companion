@@ -2,7 +2,7 @@
 
 Feature catalogue with behaviour, acceptance criteria and open questions.
 IDs match the [PRD](prd.md). Priorities: P0 = v1, P1 = v2 first wave,
-P2 = v2 second wave (see [roadmap](roadmap.md)).
+P2 = v2 second wave, P3 = v3 privacy and safety (see [roadmap](roadmap.md)).
 
 ## F1. Walkie-talkie Claude (P0)
 
@@ -216,3 +216,58 @@ on the device.
 - **Open:** device test of providers, time to first fix and battery drain;
   a shortcut from the walkie-talkie screen; editing a place's radius on the
   device.
+
+## F12. Security guard (P3)
+
+One master switch (off, on, auto) for the battery-heavy privacy and security
+features, pausing them at home.
+
+- **Acceptance:** one switch turns every guarded feature on or off; auto mode
+  pauses them at home and resumes them on leaving without user action; home
+  can be set by place, Wi-Fi or Bluetooth and never leaves the device; a
+  nearly empty battery pauses the guard.
+- **Status:** implemented (ADR-0020, [guard.md](guard.md)). **⚙ Settings ›
+  Security guard**. Home Wi-Fi and Bluetooth are checked for free; a home
+  place adds a low-power fix every 5 minutes only when needed. Features
+  join by binding a `GuardedFeature`. Tuning in `config/guard.json`.
+- **Open:** device test of the Wi-Fi name, Bluetooth broadcasts and battery
+  cost; NFC is impossible on the R1 (no NFC chip). No guarded feature exists
+  yet: F13 and F14 are the first.
+
+## F15. Report a camera (P3)
+
+Photograph a surveillance camera, especially a licence plate reader (ALPR);
+Claude says what it is; the person posts a public OpenStreetMap note at
+their location, so mappers can add it to the map.
+
+- **Acceptance:** nothing is posted without a deliberate confirmation of the
+  exact text shown; Claude never gets the location and OpenStreetMap never
+  gets the photo; unsure answers need the person's own words; a rough or
+  missing fix blocks posting; open camera notes nearby are shown first; no
+  account or personal detail in the repo or the request.
+- **Status:** implemented (ADR-0021, [camera-report.md](camera-report.md)).
+  Open **⚙ Settings › Report a camera**, hold PTT to photograph, hold PTT
+  again to add your words, press the wheel and then PTT to post. Notes are
+  anonymous. Tuning in `config/camerareport.json`.
+- **Open:** device test of camera and GPS accuracy at street distance; a
+  signed-in mode (OAuth 2) for moderation zones; a shortcut from Look; the
+  compass heading as a `camera:direction` hint.
+
+## F18. Hotel room check (P3)
+
+Check a hotel room or rental for likely hidden cameras and for fake Wi-Fi
+that copies the hotel's network, then hear Claude explain what was found.
+
+- **Acceptance:** one press runs the check in under 15 s; it stays
+  passive (an ordinary Wi-Fi scan and the standard multicast discovery any
+  phone sends; no port scans, no connections to devices); findings show strongest first
+  with their reasons; Claude's explanation never receives MAC or IP
+  addresses, and network names only when allowed; nothing keeps running
+  after the check.
+- **Status:** implemented (ADR-0024, [roomcheck.md](roomcheck.md)).
+  **⚙ Settings › Room check**, then PTT or **Check this room**. Flags
+  camera makers' access points, camera set-up hotspots, devices on the
+  joined network that offer video or call themselves cameras, and
+  look-alike networks. Lists and patterns in `config/roomcheck.json`.
+- **Open:** device test of scan results and multicast on the GSI; hotel
+  networks that isolate clients; ONVIF WS-Discovery listening.

@@ -1,0 +1,199 @@
+{
+  "listenMs": 6000,
+  "wifiScanTimeoutMs": 10000,
+  "sendDiscoveryQueries": true,
+  "explainWithClaude": true,
+  "shareNamesWithClaude": false,
+  "modeId": null,
+  "maxTokens": 700,
+  "nearSignalDbm": -55,
+  "videoServiceTypes": [
+    "_rtsp._tcp",
+    "_axis-video._tcp",
+    "_psia._tcp"
+  ],
+  "namePatterns": [
+    {
+      "label": "EZVIZ camera set-up hotspot",
+      "regex": "^EZVIZ_",
+      "confidence": "strong"
+    },
+    {
+      "label": "V380 camera set-up hotspot",
+      "regex": "^MV[0-9]{6,}$",
+      "confidence": "strong"
+    },
+    {
+      "label": "calls itself an IP camera",
+      "regex": "ip[ _-]?cam(era)?|network[ _-]?camera|netcam|onvif",
+      "confidence": "strong"
+    },
+    {
+      "label": "Smart Life (Tuya) set-up hotspot",
+      "regex": "^SmartLife-",
+      "confidence": "weak"
+    },
+    {
+      "label": "camera word in the name",
+      "regex": "camera|webcam|spycam|(^|[^a-z])(cam|ipc)([^a-z]|$)",
+      "confidence": "weak"
+    },
+    {
+      "label": "video recorder (DVR or NVR)",
+      "regex": "(^|[^a-z])(nvr|dvr)([^a-z]|$)",
+      "confidence": "weak"
+    },
+    {
+      "label": "camera brand in the name",
+      "regex": "hikvision|dahua|ezviz|reolink|amcrest|wyze|foscam|imou|lorex|swann|vivotek|v380",
+      "confidence": "weak"
+    }
+  ],
+  "vendors": [
+    {
+      "name": "Hikvision",
+      "confidence": "strong",
+      "ouis": ["04:03:12", "08:54:11", "08:a1:89", "08:cc:81", "0c:75:d2", "10:12:fb", "18:68:cb", "18:80:25", "24:0f:9b", "24:28:fd", "24:32:ae", "24:48:45", "24:b1:05", "28:57:be", "2c:a5:9c", "34:09:62", "3c:1b:f8", "40:ac:bf", "44:19:b6", "44:47:cc", "44:a6:42", "4c:62:df", "4c:bd:8f", "4c:f5:dc", "50:e5:38", "54:8c:81", "54:c4:15", "58:03:fb", "58:50:ed", "5c:34:5b", "64:db:8b", "68:6d:bc", "74:3f:c2", "80:7c:62", "80:be:af", "80:f5:ae", "84:9a:40", "8c:e7:48", "94:e1:ac", "98:8b:0a", "98:9d:e5", "98:df:82", "98:f1:12", "a0:ff:0c", "a4:14:37", "a4:d5:c2", "ac:b9:2f", "ac:cb:51", "b4:a3:82", "bc:5e:33", "bc:9b:5e", "bc:ad:28", "bc:ba:c2", "c0:51:7e", "c0:56:e3", "c0:6d:ed", "c4:2f:90", "d4:e8:53", "dc:07:f8", "dc:d2:6a", "e0:ba:ad", "e0:ca:3c", "e0:df:13", "e8:a0:ed", "ec:a9:71", "ec:c8:9c", "f8:4d:fc", "fc:9f:fd"]
+    },
+    {
+      "name": "Dahua",
+      "confidence": "strong",
+      "ouis": ["08:ed:ed", "14:a7:8b", "24:52:6a", "38:af:29", "3c:e3:6b", "3c:ef:8c", "4c:11:bf", "5c:f5:1a", "64:fd:29", "6c:1c:71", "74:c9:29", "8c:e9:b4", "90:02:a9", "98:f9:cc", "9c:14:63", "a0:bd:1d", "b4:4c:3b", "bc:32:5f", "c0:39:5a", "c4:aa:c4", "d4:43:0e", "e0:2e:fe", "e0:50:8b", "e4:24:6c", "f4:b1:c2", "f8:ce:07", "fc:5f:49", "fc:b6:9d"]
+    },
+    {
+      "name": "EZVIZ",
+      "confidence": "strong",
+      "ouis": ["20:bb:bc", "54:d6:0d", "58:8f:cf", "64:f2:fb", "78:a6:a0", "78:c1:ae", "ec:97:e0"]
+    },
+    {
+      "name": "Uniview",
+      "confidence": "strong",
+      "ouis": ["48:ea:63", "6c:f1:7e", "c4:79:05"]
+    },
+    {
+      "name": "Axis",
+      "confidence": "strong",
+      "ouis": ["00:40:8c", "ac:cc:8e", "b8:a4:4f", "e8:27:25"]
+    },
+    {
+      "name": "Hanwha",
+      "confidence": "strong",
+      "ouis": ["e4:30:22"]
+    },
+    {
+      "name": "Amcrest",
+      "confidence": "strong",
+      "ouis": ["00:65:1e", "9c:8e:cd", "a0:60:32"]
+    },
+    {
+      "name": "Arlo",
+      "confidence": "strong",
+      "ouis": ["a4:11:62", "fc:9c:98"]
+    },
+    {
+      "name": "Reolink",
+      "confidence": "strong",
+      "ouis": ["ec:71:db"]
+    },
+    {
+      "name": "Lorex",
+      "confidence": "strong",
+      "ouis": ["00:1f:54"]
+    },
+    {
+      "name": "Swann",
+      "confidence": "strong",
+      "ouis": ["bc:51:fe"]
+    },
+    {
+      "name": "Vivotek",
+      "confidence": "strong",
+      "ouis": ["00:02:d1"]
+    },
+    {
+      "name": "Wyze",
+      "confidence": "strong",
+      "ouis": ["2c:aa:8e", "7c:78:b2", "80:48:2c", "d0:3f:27"]
+    },
+    {
+      "name": "Ring",
+      "confidence": "strong",
+      "ouis": ["18:7f:88", "34:3e:a4", "54:e0:19", "5c:47:5e", "64:9a:63", "90:48:6c", "9c:76:13"]
+    },
+    {
+      "name": "Blink",
+      "confidence": "strong",
+      "ouis": ["74:ab:93"]
+    },
+    {
+      "name": "Mobotix",
+      "confidence": "strong",
+      "ouis": ["00:03:c5"]
+    },
+    {
+      "name": "GeoVision",
+      "confidence": "strong",
+      "ouis": ["00:13:e2"]
+    },
+    {
+      "name": "Milesight",
+      "confidence": "strong",
+      "ouis": ["1c:c3:16", "24:e1:24"]
+    },
+    {
+      "name": "TVT",
+      "confidence": "strong",
+      "ouis": ["00:18:ae", "58:5b:69"]
+    },
+    {
+      "name": "Tiandy",
+      "confidence": "strong",
+      "ouis": ["3c:da:6d", "e4:e6:6c"]
+    },
+    {
+      "name": "Verkada",
+      "confidence": "strong",
+      "ouis": ["e0:a7:00"]
+    },
+    {
+      "name": "Zmodo",
+      "confidence": "strong",
+      "ouis": ["04:5c:06"]
+    },
+    {
+      "name": "Night Owl",
+      "confidence": "strong",
+      "ouis": ["54:2b:57"]
+    },
+    {
+      "name": "Xiaoyi (YI)",
+      "confidence": "strong",
+      "ouis": ["58:70:c6"]
+    },
+    {
+      "name": "Digital Watchdog",
+      "confidence": "strong",
+      "ouis": ["a8:dc:5a"]
+    },
+    {
+      "name": "SigmaStar (camera chips)",
+      "confidence": "weak",
+      "ouis": ["14:c9:cf", "24:14:07", "50:7b:91", "d0:7c:b2"]
+    },
+    {
+      "name": "Ingenic (camera chips)",
+      "confidence": "weak",
+      "ouis": ["d0:31:10"]
+    },
+    {
+      "name": "Goke (camera chips)",
+      "confidence": "weak",
+      "ouis": ["3c:b5:3d"]
+    },
+    {
+      "name": "Tuya (smart home)",
+      "confidence": "weak",
+      "ouis": ["10:5a:17", "10:d5:61", "18:69:d8", "18:de:50", "1c:90:ff", "38:1f:8d", "4c:a9:19", "50:8a:06", "50:8b:b9", "68:57:2d", "70:89:76", "7c:f6:66", "84:e3:42", "a0:92:08", "a8:80:55", "b8:06:0d", "c4:82:e1", "cc:8c:bf", "d4:a6:51", "d8:1f:12", "d8:d6:68", "fc:3c:d7", "fc:67:1f"]
+    }
+  ]
+}

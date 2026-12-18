@@ -557,6 +557,82 @@ system battery saver on), **critical** at or below `criticalBelowPercent`.
 | `followSystemSaver` | `true` | The system battery saver also means saver. |
 | `pauseRemindersWhenCritical` | `true` | In critical, location reminders stop asking for fixes until the battery recovers or the charger is plugged in. |
 
+## Room check
+
+`config/roomcheck.json` tunes the hotel room check
+([ADR-0024](adr/0024-hotel-room-check.md), [roomcheck.md](roomcheck.md)).
+Fields override one by one; the three lists replace the lower layer's list
+as a whole.
+
+```json
+{
+  "listenMs": 6000,
+  "wifiScanTimeoutMs": 10000,
+  "sendDiscoveryQueries": true,
+  "explainWithClaude": true,
+  "shareNamesWithClaude": false,
+  "modeId": null,
+  "maxTokens": 700,
+  "nearSignalDbm": -55,
+  "videoServiceTypes": ["_rtsp._tcp", "_axis-video._tcp", "_psia._tcp"],
+  "namePatterns": [
+    { "label": "EZVIZ camera set-up hotspot", "regex": "^EZVIZ_", "confidence": "strong" }
+  ],
+  "vendors": [
+    { "name": "Hikvision", "confidence": "strong", "ouis": ["00:bc:99", "04:03:12"] }
+  ]
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `listenMs` | `6000` | How long to listen for mDNS and SSDP on the joined network (1000 to 60000). |
+| `wifiScanTimeoutMs` | `10000` | How long to wait for a fresh Wi-Fi scan before using Android's latest results. |
+| `sendDiscoveryQueries` | `true` | Send one mDNS query and one SSDP M-SEARCH (standard multicast discovery). `false` listens only and misses quiet devices. |
+| `explainWithClaude` | `true` | Ask Claude to explain the findings after each check. |
+| `shareNamesWithClaude` | `false` | Include network and device names in that request. MAC and IP addresses are never sent. |
+| `modeId` | `null` | Mode whose model and effort explain the report; `null` uses the default mode. |
+| `maxTokens` | `700` | Length limit of the explanation. |
+| `prompt` | built in | System prompt for the explanation; omit to keep the built-in one. |
+| `nearSignalDbm` | `-55` | At or above this signal a network is described as very close. |
+| `videoServiceTypes` | RTSP, Axis, PSIA | mDNS service types that mean live video. HomeKit cameras and doorbells are always recognised. |
+| `namePatterns` | see file | `label`, case-insensitive `regex` and `confidence` (`strong` or `weak`), matched against network names, device names and SSDP server strings. |
+| `vendors` | see file | Maker `name`, `confidence` (`strong` for camera makers, `weak` for chip or smart-home makers) and IEEE `ouis` as `aa:bb:cc`. |
+
+## Security guard
+
+`config/guard.json` tunes the security guard, the master switch for
+battery-heavy privacy and security features
+([ADR-0020](adr/0020-security-guard-master-switch.md), [guard.md](guard.md)).
+The switch position and the home rules (place, Wi-Fi names, Bluetooth
+devices) are personal: they are set on the device and never belong here.
+
+```json
+{
+  "enabled": true,
+  "pauseWhenCritical": true,
+  "pauseInSaver": false,
+  "homeRadiusMeters": 150,
+  "exitHysteresisMeters": 50,
+  "maxFixAccuracyMeters": 200,
+  "homeCheckIntervalMs": 300000,
+  "awayGraceMs": 120000,
+  "features": {}
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `enabled` | `true` | `false` removes the guard and every guarded feature, whatever the switch says. |
+| `pauseWhenCritical` | `true` | Pause guarded features in the critical power tier ([Power](#power)). |
+| `pauseInSaver` | `false` | Also pause them in the saver tier. |
+| `homeRadiusMeters` | `150` | Radius given to a home marked with **Mark here as home** (50 to 5000). |
+| `exitHysteresisMeters` | `50` | A fix must be this far beyond the radius, after its own error, to count as away. |
+| `maxFixAccuracyMeters` | `200` | Fixes less accurate than this never change home presence. |
+| `homeCheckIntervalMs` | `300000` | How often to check the home place with a low-power fix, only while Wi-Fi and Bluetooth don't already say home. At least 30000. |
+| `awayGraceMs` | `120000` | How long home Wi-Fi or Bluetooth must stay gone before it no longer counts as home. |
+| `features` | `{}` | Per-feature switches by feature id, for example `{ "alpr": false }`. A feature not listed is on. |
+
 ## Your tools
 
 `config/tools.json` sets the policy for F10 ([tools.md](tools.md),
@@ -588,6 +664,45 @@ switch on that screen writes `tools.enabled` to the on-device layer.
 | `speakConfirmations` | `true` | Read the question aloud when the mode speaks answers. |
 | `instructions` | built-in | Text added to the system prompt when tools are offered; `""` adds nothing. |
 
+## Report a camera
+
+`config/camerareport.json` tunes Report a camera (F15,
+[ADR-0021](adr/0021-report-a-camera-to-openstreetmap.md),
+[camera-report.md](camera-report.md)). Notes are anonymous, so there is no
+account to configure.
+
+```json
+{
+  "enabled": true,
+  "modeId": "",
+  "apiBaseUrl": "https://api.openstreetmap.org/api/0.6/",
+  "noteWebUrl": "https://www.openstreetmap.org/note/",
+  "maxFixAccuracyMeters": 25,
+  "fixTimeoutMs": 30000,
+  "nearbyRadiusMeters": 50,
+  "maxTokens": 1024,
+  "maxListenMs": 20000,
+  "confirmTimeoutMs": 30000,
+  "disclosure": "Seen in person. The photo was checked with an AI assistant, and I read this note before posting it.",
+  "hashtags": "#surveillance"
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `enabled` | `true` | Off blocks posting; the screen still opens. |
+| `modeId` | empty (default mode) | Mode whose model and effort look at the photo. Its system prompt is not used; pick a mode with a vision-capable model. |
+| `apiBaseUrl` | OSM API 0.6 | HTTPS base of an OSM API 0.6 server, ending in `/`. Use `https://master.apis.dev.openstreetmap.org/api/0.6/` to test. |
+| `noteWebUrl` | OSM note page | Where a posted note can be read; its number is appended. |
+| `maxFixAccuracyMeters` | `25` | Rougher fixes block posting (1 to 200). |
+| `fixTimeoutMs` | `30000` | How long to wait for a fix after the photo. |
+| `nearbyRadiusMeters` | `50` | Open notes this close are shown before posting (1 to 500). |
+| `maxTokens` | `1024` | Cap on Claude's answer (also capped by the mode's `maxTokens`). |
+| `maxListenMs` | `20000` | Longest spoken comment. |
+| `confirmTimeoutMs` | `30000` | How long "post this?" waits before going back to the draft. |
+| `disclosure` | see above | Line added to every note saying how it was made. Empty leaves it out (please keep it: OSM asks for honest notes). |
+| `hashtags` | `#surveillance` | Last line of every note. Empty leaves it out. |
+
 ## Privacy checklist for forkers
 
 Before you push your fork, make sure you have not committed:
@@ -603,6 +718,8 @@ Before you push your fork, make sure you have not committed:
   instead.
 - Coordinates or names of your places. Location reminders save them on the
   device only.
+- Home Wi-Fi names or Bluetooth addresses. The security guard saves them on
+  the device only.
 
 The `.gitignore` covers the file types above, but it cannot catch secrets
 pasted into source or docs.
