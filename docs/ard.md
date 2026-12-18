@@ -54,11 +54,14 @@ Clean Architecture with dependencies pointing inward (ADR-0003).
 flowchart TB
     app[":app<br/>composition root: HOME activity, DI graph, navigation"]
     feat[":feature-*<br/>Compose screens + ViewModels"]
-    data[":data<br/>adapters: Claude API, Room, DataStore, Keystore"]
+    data[":data<br/>JVM adapters: Claude API, settings layers"]
+    dataAndroid[":data-android<br/>Android adapters: DataStore, Keystore, assets"]
     hw[":hardware<br/>adapters: keys, camera, speech, sensors, notifications"]
     dom[":domain<br/>entities, use cases, ports<br/>pure Kotlin, no Android imports"]
     app --> feat
     app --> data
+    app --> dataAndroid
+    dataAndroid --> data
     app --> hw
     feat --> dom
     data --> dom
@@ -68,8 +71,9 @@ flowchart TB
 | Module | Responsibility | May depend on |
 |--------|----------------|---------------|
 | `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `HandleDuetNotification`), port interfaces. | Kotlin stdlib, coroutines |
-| `:data` | `AnthropicLlmGateway`, Room conversation store, DataStore settings, Keystore secrets. | `:domain` |
-| `:hardware` | `R1InputSource` (KeyEvents → `HardwareEvent` via key map), CameraX adapter, speech in/out, sensors, notification listener. | `:domain` |
+| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, conversation store (Room later). | `:domain` |
+| `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`. | `:data` |
+| `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, sensors, notification listener. Gesture detection itself lives in `:domain` (ADR-0008). | `:domain` |
 | `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases. | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
 

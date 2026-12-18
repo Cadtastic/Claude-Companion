@@ -1,0 +1,69 @@
+# Development
+
+How to build, test and run the launcher. For repo rules see
+[contributing.md](contributing.md); for the architecture see the
+[ARD](ard.md) and [ADR-0008](adr/0008-launcher-module-layout.md).
+
+## Requirements
+
+- JDK 17 or newer (CI uses 21).
+- Android SDK with platform 37.1 (Android Studio installs it, or set
+  `ANDROID_HOME`). The Gradle wrapper downloads everything else.
+
+## Common tasks
+
+| Task | Command |
+|------|---------|
+| Everything CI runs (build, ktlint, Android lint, tests) | `./gradlew build` |
+| Fast JVM tests only | `./gradlew :domain:test :data:test` |
+| Fix formatting | `./gradlew ktlintFormat` |
+| Debug APK | `./gradlew :app:assembleDebug` |
+| Install on a connected R1 or emulator | `./gradlew :app:installDebug` |
+| Different package name for your fork | `./gradlew :app:assembleDebug -Pcompanion.applicationId=org.example.companion` |
+
+## Module map
+
+```mermaid
+flowchart LR
+    app[":app"] --> dataAndroid[":data-android"]
+    app --> hardware[":hardware"]
+    app --> data[":data"]
+    dataAndroid --> data
+    data --> domain[":domain"]
+    hardware --> domain
+```
+
+| Module | Type | What lives there |
+|--------|------|------------------|
+| `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, gesture detection, fakes in `testFixtures`. |
+| `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, in-memory history. |
+| `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store. |
+| `:hardware` | Android library | Key event mapping, placeholder camera. |
+| `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, debug screen. |
+
+Features (F1 onward) arrive as `:feature-*` modules that depend on `:domain`
+only.
+
+## First run
+
+1. Install the debug APK and press Home; choose **Companion** as the default
+   launcher.
+2. Enter your API key. Typing on the R1 is fiddly, so you can tap the field
+   and send it from a computer. Read it into a variable first so it doesn't
+   land in your shell history:
+
+   ```sh
+   read -rs KEY && adb shell input text "$KEY"; unset KEY
+   ```
+
+   The key is encrypted with the Android Keystore and never leaves the device.
+3. The debug screen shows:
+   - **Last key:** the name and number of any button you press, for filling
+     in `config/keymap.json`.
+   - **Events:** the normalised events (`PttDown`, `PttLongPress`,
+     `DoublePtt`, `WheelUp`, ...) from physical buttons or the on-screen
+     simulator.
+   - **Claude → Ping:** a short streamed round trip that checks the key.
+
+On an emulator, the volume keys stand in for the wheel and the on-screen pad
+stands in for PTT.

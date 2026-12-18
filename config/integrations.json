@@ -1,0 +1,6 @@
+{
+  "duetBrowserPackage": "org.ironfoxoss.ironfox",
+  "duetUrl": "https://claude.ai/duet",
+  "duetNotificationOrigin": "claude.ai",
+  "proxyBaseUrl": ""
+}

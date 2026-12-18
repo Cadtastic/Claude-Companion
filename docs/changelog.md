@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Launcher skeleton (M2): Gradle multi-module build (`:domain`, `:data`,
+  `:data-android`, `:hardware`, `:app`), domain ports with fakes, gesture
+  detection for PTT and wheel, layered settings from `config/*.json`,
+  Keystore-encrypted API key entry, streaming Claude client on the official
+  Java SDK, HOME activity with a debug screen, and CI (ADR-0008).
 - README, Unlicense, `.gitignore` that hides dot-directories.
 - Project documentation in `docs/`: PRD, ARD, ADRs 0001–0005, feature
   catalogue, roadmap, flashing runbook, configuration spec and contributing

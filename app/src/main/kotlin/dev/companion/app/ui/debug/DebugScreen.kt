@@ -1,0 +1,131 @@
+package dev.companion.app.ui.debug
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.companion.domain.model.Button
+import dev.companion.domain.model.ButtonInput
+
+/**
+ * M2 debug screen (roadmap exit criterion: PTT and wheel events visible on the
+ * device). Physical buttons and the on-screen simulator feed the same pipeline.
+ */
+@Composable
+fun DebugScreen(onReplaceKey: () -> Unit, viewModel: DebugViewModel = viewModel()) {
+    val events by viewModel.events.collectAsStateWithLifecycle()
+    val lastRawKey by viewModel.lastRawKey.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val claude by viewModel.claude.collectAsStateWithLifecycle()
+
+    Column(
+        modifier =
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(8.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("Companion · debug", style = MaterialTheme.typography.titleSmall)
+
+        Section("Last key") {
+            Mono(lastRawKey ?: "Press any button")
+        }
+
+        Section("Events") {
+            if (events.isEmpty()) Mono("none yet") else events.forEach { Mono(it) }
+        }
+
+        Section("Simulate") {
+            PttPad(
+                onDown = { viewModel.press(Button.PTT, ButtonInput.Action.DOWN) },
+                onUp = { viewModel.press(Button.PTT, ButtonInput.Action.UP) },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedButton(onClick = { viewModel.click(Button.WHEEL_UP) }) { Text("▲") }
+                OutlinedButton(onClick = { viewModel.click(Button.WHEEL_PRESS) }) { Text("●") }
+                OutlinedButton(onClick = { viewModel.click(Button.WHEEL_DOWN) }) { Text("▼") }
+            }
+        }
+
+        Section("Claude") {
+            OutlinedButton(onClick = viewModel::pingClaude, enabled = !claude.running) { Text("Ping") }
+            if (claude.text.isNotEmpty()) Text(claude.text, style = MaterialTheme.typography.bodySmall)
+            claude.status?.let { Mono(it) }
+            TextButton(onClick = onReplaceKey) { Text("Replace API key") }
+        }
+
+        settings?.let { current ->
+            Section("Settings") {
+                Mono("mode: ${current.defaultMode.name} · ${current.defaultMode.model}")
+                Button.entries.forEach { button ->
+                    Mono("${button.name.lowercase()}: ${current.keyMap.keyCodeFor(button) ?: "unmapped"}")
+                }
+                Mono("proxy: ${current.integrations.proxyBaseUrl ?: "direct"}")
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        content()
+    }
+}
+
+@Composable
+private fun Mono(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+}
+
+/** Hold-to-talk pad: DOWN on touch, UP on release, like the physical PTT button. */
+@Composable
+private fun PttPad(onDown: () -> Unit, onUp: () -> Unit) {
+    Box(
+        modifier =
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.primary)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        onDown()
+                        tryAwaitRelease()
+                        onUp()
+                    },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Hold to talk (PTT)", color = MaterialTheme.colorScheme.onPrimary)
+    }
+}

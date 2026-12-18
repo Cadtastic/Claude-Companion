@@ -1,0 +1,21 @@
+{
+  "defaultMode": "quick",
+  "modes": [
+    {
+      "id": "quick",
+      "name": "Quick",
+      "model": "claude-sonnet-5-5",
+      "systemPrompt": "Answer briefly; the screen is tiny.",
+      "speak": true,
+      "effort": "low"
+    },
+    {
+      "id": "deep",
+      "name": "Deep",
+      "model": "claude-opus-5-5",
+      "systemPrompt": "Think carefully, then answer concisely.",
+      "speak": true,
+      "effort": "high"
+    }
+  ]
+}

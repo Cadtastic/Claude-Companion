@@ -1,0 +1,37 @@
+package dev.companion.domain.model
+
+/** The resolved configuration after all layers are merged (docs/configuration.md#layers). */
+public data class CompanionSettings(
+    val keyMap: KeyMap,
+    val modes: List<Mode>,
+    val defaultModeId: String,
+    val integrations: Integrations,
+) {
+    init {
+        require(modes.isNotEmpty()) { "at least one mode is required" }
+        require(modes.map { it.id }.toSet().size == modes.size) { "mode ids must be unique" }
+        require(modes.any { it.id == defaultModeId }) { "defaultMode '$defaultModeId' is not a defined mode" }
+    }
+
+    public val defaultMode: Mode get() = modes.first { it.id == defaultModeId }
+
+    public fun mode(id: String): Mode? = modes.firstOrNull { it.id == id }
+}
+
+/** Integration settings (docs/configuration.md#integrations). */
+public data class Integrations(
+    /** Browser that opens Duet and whose notifications the pager reads (F5, ADR-0007). */
+    val duetBrowserPackage: String,
+    /** Page opened by the Duet handoff. */
+    val duetUrl: String,
+    /** Only browser notifications from this site become pager cards. */
+    val duetNotificationOrigin: String,
+    /** Optional self-hosted proxy (ADR-0004). `null` means call the Claude API directly. */
+    val proxyBaseUrl: String? = null,
+) {
+    init {
+        require(duetBrowserPackage.isNotBlank()) { "duetBrowserPackage is required" }
+        require(duetUrl.startsWith("https://")) { "duetUrl must be an https URL" }
+        require(duetNotificationOrigin.isNotBlank()) { "duetNotificationOrigin is required" }
+    }
+}
