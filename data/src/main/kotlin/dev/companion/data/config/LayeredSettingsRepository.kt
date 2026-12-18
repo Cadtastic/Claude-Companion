@@ -89,6 +89,7 @@ public class LayeredSettingsRepository(
                     { text -> SettingsLayer(roomCheck = decode(RoomCheckLayer.serializer(), text, "roomcheck.json")) },
                 "trackers.json" to
                     { text -> SettingsLayer(trackers = decode(TrackersLayer.serializer(), text, "trackers.json")) },
+                "alpr.json" to { text -> SettingsLayer(alpr = decode(AlprLayer.serializer(), text, "alpr.json")) },
                 "panic.json" to { text -> SettingsLayer(panic = decode(PanicLayer.serializer(), text, "panic.json")) },
             )
 

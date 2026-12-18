@@ -32,3 +32,4 @@ supersedes the old one.
 | [0024](0024-hotel-room-check.md) | A passive hotel room check for cameras and look-alike Wi-Fi | Accepted |
 | [0025](0025-guided-setup-script.md) | A guided, resumable setup script in Python | Accepted |
 | [0026](0026-unknown-tracker-detection.md) | Unknown tracker detection from passive Bluetooth scans | Accepted |
+| [0027](0027-plate-reader-camera-alerts.md) | Plate-reader camera alerts from OpenStreetMap, cached on the device | Accepted |
