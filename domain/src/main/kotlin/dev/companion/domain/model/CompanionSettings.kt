@@ -16,6 +16,7 @@ public data class CompanionSettings(
     val devPager: DevPagerSettings = DevPagerSettings(),
     val network: NetworkSettings = NetworkSettings(),
     val reminders: ReminderSettings = ReminderSettings(),
+    val tools: ToolSettings = ToolSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }

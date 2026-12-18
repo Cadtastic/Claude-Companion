@@ -59,6 +59,7 @@ public class ClaudeReminderInterpreter(private val llm: LlmGateway) : ReminderIn
                         }
                 is ChatDelta.Refused -> result = InterpretResult.Failed(InterpretFailure.Refused(delta.category))
                 is ChatDelta.Failed -> result = InterpretResult.Failed(InterpretFailure.Llm(delta.error))
+                is ChatDelta.ToolActivity -> Unit // no tools are offered here
             }
         }
         return result ?: InterpretResult.Failed(InterpretFailure.Unreadable)

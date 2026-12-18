@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -45,6 +46,9 @@ import dev.companion.domain.model.SpeechError
 import dev.companion.domain.model.SpeechModelState
 import dev.companion.domain.model.TalkError
 import dev.companion.domain.model.TalkPhase
+import dev.companion.domain.model.ToolApproval
+import dev.companion.domain.model.ToolProgress
+import dev.companion.domain.model.ToolStage
 import dev.companion.domain.model.Transport
 import kotlinx.coroutines.delay
 
@@ -102,6 +106,17 @@ fun TalkScreen(
                     Text(if (waitingAnswers == 1) "Show 1 new answer" else "Show $waitingAnswers new answers")
                 }
             }
+            state.tool?.let { tool ->
+                Text(
+                    tool.describe(),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            state.approval?.let { approval ->
+                ToolConfirmCard(approval, onAnswer = viewModel::answerTool)
+            }
 
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -132,6 +147,60 @@ fun TalkScreen(
         }
         ModeFlash(dial)
     }
+}
+
+/**
+ * Claude wants to run a tool that needs a yes (F10, ADR-0016). PTT or Allow
+ * runs it; the wheel or Skip declines; no answer declines after a timeout.
+ */
+@Composable
+private fun ToolConfirmCard(approval: ToolApproval, onAnswer: (Boolean) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            "Allow ${approval.title}?",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
+        )
+        Text(
+            "${approval.serverId} · ${approval.toolName}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
+        )
+        // Every value is listed and the list scrolls, so nothing the tool will act on is hidden.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 96.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            approval.details.forEach { argument ->
+                Text(
+                    "${argument.name}: ${argument.value}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton(onClick = { onAnswer(true) }) { Text("Allow (PTT)") }
+            TextButton(onClick = { onAnswer(false) }) { Text("Skip (wheel)") }
+        }
+    }
+}
+
+private fun ToolProgress.describe(): String = when (stage) {
+    ToolStage.WAITING_FOR_APPROVAL -> "Waiting for your OK: $title"
+    ToolStage.RUNNING -> "Using $title…"
+    ToolStage.DONE -> "Used $title"
+    ToolStage.FAILED -> "$title failed"
+    ToolStage.DECLINED -> "Skipped $title"
 }
 
 /**
@@ -259,6 +328,7 @@ private fun statusText(phase: TalkPhase, model: SpeechModelState): String = when
     TalkPhase.LISTENING -> "Listening…"
     TalkPhase.THINKING -> "Thinking…"
     TalkPhase.ANSWERING, TalkPhase.SPEAKING -> "Claude"
+    TalkPhase.CONFIRMING -> "Needs your OK"
     TalkPhase.IDLE -> idleText(model)
 }
 

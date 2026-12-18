@@ -278,6 +278,7 @@ public class DevPager(
                             AskState.Failed(question.question, AskFailure.Refused, text.partial())
                     is ChatDelta.Failed ->
                         outcome = AskState.Failed(question.question, AskFailure.Llm(delta.error), text.partial())
+                    is ChatDelta.ToolActivity -> Unit // the dev pager offers no tools
                 }
             }
         } catch (e: CancellationException) {

@@ -24,6 +24,7 @@ public data class SettingsLayer(
     val devPager: DevPagerLayer? = null,
     val network: NetworkLayer? = null,
     val reminders: ReminderLayer? = null,
+    val tools: ToolsLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -288,4 +289,22 @@ public data class ReminderLayer(
     val fixTimeoutMs: Long? = null,
     val maxTokens: Long? = null,
     val maxListenMs: Long? = null,
+)
+
+/**
+ * Policy for your own tools (F10), from
+ * `config/tools.json` (docs/configuration.md#your-tools). Only policy lives
+ * here: servers, URLs and tokens are entered on the device (ADR-0016).
+ */
+@Serializable
+public data class ToolsLayer(
+    val enabled: Boolean? = null,
+    val maxRoundsPerAnswer: Int? = null,
+    val confirmTimeoutSeconds: Int? = null,
+    val maxResultChars: Int? = null,
+    val listCacheMinutes: Int? = null,
+    val trustReadOnlyHints: Boolean? = null,
+    val speakConfirmations: Boolean? = null,
+    /** Added to the system prompt when tools are offered; `null` keeps the built-in text, empty adds nothing. */
+    val instructions: String? = null,
 )

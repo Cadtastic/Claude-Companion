@@ -215,6 +215,8 @@ class LookViewModel(
             is ChatDelta.Completed -> mutableState.update { it.copy(phase = LookPhase.Answered) }
             is ChatDelta.Refused -> fail(LookError.Declined(delta.category))
             is ChatDelta.Failed -> fail(LookError.Claude(delta.error))
+            // Look has no way to ask for approval, so only tools set to run without asking can run here.
+            is ChatDelta.ToolActivity -> Unit
         }
     }
 

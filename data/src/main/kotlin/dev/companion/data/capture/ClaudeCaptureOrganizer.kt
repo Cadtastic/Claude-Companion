@@ -62,6 +62,7 @@ public class ClaudeCaptureOrganizer(private val llm: LlmGateway) : CaptureOrgani
                             parse(answer.toString())
                         }
                 is ChatDelta.Refused -> result = OrganizeResult.Failed(OrganizeFailure.Refused(delta.category))
+                is ChatDelta.ToolActivity -> Unit
                 is ChatDelta.Failed -> result = OrganizeResult.Failed(OrganizeFailure.Llm(delta.error))
             }
         }

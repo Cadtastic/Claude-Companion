@@ -58,6 +58,9 @@ private const val TAG = "Companion"
  * offline queue, questions asked offline are queued, and their answers (and
  * those to queued Look photos) show here once they arrive. The speech model
  * download waits for Wi-Fi and starts by itself when Wi-Fi comes back.
+ *
+ * While a tool waits for approval (F10), PTT allows it and the wheel skips it
+ * instead of turning the dial.
  */
 @HiltViewModel
 class TalkViewModel
@@ -116,8 +119,8 @@ constructor(
                         talk.cancel()
                         mutableOpenDuetPager.trySend(Unit)
                     }
-                    HardwareEvent.WheelUp -> turnDial(-1)
-                    HardwareEvent.WheelDown -> turnDial(+1)
+                    HardwareEvent.WheelUp, HardwareEvent.WheelDown ->
+                        if (!talk.answerTool(allow = false)) turnDial(if (event == HardwareEvent.WheelUp) -1 else +1)
                     HardwareEvent.PttLongPress, HardwareEvent.WheelPress -> Unit
                 }
             }
@@ -184,6 +187,11 @@ constructor(
                 Log.w(TAG, "Could not save the selected mode", e)
             }
         }
+    }
+
+    /** The touch equivalent of PTT (allow) or the wheel (skip) on a tool confirmation. */
+    fun answerTool(allow: Boolean) {
+        talk.answerTool(allow)
     }
 
     fun pressPtt() = simulator.press(Button.PTT, ButtonInput.Action.DOWN)

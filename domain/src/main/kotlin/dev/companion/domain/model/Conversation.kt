@@ -15,6 +15,17 @@ public sealed interface ContentPart {
 
         override fun toString(): String = "Image(${image.mediaType}, ${image.bytes.size} bytes)"
     }
+
+    /** The result of a tool Claude asked for, answering the call with id [toolUseId]. */
+    public data class ToolOutput(val toolUseId: String, val result: ToolResult) : ContentPart
+
+    /**
+     * A block of an assistant turn in the gateway's own format (thinking, tool
+     * calls, server tool results), sent back unchanged while one answer is
+     * still in progress. Only the [dev.companion.domain.port.LlmGateway] that
+     * produced it reads [json]; it is never stored in history.
+     */
+    public data class Replay(val json: String) : ContentPart
 }
 
 /** A single turn in a conversation. */

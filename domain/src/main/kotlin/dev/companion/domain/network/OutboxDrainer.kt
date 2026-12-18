@@ -191,6 +191,7 @@ public class OutboxDrainer(
         askClaude(question.conversationId, question.message, question.modeId).collect { delta ->
             when (delta) {
                 is ChatDelta.Text -> answer.append(delta.text)
+                is ChatDelta.ToolActivity -> Unit // progress only; nobody can confirm here, so Ask tools are declined
                 else -> outcome = delta
             }
         }
@@ -215,7 +216,7 @@ public class OutboxDrainer(
             }
             is ChatDelta.Failed -> onLlmFailure(entry, end.error)
             // A stream that ended without a terminal item: treat like a lost connection.
-            is ChatDelta.Text, null -> Result.Retry(counts = false, error = LlmError.Network)
+            is ChatDelta.Text, is ChatDelta.ToolActivity, null -> Result.Retry(counts = false, error = LlmError.Network)
         }
     }
 

@@ -15,6 +15,9 @@ internal object MessageCodec {
     /** Stands in for an image that was not saved (`history.storeImages` off). */
     const val IMAGE_NOT_SAVED: String = "[image not saved]"
 
+    /** Stands in for tool calls and results, which history never keeps. */
+    const val TOOL_DATA_NOT_SAVED: String = "[tool data not saved]"
+
     private val json = Json { ignoreUnknownKeys = true }
 
     fun encode(message: Message, storeImages: Boolean): ByteArray {
@@ -28,6 +31,8 @@ internal object MessageCodec {
                         } else {
                             StoredPart.Text(IMAGE_NOT_SAVED)
                         }
+                    // Tool traffic is never saved (ADR-0016); these only appear if a caller misuses the store.
+                    is ContentPart.ToolOutput, is ContentPart.Replay -> StoredPart.Text(TOOL_DATA_NOT_SAVED)
                 }
             }
         val stored = StoredMessage(role = message.role.name, parts = parts)

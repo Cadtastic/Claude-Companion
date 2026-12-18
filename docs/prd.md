@@ -68,7 +68,7 @@ everything else moves to v2.
 | F7 | Away from Wi-Fi | P2 | Works on cellular data; degrades gracefully offline. |
 | F9 | Voice capture | P1 | Long dictation turned into tasks or notes and sent to a configured target. |
 | F8 | Dev pager | P2 | PR, CI and coding-session status; ask about a failing check. |
-| F10 | Your own tools | P2 | Optional self-hosted proxy exposing the user's MCP servers. |
+| F10 | Your own tools | P2 | Claude uses the user's own MCP servers, asking before actions (ADR-0016). |
 | F11 | Location reminders | P2 | GPS-triggered reminders. |
 
 \* F5 depends on what Duet puts into its Android notifications. If they lack

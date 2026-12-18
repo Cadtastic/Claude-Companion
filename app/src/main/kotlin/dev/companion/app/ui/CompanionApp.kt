@@ -25,6 +25,7 @@ import dev.companion.app.ui.settings.SettingsScreen
 import dev.companion.app.ui.setup.ApiKeyScreen
 import dev.companion.app.ui.setup.CalendarSetupScreen
 import dev.companion.app.ui.setup.DevPagerSetupScreen
+import dev.companion.app.ui.setup.ToolsSetupScreen
 import dev.companion.app.ui.talk.TalkScreen
 import dev.companion.app.ui.talk.TalkViewModel
 import dev.companion.app.ui.theme.CompanionTheme
@@ -62,6 +63,7 @@ private enum class Screen {
     Dock,
     CalendarSetup,
     Reminders,
+    ToolsSetup,
     DevPager,
     DevPagerSetup,
 }
@@ -79,6 +81,7 @@ private val STAY_ON_PICK_UP =
         Screen.Dock,
         Screen.CalendarSetup,
         Screen.Reminders,
+        Screen.ToolsSetup,
         Screen.DevPager,
         Screen.DevPagerSetup,
     )
@@ -130,6 +133,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 onBack = { screen = Screen.Talk },
                 onOpenDebug = { screen = Screen.Debug },
                 onOpenReminders = { screen = Screen.Reminders },
+                onOpenTools = { screen = Screen.ToolsSetup },
             )
         }
         Screen.Debug -> {
@@ -186,6 +190,10 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         Screen.DevPagerSetup -> {
             BackHandler { screen = devSetupReturn }
             DevPagerSetupScreen(onBack = { screen = devSetupReturn })
+        }
+        Screen.ToolsSetup -> {
+            BackHandler { screen = Screen.Settings }
+            ToolsSetupScreen(onBack = { screen = Screen.Settings })
         }
         // Capture handles Back itself, to leave its setup page first.
         Screen.Capture -> CaptureRoute(onBack = { screen = Screen.Talk })

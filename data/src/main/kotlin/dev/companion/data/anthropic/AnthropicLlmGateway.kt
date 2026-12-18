@@ -1,6 +1,8 @@
 package dev.companion.data.anthropic
 
+import com.anthropic.core.JsonValue
 import com.anthropic.core.http.StreamResponse
+import com.anthropic.core.jsonMapper
 import com.anthropic.errors.AnthropicException
 import com.anthropic.errors.AnthropicIoException
 import com.anthropic.errors.AnthropicServiceException
@@ -10,15 +12,21 @@ import com.anthropic.errors.PermissionDeniedException
 import com.anthropic.errors.RateLimitException
 import com.anthropic.errors.SseException
 import com.anthropic.errors.UnauthorizedException
+import com.anthropic.helpers.BetaMessageAccumulator
 import com.anthropic.models.ErrorType
 import com.anthropic.models.beta.AnthropicBeta
 import com.anthropic.models.beta.messages.BetaBase64ImageSource
 import com.anthropic.models.beta.messages.BetaContentBlockParam
 import com.anthropic.models.beta.messages.BetaImageBlockParam
+import com.anthropic.models.beta.messages.BetaMcpToolDefaultConfig
+import com.anthropic.models.beta.messages.BetaMcpToolset
 import com.anthropic.models.beta.messages.BetaMessageParam
 import com.anthropic.models.beta.messages.BetaOutputConfig
 import com.anthropic.models.beta.messages.BetaRawMessageStreamEvent
+import com.anthropic.models.beta.messages.BetaRequestMcpServerUrlDefinition
 import com.anthropic.models.beta.messages.BetaStopReason
+import com.anthropic.models.beta.messages.BetaTool
+import com.anthropic.models.beta.messages.BetaToolResultBlockParam
 import com.anthropic.models.beta.messages.MessageCreateParams
 import dev.companion.domain.model.ChatDelta
 import dev.companion.domain.model.ChatRequest
@@ -26,9 +34,12 @@ import dev.companion.domain.model.ContentPart
 import dev.companion.domain.model.Effort
 import dev.companion.domain.model.LlmError
 import dev.companion.domain.model.Message
+import dev.companion.domain.model.RemoteToolServer
 import dev.companion.domain.model.Role
 import dev.companion.domain.model.StopReason
 import dev.companion.domain.model.TokenUsage
+import dev.companion.domain.model.ToolCall
+import dev.companion.domain.model.ToolSpec
 import dev.companion.domain.port.LlmGateway
 import dev.companion.domain.port.SecretStore
 import kotlinx.coroutines.CoroutineDispatcher
@@ -50,6 +61,10 @@ import java.util.Base64
  *   controlled through the mode's effort.
  * - When the mode allows it, refused requests are retried server-side on a
  *   fallback model (`fallbacks: "default"`).
+ * - Tools (ADR-0016): device tools become client tools; a stop for tool use
+ *   returns the calls plus the whole assistant turn, kept in the SDK's own
+ *   JSON so thinking and tool blocks go back byte for byte. Connector servers
+ *   go out as `mcp_servers` with an allowlisted `mcp_toolset`.
  * - Never throws for API failures; emits a terminal [ChatDelta.Failed] instead.
  */
 public class AnthropicLlmGateway(
@@ -95,9 +110,11 @@ public class AnthropicLlmGateway(
         var outputTokens: Long? = null
         var stopReason: BetaStopReason? = null
         var refusalCategory: String? = null
+        val accumulator = BetaMessageAccumulator.create()
 
         for (event in response.stream().iterator()) {
             currentCoroutineContext().ensureActive()
+            accumulator.accumulate(event)
             event.messageStart().ifPresent { start -> inputTokens = start.message().usage().inputTokens() }
             val text =
                 event
@@ -122,10 +139,23 @@ public class AnthropicLlmGateway(
         when (stopReason) {
             BetaStopReason.REFUSAL -> emit(ChatDelta.Refused(refusalCategory))
             null -> emit(ChatDelta.Failed(LlmError.Unknown("stream ended without a stop reason")))
+            BetaStopReason.TOOL_USE, BetaStopReason.PAUSE_TURN -> {
+                val content = accumulator.message().content()
+                val calls =
+                    content.mapNotNull { block ->
+                        block.toolUse().map {
+                            ToolCall(it.id(), it.name(), JSON.writeValueAsString(it._input()))
+                        }.orElse(null)
+                    }
+                val turn = content.map { ContentPart.Replay(JSON.writeValueAsString(it.toParam())) }
+                emit(ChatDelta.Completed(stopReason.toDomain(), usage, calls, turn))
+            }
             else -> emit(ChatDelta.Completed(stopReason.toDomain(), usage))
         }
     }
 }
+
+private val JSON = jsonMapper()
 
 internal fun ChatRequest.toParams(): MessageCreateParams {
     val builder =
@@ -140,7 +170,58 @@ internal fun ChatRequest.toParams(): MessageCreateParams {
         builder.fallbacksDefault()
         builder.addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
     }
+    // Input streaming stays off: inputs arrive whole and validated, and a proxy (ADR-0004) may reject the field.
+    tools.forEach { builder.addTool(it.toSdk()) }
+    val remote = remoteToolServers.filter { it.hasEnabledTools }
+    if (remote.isNotEmpty()) {
+        builder.addBeta(AnthropicBeta.MCP_CLIENT_2025_11_20)
+        remote.forEach { server ->
+            builder.addMcpServer(server.toDefinition())
+            builder.addTool(server.toToolset())
+        }
+    }
     return builder.build()
+}
+
+private fun ToolSpec.toSdk(): BetaTool = BetaTool
+    .builder()
+    .name(name)
+    .description(description)
+    .inputSchema(parseSchema(inputSchemaJson))
+    .build()
+
+/** The MCP schema becomes the tool's input schema as is; anything unreadable becomes an empty object schema. */
+private fun parseSchema(json: String): BetaTool.InputSchema = try {
+    JSON.readValue(json, BetaTool.InputSchema::class.java)
+} catch (_: com.fasterxml.jackson.core.JacksonException) {
+    BetaTool.InputSchema.builder().build()
+}
+
+private fun RemoteToolServer.toDefinition(): BetaRequestMcpServerUrlDefinition = BetaRequestMcpServerUrlDefinition
+    .builder()
+    .name(name)
+    .url(url)
+    .apply { token?.let(::authorizationToken) }
+    .build()
+
+private fun RemoteToolServer.toToolset(): BetaMcpToolset {
+    val configs = BetaMcpToolset.Configs.builder()
+    toolEnabled.forEach { (tool, enabled) ->
+        configs.putAdditionalProperty(
+            tool,
+            JsonValue.from(
+                mapOf(
+                    "enabled" to enabled,
+                ),
+            ),
+        )
+    }
+    return BetaMcpToolset
+        .builder()
+        .mcpServerName(name)
+        .defaultConfig(BetaMcpToolDefaultConfig.builder().enabled(defaultEnabled).build())
+        .configs(configs.build())
+        .build()
 }
 
 private fun Message.toParam(): BetaMessageParam {
@@ -153,6 +234,16 @@ private fun Message.toParam(): BetaMessageParam {
 
 private fun ContentPart.toParam(): BetaContentBlockParam = when (this) {
     is ContentPart.Text -> BetaContentBlockParam.ofText(text)
+    is ContentPart.Replay -> JSON.readValue(json, BetaContentBlockParam::class.java)
+    is ContentPart.ToolOutput ->
+        BetaContentBlockParam.ofToolResult(
+            BetaToolResultBlockParam
+                .builder()
+                .toolUseId(toolUseId)
+                .content(result.text)
+                .isError(result.isError)
+                .build(),
+        )
     is ContentPart.Image ->
         BetaContentBlockParam.ofImage(
             BetaImageBlockParam
@@ -179,6 +270,8 @@ private fun BetaStopReason.toDomain(): StopReason = when (this) {
     BetaStopReason.END_TURN -> StopReason.END_TURN
     BetaStopReason.MAX_TOKENS -> StopReason.MAX_TOKENS
     BetaStopReason.STOP_SEQUENCE -> StopReason.STOP_SEQUENCE
+    BetaStopReason.TOOL_USE -> StopReason.TOOL_USE
+    BetaStopReason.PAUSE_TURN -> StopReason.PAUSED
     else -> StopReason.OTHER
 }
 

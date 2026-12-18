@@ -17,6 +17,7 @@ import dev.companion.domain.model.Message
 import dev.companion.domain.model.Mode
 import dev.companion.domain.model.NetworkSettings
 import dev.companion.domain.model.NotificationAccess
+import dev.companion.domain.model.ToolSettings
 import dev.companion.domain.port.ConversationRepository
 import dev.companion.domain.port.DuetBridge
 import dev.companion.domain.port.DuetNotificationCenter
@@ -115,6 +116,7 @@ fun testSettings(
     look: LookSettings = LookSettings(),
     dock: DockSettings = DockSettings(),
     capture: CaptureSettings = CaptureSettings(),
+    tools: ToolSettings = ToolSettings(),
     devPager: DevPagerSettings = DevPagerSettings(),
     network: NetworkSettings = NetworkSettings(),
 ): CompanionSettings = CompanionSettings(
@@ -139,6 +141,7 @@ fun testSettings(
     look = look,
     dock = dock,
     capture = capture,
+    tools = tools,
     devPager = devPager,
     network = network,
 )

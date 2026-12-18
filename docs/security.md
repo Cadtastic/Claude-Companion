@@ -125,6 +125,20 @@ in this repo assume all of them.
   are not in backups. Claude sees place names, never coordinates, and no
   geocoding service is used ([ADR-0017](adr/0017-location-reminders.md)).
 
+### Your tools
+
+- [ ] Give each tool server a token of its own, with the least access your
+      server allows, so the R1 can be revoked on its own. Tokens are sealed
+      with their own Keystore key and never leave the device except to that
+      server ([tools.md](tools.md#privacy-and-safety)).
+- [ ] Keep anything that changes state on **Ask**. Use **Auto** only for
+      read-only tools, and the **Claude API** route only for public servers
+      whose enabled tools are all safe to run unasked
+      ([ADR-0016](adr/0016-your-own-tools-via-mcp.md)).
+- Tool results go to Claude as part of the conversation. Claude is told not
+  to follow instructions inside them, and every Ask tool still needs your
+  press, so an injected instruction cannot act on its own.
+
 ### Dock calendar
 
 - [ ] Use an app-specific password for CalDAV, or a private iCal link you can

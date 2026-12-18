@@ -10,17 +10,22 @@ import dev.companion.domain.model.SpeechResult
 import dev.companion.domain.model.TalkError
 import dev.companion.domain.model.TalkPhase
 import dev.companion.domain.model.TalkState
+import dev.companion.domain.model.ToolApproval
+import dev.companion.domain.model.ToolProgress
 import dev.companion.domain.network.OfflineQueue
 import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.port.SpeechToText
 import dev.companion.domain.port.TextToSpeech
+import dev.companion.domain.port.ToolApprover
 import dev.companion.domain.speech.SentenceChunker
+import dev.companion.domain.tools.ToolArguments
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +39,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  * answer streams in and is read aloud sentence by sentence.
  *
  * A new PTT press interrupts whatever is happening: speech stops, any answer in
- * flight is cancelled, and a new capture starts.
+ * flight is cancelled, and a new capture starts. The one exception is a tool
+ * confirmation (F10, ADR-0016): while [TalkPhase.CONFIRMING], a PTT press
+ * means "yes" and [answerTool] with `false` (the wheel) means "no".
  *
  * With a [queue] (F7, ADR-0018), a question asked while offline, or one whose
  * request fails for lack of a connection before any answer arrives, is kept
@@ -58,9 +65,28 @@ public class WalkieTalkie(
 
     private var session: Job? = null
     private var release: CompletableDeferred<Unit>? = null
+    private var decision: CompletableDeferred<Boolean>? = null
 
-    /** PTT pressed: interrupt anything in progress and start listening, using [modeId] or the default mode. */
+    // Only an armed confirmation accepts "allow": not before the card has been up for a moment
+    // and the question has been spoken, so a press meant to interrupt can never approve.
+    private var armed = false
+    private var ignoreNextPttUp = false
+
+    /** True while a tool confirmation waits for an answer. */
+    public val isConfirming: Boolean get() = decision != null
+
+    /**
+     * PTT pressed: interrupt anything in progress and start listening, using
+     * [modeId] or the default mode. During a tool confirmation it allows the
+     * tool instead.
+     */
     public fun pttDown(modeId: String? = null) {
+        if (decision != null) {
+            // An early press is swallowed; it neither allows nor interrupts the confirmation.
+            answerTool(allow = true)
+            ignoreNextPttUp = true
+            return
+        }
         textToSpeech.stop()
         release?.complete(Unit)
         val released = CompletableDeferred<Unit>()
@@ -75,7 +101,21 @@ public class WalkieTalkie(
 
     /** PTT released: stop capturing and send what was heard. */
     public fun pttUp() {
+        if (ignoreNextPttUp) {
+            ignoreNextPttUp = false
+            return
+        }
         release?.complete(Unit)
+    }
+
+    /**
+     * Answers the pending tool confirmation. Returns false when nothing was waiting, or when
+     * [allow] comes before the question was fully shown and spoken. "Skip" is accepted at once.
+     */
+    public fun answerTool(allow: Boolean): Boolean {
+        val pending = decision ?: return false
+        if (allow && !armed) return false
+        return pending.complete(allow)
     }
 
     /** Stops listening, answering and speaking, without sending anything. */
@@ -84,7 +124,8 @@ public class WalkieTalkie(
         session?.cancel()
         session = null
         textToSpeech.stop()
-        mutableState.update { it.copy(phase = TalkPhase.IDLE) }
+        ignoreNextPttUp = false
+        mutableState.update { it.copy(phase = TalkPhase.IDLE, approval = null) }
     }
 
     private suspend fun converse(modeId: String?, released: CompletableDeferred<Unit>) {
@@ -162,8 +203,17 @@ public class WalkieTalkie(
             }
         val chunker = SentenceChunker()
         var error: TalkError? = null
+        val speakQuestions = mode.speak && settings.settings.first().tools.speakConfirmations
+        val approver =
+            ToolApprover { approval ->
+                // Drop the rest of the answer so far: the question must be heard now, not after it.
+                chunker.flush()
+                while (sentences.tryReceive().isSuccess) Unit
+                textToSpeech.stop()
+                confirm(approval, spoken = if (speakQuestions) question(approval) else null)
+            }
 
-        askClaude(conversationId, Message.user(transcript), mode.id).collect { delta ->
+        askClaude(conversationId, Message.user(transcript), mode.id, approver).collect { delta ->
             when (delta) {
                 is ChatDelta.Text -> {
                     mutableState.update { it.copy(phase = TalkPhase.ANSWERING, answer = it.answer + delta.text) }
@@ -172,6 +222,8 @@ public class WalkieTalkie(
                 is ChatDelta.Completed -> chunker.flush()?.let { sentences.send(it) }
                 is ChatDelta.Refused -> error = TalkError.Refused(delta.category)
                 is ChatDelta.Failed -> error = TalkError.Llm(delta.error)
+                is ChatDelta.ToolActivity ->
+                    mutableState.update { it.copy(tool = ToolProgress(delta.title, delta.stage)) }
             }
         }
         if (error == TalkError.Llm(LlmError.Network) && mutableState.value.answer.isEmpty()) {
@@ -187,12 +239,59 @@ public class WalkieTalkie(
         finish(error)
     }
 
+    /**
+     * Shows [approval], speaks [spoken] if given, then waits up to [ToolApproval.timeoutMillis]
+     * for [answerTool]. "Allow" is only accepted after that, and at least [MIN_SHOW_MILLIS] after
+     * the card appears. Cancellation (timeout, leaving) counts as "no".
+     */
+    private suspend fun confirm(approval: ToolApproval, spoken: String?): Boolean {
+        val pending = CompletableDeferred<Boolean>()
+        decision = pending
+        armed = false
+        val before = mutableState.value.phase
+        mutableState.update { it.copy(phase = TalkPhase.CONFIRMING, approval = approval) }
+        try {
+            coroutineScope {
+                val arming =
+                    launch {
+                        val shown = launch { delay(MIN_SHOW_MILLIS) }
+                        spoken?.let { textToSpeech.speak(it) }
+                        shown.join()
+                    }
+                // A skip while the question is still being read ends it at once.
+                val early = pending.invokeOnCompletion { arming.cancel() }
+                arming.join()
+                early.dispose()
+            }
+            if (pending.isCompleted) {
+                textToSpeech.stop()
+                return pending.await()
+            }
+            armed = true
+            return withTimeoutOrNull(approval.timeoutMillis) { pending.await() } ?: false
+        } finally {
+            if (decision === pending) decision = null
+            armed = false
+            mutableState.update {
+                if (it.approval === approval) it.copy(phase = before, approval = null) else it
+            }
+        }
+    }
+
+    private fun question(approval: ToolApproval): String {
+        val what = ToolArguments.spoken(approval.details).let { if (it.isEmpty()) "" else ", $it" }
+        return "Allow ${approval.title}, from ${approval.serverId}$what? Press to allow, or turn the wheel to skip."
+    }
+
     private fun finish(error: TalkError?) {
-        mutableState.update { it.copy(phase = TalkPhase.IDLE, error = error) }
+        mutableState.update { it.copy(phase = TalkPhase.IDLE, error = error, approval = null) }
     }
 
     public companion object {
         /** History thread used for walkie-talkie exchanges. */
         public const val DEFAULT_CONVERSATION_ID: String = "walkie-talkie"
+
+        /** Shortest time a confirmation card is up before "allow" counts. */
+        public const val MIN_SHOW_MILLIS: Long = 700
     }
 }

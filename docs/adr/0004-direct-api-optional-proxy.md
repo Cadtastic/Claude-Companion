@@ -1,6 +1,6 @@
 # ADR-0004: Call the Claude API directly; proxy is optional
 
-- **Status:** Proposed
+- **Status:** Accepted (tools part superseded by [ADR-0016](0016-your-own-tools-via-mcp.md))
 - **Date:** 2026-12-17
 
 ## Context
@@ -21,7 +21,10 @@ an acceptable risk if it is stored properly and revocable.
 
 - No server to run for the core features.
 - Each forker uses their own key and pays their own usage.
-- Tool use and MCP connectors wait for the proxy (P2).
+- ~~Tool use and MCP connectors wait for the proxy (P2).~~ Superseded by
+  [ADR-0016](0016-your-own-tools-via-mcp.md): the launcher runs MCP tools
+  itself or through the API's MCP connector, with no proxy. The proxy base
+  URL stays an optional setting.
 
 ## Alternatives considered
 

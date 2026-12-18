@@ -20,6 +20,7 @@ import dev.companion.data.android.history.HistoryStorage
 import dev.companion.data.android.network.OutboxStorage
 import dev.companion.data.android.secretsDataStore
 import dev.companion.data.android.settingsDataStore
+import dev.companion.data.android.tools.KeystoreToolServerStore
 import dev.companion.data.anthropic.AnthropicLlmGateway
 import dev.companion.data.calendar.ConfiguredCalendarSource
 import dev.companion.data.capture.ClaudeCaptureOrganizer
@@ -30,6 +31,7 @@ import dev.companion.data.conversation.InMemoryConversationRepository
 import dev.companion.data.devpager.GitHubCodeHost
 import dev.companion.data.history.SwitchableConversationRepository
 import dev.companion.data.speech.DownloadingSpeechModelRepository
+import dev.companion.data.tools.StreamableHttpToolServerClient
 import dev.companion.domain.capture.LocalListSink
 import dev.companion.domain.capture.VoiceCapture
 import dev.companion.domain.devpager.AskAboutCheck
@@ -75,7 +77,10 @@ import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.port.SpeechModelRepository
 import dev.companion.domain.port.SpeechToText
 import dev.companion.domain.port.TextToSpeech
+import dev.companion.domain.port.ToolServerClient
+import dev.companion.domain.port.ToolServerStore
 import dev.companion.domain.speech.Dictation
+import dev.companion.domain.tools.ToolCatalog
 import dev.companion.domain.usecase.AskClaude
 import dev.companion.domain.usecase.ClearHistory
 import dev.companion.domain.usecase.DescribeImage
@@ -224,8 +229,30 @@ object AppModule {
     }
 
     @Provides
-    fun askClaude(llm: LlmGateway, conversations: ConversationRepository, settings: SettingsRepository): AskClaude =
-        AskClaude(llm, conversations, settings)
+    fun askClaude(
+        llm: LlmGateway,
+        conversations: ConversationRepository,
+        settings: SettingsRepository,
+        tools: ToolCatalog,
+    ): AskClaude = AskClaude(llm, conversations, settings, tools = tools)
+
+    // Your own tools (F10, ADR-0016).
+    @Provides
+    @Singleton
+    fun toolServerStore(@ApplicationContext context: Context): ToolServerStore =
+        KeystoreToolServerStore(context.secretsDataStore)
+
+    @Provides
+    @Singleton
+    fun toolServerClient(@ApplicationContext context: Context): ToolServerClient {
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
+        return StreamableHttpToolServerClient(clientVersion = version)
+    }
+
+    // One catalog for the app, so its tool-list cache is shared by every screen.
+    @Provides
+    @Singleton
+    fun toolCatalog(store: ToolServerStore, client: ToolServerClient): ToolCatalog = ToolCatalog(store, client)
 
     @Provides
     fun clearHistory(conversations: ConversationRepository, outbox: Outbox, drainer: OutboxDrainer): ClearHistory =
