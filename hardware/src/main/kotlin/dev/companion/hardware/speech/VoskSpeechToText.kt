@@ -7,6 +7,7 @@ import dev.companion.domain.model.SpeechResult
 import dev.companion.domain.port.SpeechModelRepository
 import dev.companion.domain.port.SpeechToText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +41,13 @@ class VoskSpeechToText(private val models: SpeechModelRepository, private val au
             send(SpeechResult.Error(SpeechError.MicrophonePermission))
             return@channelFlow
         }
+        // Never wait on an install from here: a press during the first download reports it at once,
+        // and a failed install is retried only through prepare() (the Retry button), not on every press.
+        when (val current = models.state.value) {
+            is SpeechModelState.Downloading, SpeechModelState.Installing, is SpeechModelState.Failed ->
+                return@channelFlow send(SpeechResult.Error(SpeechError.ModelNotReady(current)))
+            else -> Unit
+        }
         val model =
             when (val state = models.ensureReady()) {
                 is SpeechModelState.Ready -> load(state.path) ?: return@channelFlow send(MODEL_LOAD_FAILED)
@@ -47,7 +55,14 @@ class VoskSpeechToText(private val models: SpeechModelRepository, private val au
                 else -> return@channelFlow send(SpeechResult.Error(SpeechError.ModelNotReady(state)))
             }
 
-        Recognizer(model, audio.sampleRate.toFloat()).use { recognizer ->
+        val recognizer =
+            try {
+                Recognizer(model, audio.sampleRate.toFloat())
+            } catch (e: IOException) {
+                Log.e(TAG, "Could not create a recogniser", e)
+                return@channelFlow send(SpeechResult.Error(SpeechError.Engine("Could not start recognition")))
+            }
+        recognizer.use {
             var failed = false
             val capture =
                 launch(Dispatchers.IO) {
@@ -64,13 +79,19 @@ class VoskSpeechToText(private val models: SpeechModelRepository, private val au
                     }
                 }
             val stop = launch { awaitStop() }
-            // Stop on release, or early if the microphone fails.
-            select {
-                capture.onJoin {}
-                stop.onJoin {}
+            try {
+                // Stop on release, or early if the microphone fails.
+                select {
+                    capture.onJoin {}
+                    stop.onJoin {}
+                }
+            } finally {
+                // Even when cancelled, wait until capture has left native code before the recogniser is freed.
+                withContext(NonCancellable) {
+                    stop.cancel()
+                    capture.cancelAndJoin()
+                }
             }
-            stop.cancel()
-            capture.cancelAndJoin()
             if (!failed) {
                 withContext(Dispatchers.IO) { text(recognizer.finalResult, "text") }
                     ?.let { send(SpeechResult.Final(it)) }
@@ -106,7 +127,8 @@ class VoskSpeechToText(private val models: SpeechModelRepository, private val au
             try {
                 LibVosk.setLogLevel(LogLevel.WARNINGS)
                 val model = Model(path)
-                loaded?.second?.close()
+                // The previous model is not closed: a capture that started before the switch may still use it.
+                // Switching models is rare (a configuration change), so the memory is an acceptable cost.
                 loaded = path to model
                 model
             } catch (e: IOException) {

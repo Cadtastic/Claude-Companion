@@ -33,6 +33,8 @@ class AndroidTextToSpeech(private val context: Context, private val settings: Se
 
     /** Engine package the current [engine] was created for, or that last failed to start. */
     private var enginePackage: String? = null
+
+    @Volatile
     private var engineFailed = false
     private val pending = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
 
@@ -55,6 +57,8 @@ class AndroidTextToSpeech(private val context: Context, private val settings: Se
     }
 
     override fun stop() {
+        // A missing engine may have been installed since; try again on the next answer.
+        engineFailed = false
         engine?.stop()
         pending.values.forEach { it.complete(Unit) }
     }
@@ -74,7 +78,8 @@ class AndroidTextToSpeech(private val context: Context, private val settings: Se
         var created: PlatformTts? = null
         val status =
             suspendCancellableCoroutine { continuation ->
-                val listener = PlatformTts.OnInitListener { continuation.resume(it) }
+                // onInit can fire again if the engine process restarts; only the first call matters here.
+                val listener = PlatformTts.OnInitListener { if (continuation.isActive) continuation.resume(it) }
                 created =
                     if (packageName == null) {
                         PlatformTts(context, listener)

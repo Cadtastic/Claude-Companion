@@ -40,16 +40,24 @@ class AudioRecordPcmSource(
         if (minBuffer <= 0) throw MicrophoneUnavailableException("Unsupported audio format")
         val chunk = ShortArray(sampleRate * chunkMs / MS_PER_SECOND)
         val record =
-            AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                sampleRate,
-                CHANNEL,
-                ENCODING,
-                maxOf(minBuffer, chunk.size * BYTES_PER_SAMPLE * BUFFERED_CHUNKS),
-            )
+            try {
+                AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    sampleRate,
+                    CHANNEL,
+                    ENCODING,
+                    maxOf(minBuffer, chunk.size * BYTES_PER_SAMPLE * BUFFERED_CHUNKS),
+                )
+            } catch (e: IllegalArgumentException) {
+                throw MicrophoneUnavailableException("Unsupported audio format: ${e.message}")
+            }
         try {
             if (record.state != AudioRecord.STATE_INITIALIZED) throw MicrophoneUnavailableException("Microphone busy")
-            record.startRecording()
+            try {
+                record.startRecording()
+            } catch (e: IllegalStateException) {
+                throw MicrophoneUnavailableException("Microphone busy: ${e.message}")
+            }
             if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                 throw MicrophoneUnavailableException("Microphone busy")
             }
