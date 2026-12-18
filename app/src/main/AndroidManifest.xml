@@ -29,10 +29,9 @@
 
     <!--
         Panic button (F17, ADR-0023): the alert runs in a foreground service of type location (when allowed)
-        and dataSync, so it keeps sending with the screen off. Vibration marks the countdown.
+        and dataSync, so it keeps sending with the screen off. VIBRATE comes from :hardware.
     -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Look (F2). Requested at runtime the first time the Look card opens. -->
     <uses-permission android:name="android.permission.CAMERA" />
