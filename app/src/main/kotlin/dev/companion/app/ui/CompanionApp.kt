@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.companion.app.ui.capture.CaptureRoute
 import dev.companion.app.ui.debug.DebugScreen
 import dev.companion.app.ui.look.LookRoute
 import dev.companion.app.ui.settings.SettingsScreen
@@ -41,16 +42,18 @@ fun CompanionApp(viewModel: AppViewModel = viewModel()) {
     }
 }
 
-private enum class Screen { Talk, Settings, Debug, DuetPager, Look }
+private enum class Screen { Talk, Settings, Debug, DuetPager, Look, Capture }
+
+/** Screens a pick-up never leaves: Look is aimed by hand, Capture may be mid-ramble, Debug tests gestures. */
+private val STAY_ON_PICK_UP = setOf(Screen.Look, Screen.Capture, Screen.Debug)
 
 // Minimal navigation until a home screen lands: walkie-talkie by default, Back returns to it.
 @Composable
 private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
     var screen by rememberSaveable { mutableStateOf(Screen.Talk) }
-    // Picking the device up shows the home card (F4). Look and the debug screen keep their place:
-    // the camera is aimed by hand, and the debug screen is where gestures are tested.
+    // Picking the device up shows the home card (F4), except on the screens in STAY_ON_PICK_UP.
     LaunchedEffect(pickUps) {
-        pickUps.collect { if (screen != Screen.Look && screen != Screen.Debug) screen = Screen.Talk }
+        pickUps.collect { if (screen !in STAY_ON_PICK_UP) screen = Screen.Talk }
     }
     when (screen) {
         Screen.Talk ->
@@ -58,6 +61,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 onOpenSettings = { screen = Screen.Settings },
                 onOpenDuetPager = { screen = Screen.DuetPager },
                 onOpenLook = { screen = Screen.Look },
+                onOpenCapture = { screen = Screen.Capture },
             )
         Screen.Settings -> {
             BackHandler { screen = Screen.Talk }
@@ -77,5 +81,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
             BackHandler { screen = Screen.Talk }
             LookRoute(onBack = { screen = Screen.Talk })
         }
+        // Capture handles Back itself, to leave its setup page first.
+        Screen.Capture -> CaptureRoute(onBack = { screen = Screen.Talk })
     }
 }

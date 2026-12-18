@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Voice capture (F9): `:feature-capture` screen (**Note** on the
+  walkie-talkie screen). Hold PTT and ramble; Claude turns it into tasks and
+  notes that go to the configured sinks: an encrypted list on the device, an
+  HTTPS webhook with an optional bearer token, and email-to-self through the
+  mail app. Destinations are entered on the device and sealed with a Keystore
+  key; the transcript is kept as a note if Claude can't organise it, and on
+  the device if no sink takes it. `config/capture.json` (ADR-0013).
 - Illustrated flashing walkthrough (`docs/flashing-walkthrough.md`) with a
   tools checklist, Mermaid flow, boot-mode and troubleshooting diagrams, and
   original SVG illustrations in `docs/assets/flashing/`.

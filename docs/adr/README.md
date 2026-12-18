@@ -19,3 +19,4 @@ supersedes the old one.
 | [0010](0010-camera-and-look.md) | Camera adapter and the Look feature | Accepted |
 | [0011](0011-encrypted-conversation-history.md) | Encrypted, short-lived conversation history | Accepted |
 | [0012](0012-motion-gestures.md) | Motion gestures from the accelerometer | Accepted |
+| [0013](0013-voice-capture-and-sinks.md) | Voice capture, organising with Claude, and capture sinks | Accepted |

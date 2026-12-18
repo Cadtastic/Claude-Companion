@@ -99,6 +99,17 @@ in this repo assume all of them.
   its own. Someone who can run code on your unlocked R1 can still read it;
   short retention limits what they get ([ADR-0011](adr/0011-encrypted-conversation-history.md)).
 
+### Voice capture
+
+- [ ] Leave `includeTranscript` off unless your webhook needs it, so only the
+      organised items leave the device. Use an `https://` webhook you control
+      and a token where the service supports one. See
+      [configuration.md](configuration.md#voice-capture).
+- The on-device capture list and the webhook and email settings are encrypted
+  with their own Keystore keys and are not in backups. **Clear all** on the
+  capture screen deletes the list and its key
+  ([ADR-0013](adr/0013-voice-capture-and-sinks.md)).
+
 ### Claude credentials
 
 - [ ] Use an API key dedicated to this device, in its own Anthropic Console

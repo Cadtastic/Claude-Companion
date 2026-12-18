@@ -56,6 +56,7 @@ fun TalkScreen(
     onOpenSettings: () -> Unit,
     onOpenDuetPager: () -> Unit,
     onOpenLook: () -> Unit,
+    onOpenCapture: () -> Unit,
     viewModel: TalkViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -77,6 +78,7 @@ fun TalkScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ModeChip(dial, onNext = { viewModel.turnDial(+1) }, modifier = Modifier.weight(1f))
                 TextButton(onClick = onOpenLook) { Text("Look") }
+                TextButton(onClick = onOpenCapture) { Text("Note") }
                 TextButton(onClick = onOpenDuetPager) { Text("Duet") }
                 TextButton(onClick = onOpenSettings) { Text("⚙") }
             }
