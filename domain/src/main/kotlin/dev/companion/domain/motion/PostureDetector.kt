@@ -20,8 +20,8 @@ import kotlin.math.sqrt
  *   acceleration change beyond [GestureSettings.pickUpShakeMs2] makes the posture
  *   [Posture.MOVING].
  * - **Pick-up:** a lift after at least [GestureSettings.pickUpMinRestMs] of rest,
- *   confirmed once the device has moved for [GestureSettings.pickUpConfirmMs]
- *   without turning face-down or settling again.
+ *   confirmed after [GestureSettings.pickUpConfirmMs] if the device kept moving
+ *   or is held away from where it rested, and was not turned onto its face.
  *
  * Not thread-safe: feed it from one coroutine.
  */
@@ -44,7 +44,7 @@ public class PostureDetector(private val settings: GestureSettings) {
     private var restReference: Vector? = null
 
     // A lift that may become a pick-up.
-    private var pendingPickUpSinceMs: Long? = null
+    private var pending: PendingPickUp? = null
 
     public fun update(sample: AccelerationSample): List<MotionEvent> {
         val events = mutableListOf<MotionEvent>()
@@ -60,14 +60,18 @@ public class PostureDetector(private val settings: GestureSettings) {
             }
         val now = sample.timestampMs
 
-        if (isResting() && isLift(unit, deviation)) {
-            if (now - restSinceMs >= settings.pickUpMinRestMs) pendingPickUpSinceMs = now
+        val liftReference = restReference
+        if (isResting() && liftReference != null && isLift(unit, deviation, liftReference)) {
+            pending =
+                if (now - restSinceMs >= settings.pickUpMinRestMs) {
+                    PendingPickUp(now, liftReference, fromFaceDown = posture == Posture.FACE_DOWN)
+                } else {
+                    null
+                }
             change(Posture.MOVING, events)
             startCalm(now, unit)
             return events
         }
-
-        checkPendingPickUp(now, unit, events)
 
         val reference = calmReference
         val sinceMs = calmSinceMs
@@ -77,6 +81,7 @@ public class PostureDetector(private val settings: GestureSettings) {
                 sinceMs != null &&
                 deviation <= calmShake &&
                 unit.dot(reference) >= calmCos
+        checkPendingPickUp(now, unit, calm, events)
         if (!calm) {
             val wasTracking = reference != null
             startCalm(now, unit)
@@ -89,29 +94,38 @@ public class PostureDetector(private val settings: GestureSettings) {
 
     private fun isResting(): Boolean = posture == Posture.RESTING || posture == Posture.FACE_DOWN
 
-    private fun isLift(unit: Vector?, deviation: Double): Boolean {
-        val reference = restReference ?: return false
-        return unit == null || deviation > settings.pickUpShakeMs2 || unit.dot(reference) < liftCos
-    }
+    private fun isLift(unit: Vector?, deviation: Double, reference: Vector): Boolean =
+        unit == null || deviation > settings.pickUpShakeMs2 || unit.dot(reference) < liftCos
 
-    private fun checkPendingPickUp(now: Long, unit: Vector?, events: MutableList<MotionEvent>) {
-        val since = pendingPickUpSinceMs ?: return
-        if (unit != null && unit.z <= faceDownZ) {
-            // Being turned face-down, not picked up to use.
-            pendingPickUpSinceMs = null
-        } else if (now - since >= settings.pickUpConfirmMs) {
-            pendingPickUpSinceMs = null
+    /**
+     * Confirms or drops a pending pick-up. A lift counts once [GestureSettings.pickUpConfirmMs]
+     * has passed and the device is either still moving or held away from where it rested. A
+     * bump that leaves it where it was is not a pick-up; neither is turning a face-up device
+     * onto its face.
+     */
+    private fun checkPendingPickUp(now: Long, unit: Vector?, calm: Boolean, events: MutableList<MotionEvent>) {
+        val lift = pending ?: return
+        if (!calm) lift.moved = true
+        if (!lift.fromFaceDown && unit != null && unit.z <= faceDownZ) {
+            pending = null
+            return
+        }
+        if (now - lift.sinceMs < settings.pickUpConfirmMs) return
+        val awayFromRest = unit == null || unit.dot(lift.restReference) < liftCos
+        if (lift.moved || awayFromRest) {
+            pending = null
             events += MotionEvent.PickedUp
         }
     }
 
     private fun settle(sinceMs: Long, reference: Vector, events: MutableList<MotionEvent>) {
         // Set back down before the pick-up was confirmed: it was a nudge, not a pick-up.
-        pendingPickUpSinceMs = null
+        pending = null
         val settled = if (reference.z <= faceDownZ) Posture.FACE_DOWN else Posture.RESTING
+        // Measure the next lift from where it lies now, so small nudges do not add up.
+        restReference = reference
         if (settled == posture) return
         restSinceMs = sinceMs
-        restReference = reference
         change(settled, events)
     }
 
@@ -125,6 +139,11 @@ public class PostureDetector(private val settings: GestureSettings) {
         posture = next
         if (next == Posture.MOVING) restReference = null
         events += MotionEvent.PostureChanged(next)
+    }
+
+    private class PendingPickUp(val sinceMs: Long, val restReference: Vector, val fromFaceDown: Boolean) {
+        /** Whether the device kept moving after the lift, rather than one bump. */
+        var moved: Boolean = false
     }
 
     private data class Vector(val x: Double, val y: Double, val z: Double) {

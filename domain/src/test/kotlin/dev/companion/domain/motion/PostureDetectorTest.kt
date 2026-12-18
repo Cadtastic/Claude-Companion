@@ -67,6 +67,45 @@ class PostureDetectorTest {
     }
 
     @Test
+    fun `lifting a face-down device the way hands do is a pick-up`() {
+        feed(FACE_DOWN, durationMs = 6_000)
+        events.clear()
+        feed(floatArrayOf(0f, 0f, -13f), durationMs = 200)
+        feed(floatArrayOf(0f, 4f, -8.9f), durationMs = 200)
+        feed(UPRIGHT, durationMs = 800)
+        assertTrue(MotionEvent.PickedUp in events)
+    }
+
+    @Test
+    fun `a bump on the table is not a pick-up`() {
+        feed(FACE_UP, durationMs = 6_000)
+        events.clear()
+        feed(floatArrayOf(0f, 0f, 13f), durationMs = 200)
+        feed(FACE_UP, durationMs = 2_000)
+        assertEvents(changed(Posture.MOVING), changed(Posture.RESTING))
+    }
+
+    @Test
+    fun `picking up and holding still is a pick-up`() {
+        feed(FACE_UP, durationMs = 6_000)
+        events.clear()
+        feed(UPRIGHT, durationMs = 800)
+        assertTrue(MotionEvent.PickedUp in events)
+    }
+
+    @Test
+    fun `nudges are measured from where the device last settled`() {
+        feed(FACE_UP, durationMs = 1_200)
+        // Two 10 degree nudges, each settling: neither is a lift on its own, and they do not add up.
+        feed(tiltedFromFaceUp(10.0), durationMs = 1_200)
+        feed(tiltedFromFaceUp(20.0), durationMs = 1_200)
+        assertEquals(Posture.RESTING, detector.posture)
+        events.clear()
+        feed(tiltedFromFaceUp(30.0), durationMs = 1_200)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
     fun `a shake without tilt also counts as a lift`() {
         feed(FACE_UP, durationMs = 6_000)
         events.clear()
@@ -135,6 +174,11 @@ class PostureDetectorTest {
         val FACE_UP = floatArrayOf(0f, 0f, 9.81f)
         val FACE_DOWN = floatArrayOf(0f, 0f, -9.81f)
         val UPRIGHT = floatArrayOf(0f, 9.81f, 0f)
+
+        fun tiltedFromFaceUp(degrees: Double): FloatArray {
+            val radians = Math.toRadians(degrees)
+            return floatArrayOf(0f, (9.81 * sin(radians)).toFloat(), (9.81 * cos(radians)).toFloat())
+        }
 
         fun tiltedFromFaceDown(degrees: Double): FloatArray {
             val radians = Math.toRadians(degrees)

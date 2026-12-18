@@ -6,10 +6,12 @@ import dev.companion.domain.fake.FakeNotificationSilencer
 import dev.companion.domain.model.AccelerationSample
 import dev.companion.domain.model.GestureSettings
 import dev.companion.domain.model.Posture
+import dev.companion.domain.port.Accelerometer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -39,7 +41,6 @@ class MotionGesturesTest {
         feed(UPRIGHT, 200)
         assertFalse(gestures.quiet.value)
         assertFalse(silencer.silenced)
-        assertEquals(1, silencer.restoreCalls)
     }
 
     @Test
@@ -50,8 +51,27 @@ class MotionGesturesTest {
         assertTrue(gestures.quiet.value)
         feed(FACE_UP, 1_200)
         assertFalse(gestures.quiet.value)
-        // Nothing was silenced, so nothing is restored.
-        assertEquals(0, silencer.restoreCalls)
+        assertFalse(silencer.silenced)
+    }
+
+    @Test
+    fun `a do not disturb change left by an earlier run is undone on start`() = runTest(UnconfinedTestDispatcher()) {
+        silencer.silence()
+        start(backgroundScope)
+        assertFalse(silencer.silenced)
+    }
+
+    @Test
+    fun `sensing ends when the sensor flow ends`() = runTest(UnconfinedTestDispatcher()) {
+        val failing =
+            object : Accelerometer {
+                override val available = true
+
+                override fun samples(samplingPeriodMs: Long, maxReportLatencyMs: Long) = emptyFlow<AccelerationSample>()
+            }
+        val withFailingSensor = MotionGestures(failing, silencer, batterySaver, settings)
+        backgroundScope.launch { withFailingSensor.run() }
+        assertFalse(withFailingSensor.sensing.value)
     }
 
     @Test

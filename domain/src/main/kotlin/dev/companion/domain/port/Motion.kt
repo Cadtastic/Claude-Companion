@@ -29,11 +29,16 @@ public interface NotificationSilencer {
     /**
      * Turns Do Not Disturb on if it is off and access is granted. Returns true
      * when this call (or an earlier one not yet restored) silenced notifications.
-     * Never overrides a Do Not Disturb mode the user chose.
+     * Never overrides a Do Not Disturb mode the user chose. The change must be
+     * remembered across process restarts, so [restore] can undo it later.
      */
     public suspend fun silence(): Boolean
 
-    /** Undoes [silence]. Does nothing if the launcher did not silence notifications, or the user has since changed the mode. */
+    /**
+     * Undoes [silence], including one made before a restart. Safe to call at any
+     * time: does nothing if the launcher did not silence notifications, and keeps
+     * a mode the user has chosen since.
+     */
     public suspend fun restore()
 }
 

@@ -61,6 +61,14 @@ Questions to settle:
 - Gestures do nothing while the screen is off: picking up the R1 does not wake
   it. Waking would need a wake-up sensor and a wake lock, which costs battery
   and is left for later if needed.
+- Quiet, and any Do Not Disturb it set, ends only when the launcher sees the
+  device the other way up. If you pick the R1 up and go straight into another
+  app, it stays quiet until you return to the launcher (Home). A leftover Do
+  Not Disturb change from a crash or restart is undone the next time gestures
+  run with the device not face-down.
+- A pick-up needs the device to keep moving or be held away from where it
+  rested after the lift; a bump on the table, or flipping a face-up R1 onto
+  its face, is not a pick-up.
 - Thresholds are guesses until tested on the R1. They live in
   `config/gestures.json`, and the debug screen shows the live posture to help
   tune them.

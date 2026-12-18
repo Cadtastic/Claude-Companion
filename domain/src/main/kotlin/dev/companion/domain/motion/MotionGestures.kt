@@ -7,6 +7,7 @@ import dev.companion.domain.port.Accelerometer
 import dev.companion.domain.port.BatterySaver
 import dev.companion.domain.port.NotificationSilencer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Motion gestures (F4, ADR-0012): face-down makes the launcher quiet, picking
@@ -43,7 +45,6 @@ public class MotionGestures(
     private val pickUpEvents =
         MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val quietLock = Mutex()
-    private var silenced = false
 
     /** True while spoken answers should stay silent because the device is face-down. */
     public val quiet: StateFlow<Boolean> = quietState.asStateFlow()
@@ -64,6 +65,9 @@ public class MotionGestures(
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     public suspend fun run() {
+        // A Do Not Disturb change left behind by a previous process (or a cancelled call) is undone
+        // as soon as gestures run again, unless the device is still known to be face-down.
+        if (!quietState.value) restoreNotifications()
         try {
             effectiveSettings().collectLatest { active ->
                 postureState.value = null
@@ -85,8 +89,13 @@ public class MotionGestures(
     private suspend fun watch(active: GestureSettings) {
         val detector = PostureDetector(active)
         activeState.value = true
-        accelerometer.samples(active.samplingPeriodMs, active.maxReportLatencyMs).collect { sample ->
-            detector.update(sample).forEach { event -> handle(event, active) }
+        try {
+            accelerometer.samples(active.samplingPeriodMs, active.maxReportLatencyMs).collect { sample ->
+                detector.update(sample).forEach { event -> handle(event, active) }
+            }
+        } finally {
+            // The sensor flow can also end on its own, for example if registration fails.
+            activeState.value = false
         }
     }
 
@@ -111,22 +120,19 @@ public class MotionGestures(
         }.distinctUntilChanged()
     }
 
+    // The silencer remembers its own change, so restore() is always safe to call. Both calls run to
+    // completion even if gestures stop meanwhile, so a change is never made without being recorded.
     private suspend fun enterQuiet(active: GestureSettings) = quietLock.withLock {
         quietState.value = true
-        if (active.silenceNotifications && !silenced) silenced = silencer.silence()
+        if (active.silenceNotifications) withContext(NonCancellable) { silencer.silence() }
     }
 
     private suspend fun leaveQuiet() = quietLock.withLock {
         quietState.value = false
-        restoreLocked()
+        withContext(NonCancellable) { silencer.restore() }
     }
 
-    private suspend fun restoreNotifications() = quietLock.withLock { restoreLocked() }
-
-    private suspend fun restoreLocked() {
-        if (silenced) {
-            silenced = false
-            silencer.restore()
-        }
+    private suspend fun restoreNotifications() = quietLock.withLock {
+        withContext(NonCancellable) { silencer.restore() }
     }
 }

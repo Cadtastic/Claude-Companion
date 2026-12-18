@@ -3,10 +3,13 @@ package dev.companion.domain.motion
 import dev.companion.domain.fake.FakeTextToSpeech
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class QuietAwareTextToSpeechTest {
@@ -29,6 +32,18 @@ class QuietAwareTextToSpeechTest {
         quiet.value = false
         tts.speak("Again.")
         assertEquals(listOf("Again."), delegate.spoken)
+    }
+
+    @Test
+    fun `cancels speech that is still starting when quiet begins`() = runTest(UnconfinedTestDispatcher()) {
+        val delegate = FakeTextToSpeech(blockUntilStopped = true)
+        val quiet = MutableStateFlow(false)
+        val tts = QuietAwareTextToSpeech(delegate, quiet, backgroundScope)
+        val job = launch { tts.speak("Long answer.") }
+        assertTrue(job.isActive)
+        quiet.value = true
+        assertTrue(job.isCompleted)
+        assertFalse(job.isCancelled)
     }
 
     @Test
