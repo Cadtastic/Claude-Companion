@@ -216,3 +216,20 @@ on the device.
 - **Open:** device test of providers, time to first fix and battery drain;
   a shortcut from the walkie-talkie screen; editing a place's radius on the
   device.
+
+## F12. Security guard (P3)
+
+One master switch (off, on, auto) for the battery-heavy privacy and security
+features, pausing them at home.
+
+- **Acceptance:** one switch turns every guarded feature on or off; auto mode
+  pauses them at home and resumes them on leaving without user action; home
+  can be set by place, Wi-Fi or Bluetooth and never leaves the device; a
+  nearly empty battery pauses the guard.
+- **Status:** implemented (ADR-0020, [guard.md](guard.md)). **⚙ Settings ›
+  Security guard**. Home Wi-Fi and Bluetooth are checked for free; a home
+  place adds a low-power fix every 5 minutes only when needed. Features
+  join by binding a `GuardedFeature`. Tuning in `config/guard.json`.
+- **Open:** device test of the Wi-Fi name, Bluetooth broadcasts and battery
+  cost; NFC is impossible on the R1 (no NFC chip). No guarded feature exists
+  yet: F13 and F14 are the first.

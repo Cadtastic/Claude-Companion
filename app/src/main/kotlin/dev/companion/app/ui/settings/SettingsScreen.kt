@@ -42,6 +42,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenDebug: () -> Unit,
     onOpenReminders: () -> Unit,
+    onOpenGuard: () -> Unit,
     onOpenTools: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
@@ -79,6 +80,14 @@ fun SettingsScreen(
 
         Section("Location reminders") {
             TextButton(onClick = onOpenReminders) { Text("Places and reminders") }
+        }
+
+        Section("Security guard") {
+            Text(
+                "One switch for the battery-heavy privacy and security features, with auto off at home.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenGuard) { Text("Security guard") }
         }
 
         Section("Your tools") {

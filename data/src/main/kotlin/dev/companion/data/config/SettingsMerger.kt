@@ -16,6 +16,7 @@ import dev.companion.domain.model.DimmingSettings
 import dev.companion.domain.model.DockSettings
 import dev.companion.domain.model.Effort
 import dev.companion.domain.model.GestureSettings
+import dev.companion.domain.model.GuardSettings
 import dev.companion.domain.model.HistorySettings
 import dev.companion.domain.model.Integrations
 import dev.companion.domain.model.KeyMap
@@ -90,7 +91,42 @@ public object SettingsMerger {
         reminders = overlayReminders(base.reminders, top.reminders),
         tools = overlayTools(base.tools, top.tools),
         power = overlayPower(base.power, top.power),
+        guard = overlayGuard(base.guard, top.guard),
     )
+
+    private fun overlayGuard(base: GuardLayer?, top: GuardLayer?): GuardLayer? {
+        if (base == null || top == null) return top ?: base
+        return GuardLayer(
+            enabled = top.enabled ?: base.enabled,
+            pauseWhenCritical = top.pauseWhenCritical ?: base.pauseWhenCritical,
+            pauseInSaver = top.pauseInSaver ?: base.pauseInSaver,
+            homeRadiusMeters = top.homeRadiusMeters ?: base.homeRadiusMeters,
+            exitHysteresisMeters = top.exitHysteresisMeters ?: base.exitHysteresisMeters,
+            maxFixAccuracyMeters = top.maxFixAccuracyMeters ?: base.maxFixAccuracyMeters,
+            homeCheckIntervalMs = top.homeCheckIntervalMs ?: base.homeCheckIntervalMs,
+            awayGraceMs = top.awayGraceMs ?: base.awayGraceMs,
+            features = if (base.features == null || top.features == null) {
+                top.features ?: base.features
+            } else {
+                base.features + top.features
+            },
+        )
+    }
+
+    private fun GuardLayer.toGuardSettings(): GuardSettings {
+        val defaults = GuardSettings()
+        return GuardSettings(
+            enabled = enabled ?: defaults.enabled,
+            pauseWhenCritical = pauseWhenCritical ?: defaults.pauseWhenCritical,
+            pauseInSaver = pauseInSaver ?: defaults.pauseInSaver,
+            homeRadiusMeters = homeRadiusMeters ?: defaults.homeRadiusMeters,
+            exitHysteresisMeters = exitHysteresisMeters ?: defaults.exitHysteresisMeters,
+            maxFixAccuracyMeters = maxFixAccuracyMeters ?: defaults.maxFixAccuracyMeters,
+            homeCheckIntervalMs = homeCheckIntervalMs ?: defaults.homeCheckIntervalMs,
+            awayGraceMs = awayGraceMs ?: defaults.awayGraceMs,
+            features = features ?: defaults.features,
+        )
+    }
 
     private fun overlayPower(base: PowerLayer?, top: PowerLayer?): PowerLayer? {
         if (base == null || top == null) return top ?: base
@@ -421,6 +457,7 @@ public object SettingsMerger {
             reminders = (reminders ?: ReminderLayer()).toReminderSettings(),
             tools = (tools ?: ToolsLayer()).toToolSettings(),
             power = (power ?: PowerLayer()).toPowerSettings(),
+            guard = (guard ?: GuardLayer()).toGuardSettings(),
         )
     }
 

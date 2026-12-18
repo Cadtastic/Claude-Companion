@@ -18,6 +18,7 @@ public data class CompanionSettings(
     val reminders: ReminderSettings = ReminderSettings(),
     val tools: ToolSettings = ToolSettings(),
     val power: PowerSettings = PowerSettings(),
+    val guard: GuardSettings = GuardSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }

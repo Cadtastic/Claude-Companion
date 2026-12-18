@@ -557,6 +557,40 @@ system battery saver on), **critical** at or below `criticalBelowPercent`.
 | `followSystemSaver` | `true` | The system battery saver also means saver. |
 | `pauseRemindersWhenCritical` | `true` | In critical, location reminders stop asking for fixes until the battery recovers or the charger is plugged in. |
 
+## Security guard
+
+`config/guard.json` tunes the security guard, the master switch for
+battery-heavy privacy and security features
+([ADR-0020](adr/0020-security-guard-master-switch.md), [guard.md](guard.md)).
+The switch position and the home rules (place, Wi-Fi names, Bluetooth
+devices) are personal: they are set on the device and never belong here.
+
+```json
+{
+  "enabled": true,
+  "pauseWhenCritical": true,
+  "pauseInSaver": false,
+  "homeRadiusMeters": 150,
+  "exitHysteresisMeters": 50,
+  "maxFixAccuracyMeters": 200,
+  "homeCheckIntervalMs": 300000,
+  "awayGraceMs": 120000,
+  "features": {}
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `enabled` | `true` | `false` removes the guard and every guarded feature, whatever the switch says. |
+| `pauseWhenCritical` | `true` | Pause guarded features in the critical power tier ([Power](#power)). |
+| `pauseInSaver` | `false` | Also pause them in the saver tier. |
+| `homeRadiusMeters` | `150` | Radius given to a home marked with **Mark here as home** (50 to 5000). |
+| `exitHysteresisMeters` | `50` | A fix must be this far beyond the radius, after its own error, to count as away. |
+| `maxFixAccuracyMeters` | `200` | Fixes less accurate than this never change home presence. |
+| `homeCheckIntervalMs` | `300000` | How often to check the home place with a low-power fix, only while Wi-Fi and Bluetooth don't already say home. At least 30000. |
+| `awayGraceMs` | `120000` | How long home Wi-Fi or Bluetooth must stay gone before it no longer counts as home. |
+| `features` | `{}` | Per-feature switches by feature id, for example `{ "alpr": false }`. A feature not listed is on. |
+
 ## Your tools
 
 `config/tools.json` sets the policy for F10 ([tools.md](tools.md),
@@ -603,6 +637,8 @@ Before you push your fork, make sure you have not committed:
   instead.
 - Coordinates or names of your places. Location reminders save them on the
   device only.
+- Home Wi-Fi names or Bluetooth addresses. The security guard saves them on
+  the device only.
 
 The `.gitignore` covers the file types above, but it cannot catch secrets
 pasted into source or docs.

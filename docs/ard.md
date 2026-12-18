@@ -91,6 +91,10 @@ interface Accelerometer     { val available: Boolean; fun samples(periodMs: Long
 interface NotificationSilencer { fun hasAccess(): Boolean; fun requestAccess(); suspend fun silence(): Boolean; suspend fun restore() }
 interface BatterySaver      { val active: Flow<Boolean> }
 interface MotionTrigger     { val available: Boolean; suspend fun awaitMotion() }  // significant motion, ADR-0019
+interface GuardStore        { val state: Flow<GuardState>; suspend fun update(change: (GuardState) -> GuardState): GuardState }  // ADR-0020
+interface WifiPresence      { val connectedSsid: Flow<String?> }  // guard home rule
+interface BluetoothPresence { val connectedDevices: Flow<Set<BluetoothDeviceRef>> }  // guard home rule
+interface GuardedFeature    { val id: String; suspend fun run() }  // runs while the guard is active
 interface ConversationRepository { /* history and memory */ }
 interface SettingsRepository     { val settings: Flow<CompanionSettings> }
 interface SecretStore       { suspend fun apiKey(): String? }
