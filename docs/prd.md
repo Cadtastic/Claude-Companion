@@ -70,6 +70,7 @@ everything else moves to v2.
 | F8 | Dev pager | P2 | PR, CI and coding-session status; ask about a failing check. |
 | F10 | Your own tools | P2 | Claude uses the user's own MCP servers, asking before actions (ADR-0016). |
 | F11 | Location reminders | P2 | GPS-triggered reminders. |
+| F18 | Hotel room check | P3 | Passive scan for likely cameras and look-alike Wi-Fi, explained by Claude. |
 
 \* F5 depends on what Duet puts into its Android notifications. If they lack
 the needed content, F5 falls back to "notify and open Duet" (see Risks).

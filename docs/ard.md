@@ -70,11 +70,11 @@ flowchart TB
 
 | Module | Responsibility | May depend on |
 |--------|----------------|---------------|
-| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `DuetPager`, `MotionGestures`, `VoiceCapture`, `DockDashboard`, `GenerateBrief`, `OfflineQueue`, `OutboxDrainer`), network policy and data saver, posture detection, port interfaces. | Kotlin stdlib, coroutines |
-| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011), capture organizer and webhook sink (ADR-0013), iCal and CalDAV calendar readers (ADR-0014), encrypted offline queue (ADR-0018). | `:domain` |
-| `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, capture destinations and calendar account store, Room 3 history database and Keystore history key. | `:data` |
-| `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, accelerometer, Do Not Disturb and battery saver adapters, charger monitor, connectivity monitor, notification listener. Button gestures and posture detection live in `:domain` (ADR-0008, ADR-0012). | `:domain` |
-| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9), `:feature-dock` (F6), `:feature-devpager` (F8). | `:domain` |
+| `:domain` | Entities (`Conversation`, `Message`, `Mode`, `HardwareEvent`), use cases (`AskClaude`, `DescribeImage`, `DuetPager`, `MotionGestures`, `VoiceCapture`, `DockDashboard`, `GenerateBrief`, `OfflineQueue`, `OutboxDrainer`, `RunRoomCheck`, `ExplainRoomReport`), room check analysis (`RoomAnalyzer`), network policy and data saver, posture detection, port interfaces. | Kotlin stdlib, coroutines |
+| `:data` | Pure Kotlin/JVM: `AnthropicLlmGateway`, settings layer parsing and merging, encrypted history logic and retention (ADR-0011), capture organizer and webhook sink (ADR-0013), iCal and CalDAV calendar readers (ADR-0014), encrypted offline queue (ADR-0018), mDNS and SSDP codecs and the multicast listener for the room check (ADR-0024). | `:domain` |
+| `:data-android` | Android adapters for `:data`: asset config source, DataStore overrides, Keystore `SecretStore`, capture destinations and calendar account store, Room 3 history database and Keystore history key, Wi-Fi multicast access for the room check. | `:data` |
+| `:hardware` | `AndroidKeyInputSource` (KeyEvents → buttons via key map), CameraX adapter, speech in/out, accelerometer, Do Not Disturb and battery saver adapters, charger monitor, connectivity monitor, Wi-Fi scanner, notification listener. Button gestures and posture detection live in `:domain` (ADR-0008, ADR-0012). | `:domain` |
+| `:feature-*` | One module per feature; Compose UI + ViewModel calling use cases: `:feature-duet` (F5), `:feature-look` (F2), `:feature-capture` (F9), `:feature-dock` (F6), `:feature-devpager` (F8), `:feature-roomcheck` (F18). | `:domain` |
 | `:app` | Wiring (Hilt), HOME intent filter, navigation, first-run flow. | all |
 
 ### Domain ports
@@ -116,6 +116,8 @@ interface ReminderAlerts    { suspend fun alert(reminder: LocationReminder, plac
 interface ToolServerStore   { val servers: Flow<List<ToolServer>>; suspend fun save(servers: List<ToolServer>) }  // F10, sealed
 interface ToolServerClient  { suspend fun listTools(server: ToolServer): ToolListing; suspend fun callTool(server: ToolServer, tool: McpTool, argumentsJson: String): ToolResult }
 fun interface ToolApprover  { suspend fun approve(approval: ToolApproval): Boolean }  // PTT allows, wheel or timeout declines
+interface WifiScanner       { suspend fun scan(timeoutMs: Long): WifiScan }  // F18, receive only
+interface LanDiscovery      { suspend fun discover(listenMs: Long, sendQueries: Boolean, serviceTypes: Set<String>): LanScan }  // mDNS + SSDP, ADR-0024
 ```
 
 Features depend only on these interfaces (Dependency Inversion). Each adapter

@@ -18,6 +18,7 @@ public data class CompanionSettings(
     val reminders: ReminderSettings = ReminderSettings(),
     val tools: ToolSettings = ToolSettings(),
     val power: PowerSettings = PowerSettings(),
+    val roomCheck: RoomCheckSettings = RoomCheckSettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }
@@ -40,6 +41,9 @@ public data class CompanionSettings(
         }
         require(reminders.modeId == null || modes.any { it.id == reminders.modeId }) {
             "reminders modeId '${reminders.modeId}' is not a defined mode"
+        }
+        require(roomCheck.modeId == null || modes.any { it.id == roomCheck.modeId }) {
+            "roomCheck modeId '${roomCheck.modeId}' is not a defined mode"
         }
     }
 

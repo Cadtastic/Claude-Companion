@@ -557,6 +557,48 @@ system battery saver on), **critical** at or below `criticalBelowPercent`.
 | `followSystemSaver` | `true` | The system battery saver also means saver. |
 | `pauseRemindersWhenCritical` | `true` | In critical, location reminders stop asking for fixes until the battery recovers or the charger is plugged in. |
 
+## Room check
+
+`config/roomcheck.json` tunes the hotel room check
+([ADR-0024](adr/0024-hotel-room-check.md), [roomcheck.md](roomcheck.md)).
+Fields override one by one; the three lists replace the lower layer's list
+as a whole.
+
+```json
+{
+  "listenMs": 6000,
+  "wifiScanTimeoutMs": 10000,
+  "sendDiscoveryQueries": true,
+  "explainWithClaude": true,
+  "shareNamesWithClaude": false,
+  "modeId": null,
+  "maxTokens": 700,
+  "nearSignalDbm": -55,
+  "videoServiceTypes": ["_rtsp._tcp", "_axis-video._tcp", "_psia._tcp"],
+  "namePatterns": [
+    { "label": "EZVIZ camera set-up hotspot", "regex": "^EZVIZ_", "confidence": "strong" }
+  ],
+  "vendors": [
+    { "name": "Hikvision", "confidence": "strong", "ouis": ["00:bc:99", "04:03:12"] }
+  ]
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `listenMs` | `6000` | How long to listen for mDNS and SSDP on the joined network (1000 to 60000). |
+| `wifiScanTimeoutMs` | `10000` | How long to wait for a fresh Wi-Fi scan before using Android's latest results. |
+| `sendDiscoveryQueries` | `true` | Send one mDNS query and one SSDP M-SEARCH (standard multicast discovery). `false` listens only and misses quiet devices. |
+| `explainWithClaude` | `true` | Ask Claude to explain the findings after each check. |
+| `shareNamesWithClaude` | `false` | Include network and device names in that request. MAC and IP addresses are never sent. |
+| `modeId` | `null` | Mode whose model and effort explain the report; `null` uses the default mode. |
+| `maxTokens` | `700` | Length limit of the explanation. |
+| `prompt` | built in | System prompt for the explanation; omit to keep the built-in one. |
+| `nearSignalDbm` | `-55` | At or above this signal a network is described as very close. |
+| `videoServiceTypes` | RTSP, Axis, PSIA | mDNS service types that mean live video. HomeKit cameras and doorbells are always recognised. |
+| `namePatterns` | see file | `label`, case-insensitive `regex` and `confidence` (`strong` or `weak`), matched against network names, device names and SSDP server strings. |
+| `vendors` | see file | Maker `name`, `confidence` (`strong` for camera makers, `weak` for chip or smart-home makers) and IEEE `ouis` as `aa:bb:cc`. |
+
 ## Your tools
 
 `config/tools.json` sets the policy for F10 ([tools.md](tools.md),

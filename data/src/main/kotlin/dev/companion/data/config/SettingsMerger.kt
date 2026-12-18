@@ -7,6 +7,7 @@ import dev.companion.domain.model.CalendarSourceType
 import dev.companion.domain.model.CameraLens
 import dev.companion.domain.model.CameraMotorSettings
 import dev.companion.domain.model.CameraSettings
+import dev.companion.domain.model.CameraVendor
 import dev.companion.domain.model.CaptureSettings
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.DataSaverMode
@@ -22,11 +23,13 @@ import dev.companion.domain.model.KeyMap
 import dev.companion.domain.model.LookPrompt
 import dev.companion.domain.model.LookSettings
 import dev.companion.domain.model.Mode
+import dev.companion.domain.model.NamePattern
 import dev.companion.domain.model.NetworkSettings
 import dev.companion.domain.model.OutboxSettings
 import dev.companion.domain.model.PowerSettings
 import dev.companion.domain.model.ReminderSettings
 import dev.companion.domain.model.RepoRef
+import dev.companion.domain.model.RoomCheckSettings
 import dev.companion.domain.model.SaverSettings
 import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechSettings
@@ -90,7 +93,71 @@ public object SettingsMerger {
         reminders = overlayReminders(base.reminders, top.reminders),
         tools = overlayTools(base.tools, top.tools),
         power = overlayPower(base.power, top.power),
+        roomCheck = overlayRoomCheck(base.roomCheck, top.roomCheck),
     )
+
+    private fun overlayRoomCheck(base: RoomCheckLayer?, top: RoomCheckLayer?): RoomCheckLayer? {
+        if (base == null || top == null) return top ?: base
+        return RoomCheckLayer(
+            listenMs = top.listenMs ?: base.listenMs,
+            wifiScanTimeoutMs = top.wifiScanTimeoutMs ?: base.wifiScanTimeoutMs,
+            sendDiscoveryQueries = top.sendDiscoveryQueries ?: base.sendDiscoveryQueries,
+            explainWithClaude = top.explainWithClaude ?: base.explainWithClaude,
+            shareNamesWithClaude = top.shareNamesWithClaude ?: base.shareNamesWithClaude,
+            modeId = top.modeId ?: base.modeId,
+            maxTokens = top.maxTokens ?: base.maxTokens,
+            prompt = top.prompt ?: base.prompt,
+            nearSignalDbm = top.nearSignalDbm ?: base.nearSignalDbm,
+            vendors = top.vendors ?: base.vendors,
+            namePatterns = top.namePatterns ?: base.namePatterns,
+            videoServiceTypes = top.videoServiceTypes ?: base.videoServiceTypes,
+        )
+    }
+
+    private fun RoomCheckLayer.toRoomCheckSettings(): RoomCheckSettings {
+        val defaults = RoomCheckSettings()
+        return RoomCheckSettings(
+            listenMs = listenMs ?: defaults.listenMs,
+            wifiScanTimeoutMs = wifiScanTimeoutMs ?: defaults.wifiScanTimeoutMs,
+            sendDiscoveryQueries = sendDiscoveryQueries ?: defaults.sendDiscoveryQueries,
+            explainWithClaude = explainWithClaude ?: defaults.explainWithClaude,
+            shareNamesWithClaude = shareNamesWithClaude ?: defaults.shareNamesWithClaude,
+            modeId = modeId?.takeIf { it.isNotBlank() },
+            maxTokens = maxTokens ?: defaults.maxTokens,
+            prompt = prompt?.trim()?.takeIf { it.isNotEmpty() } ?: defaults.prompt,
+            nearSignalDbm = nearSignalDbm ?: defaults.nearSignalDbm,
+            vendors =
+            vendors?.map { vendor ->
+                require(vendor.name.isNotBlank()) { "roomCheck vendor name must not be blank" }
+                CameraVendor(
+                    name = vendor.name.trim(),
+                    strong = isStrong(vendor.confidence, "vendor ${vendor.name}"),
+                    ouis = vendor.ouis.map { it.trim().lowercase().replace('-', ':') }.toSet(),
+                )
+            } ?: defaults.vendors,
+            namePatterns =
+            namePatterns?.map { pattern ->
+                require(pattern.label.isNotBlank()) { "roomCheck name pattern label must not be blank" }
+                NamePattern(
+                    label = pattern.label.trim(),
+                    regex = pattern.regex,
+                    strong = isStrong(pattern.confidence, "pattern ${pattern.label}"),
+                )
+            } ?: defaults.namePatterns,
+            videoServiceTypes =
+            videoServiceTypes
+                ?.map { it.trim().lowercase().removeSuffix(".").removeSuffix(".local") }
+                ?.filter { it.isNotEmpty() }
+                ?.toSet()
+                ?: defaults.videoServiceTypes,
+        )
+    }
+
+    private fun isStrong(confidence: String, what: String): Boolean = when (confidence.trim().lowercase()) {
+        "strong" -> true
+        "weak" -> false
+        else -> throw IllegalArgumentException("roomCheck $what: confidence must be strong or weak, not '$confidence'")
+    }
 
     private fun overlayPower(base: PowerLayer?, top: PowerLayer?): PowerLayer? {
         if (base == null || top == null) return top ?: base
@@ -421,6 +488,7 @@ public object SettingsMerger {
             reminders = (reminders ?: ReminderLayer()).toReminderSettings(),
             tools = (tools ?: ToolsLayer()).toToolSettings(),
             power = (power ?: PowerLayer()).toPowerSettings(),
+            roomCheck = (roomCheck ?: RoomCheckLayer()).toRoomCheckSettings(),
         )
     }
 
