@@ -38,7 +38,9 @@ it and has time can get at what's on it.
 ## Hardening checklist
 
 Do these after [flashing](flashing.md). Each one is optional, but the defaults
-in this repo assume all of them.
+in this repo assume all of them. The [setup script](setup-script.md) applies the
+ones `adb` can set (scanning, screen timeout, private DNS, Bluetooth, USB
+debugging) and lists the rest for you to do by hand.
 
 ### Image and apps
 
