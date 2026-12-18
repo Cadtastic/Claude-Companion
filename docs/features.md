@@ -1,0 +1,91 @@
+# Features
+
+Feature catalogue with behaviour, acceptance criteria and open questions.
+IDs match the [PRD](prd.md). Priorities: P0 = v1 must-have, P1 = v1 if time
+allows, P2 = later.
+
+## F1. Walkie-talkie Claude (P0)
+
+Hold PTT, speak, release. The answer streams on screen and is spoken aloud.
+
+- **Acceptance:** transcript shown while speaking; first token on screen within
+  2 s on Wi-Fi; a new PTT press stops speech; conversation persists across
+  reboots; history can be cleared.
+- **Open:** on-device vs. Google speech recognition quality on the GSI.
+
+## F2. Look (P0)
+
+On the Look card, hold PTT and ask about what the camera sees ("what is this?",
+"read this label"). Document mode captures whiteboards or receipts and turns
+them into notes.
+
+- **Acceptance:** capture happens on PTT down; image and question sent
+  together; result readable on the small screen.
+- **Open:** where document-mode notes go (see F9 targets); camera rotation needs
+  root.
+
+## F3. Mode dial (P1)
+
+Scroll the wheel to pick a mode before pressing PTT. A mode is a name, model ID,
+system prompt and voice. Defaults: **Quick** (fast model), **Deep** (most
+capable model), **Coder**, **Coach**. Modes are defined in configuration.
+
+- **Acceptance:** mode visible on every screen; switching takes one wheel move;
+  user can add, edit and remove modes.
+
+## F4. Gestures (P1)
+
+Face-down mutes speech and notifications. Picking the device up shows the
+briefing card.
+
+- **Acceptance:** gestures can each be turned off; no sensor polling when off.
+
+## F5. Duet approval pager (P0, depends on Duet notifications)
+
+Duet asks before important actions. The launcher shows those notifications as
+cards. Scroll to review, press PTT to open or answer, double-press PTT to open
+the Claude app.
+
+- **Acceptance:** with notification access granted, a new Duet notification
+  appears as a card within 1 s; PTT triggers the notification's own action.
+- **Fallback:** if notifications carry no actionable content, the card shows an
+  alert and PTT opens Duet.
+- **Open:** what Duet's notifications contain (needs a hardware test).
+
+## F6. Desk dock mode (P0)
+
+While charging, show a glanceable dashboard: time, next calendar event, pending
+Duet items, a short brief.
+
+- **Acceptance:** activates on charger connect (configurable); readable from
+  arm's length; screen dimming schedule configurable.
+
+## F7. Away from Wi-Fi (P1)
+
+Works on cellular data with a SIM. Shows connection state clearly and queues
+voice captures when offline.
+
+## F8. Dev pager (P2)
+
+PR, CI and coding-session status on the wheel; hold PTT to ask about a failing
+check. Needs a token for the code host, stored like the API key, and likely the
+proxy (F10).
+
+## F9. Voice capture (P1)
+
+Ramble while holding PTT; Claude turns it into tasks or notes and sends them to
+a configured target.
+
+- **Open:** which targets first (email-to-self, a webhook, a notes app share
+  intent, an MCP server via F10).
+
+## F10. Your own tools (P2)
+
+An optional, self-hosted proxy that holds credentials and exposes the user's
+MCP servers (for example home automation or work APIs) to the launcher. See
+[ADR-0004](adr/0004-direct-api-optional-proxy.md).
+
+## F11. Location reminders (P2)
+
+"When I get to <place>, remind me to …" using geofences. Places are stored only
+on the device.

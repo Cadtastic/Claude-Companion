@@ -1,0 +1,14 @@
+# Architecture Decision Records
+
+Each significant decision gets a short record so the reasoning survives.
+Copy [template.md](template.md), give it the next number, and link it here.
+Records are never deleted; a changed decision gets a new record that
+supersedes the old one.
+
+| # | Decision | Status |
+|---|----------|--------|
+| [0001](0001-android-gsi-platform.md) | Run an Android GSI instead of rabbitOS | Accepted |
+| [0002](0002-duet-via-official-app.md) | Use Duet through the official Claude app | Accepted |
+| [0003](0003-kotlin-clean-architecture.md) | Kotlin, Compose and Clean Architecture modules | Accepted |
+| [0004](0004-direct-api-optional-proxy.md) | Call the Claude API directly; proxy is optional | Proposed |
+| [0005](0005-public-domain-and-repo-hygiene.md) | Public domain license and repo hygiene rules | Accepted |

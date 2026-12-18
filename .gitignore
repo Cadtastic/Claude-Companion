@@ -1,0 +1,53 @@
+# ---------------------------------------------------------------------------
+# Hidden directories
+# Every directory whose name starts with a dot stays out of git (tool state,
+# IDE settings, agent scratch space such as .superpowers/, .claude/, .idea/,
+# .gradle/, .kotlin/, .vscode/). Documents worth keeping are moved into docs/.
+# ---------------------------------------------------------------------------
+.*/
+
+# Exception: GitHub reads workflows, issue and PR templates only from .github/.
+!.github/
+
+# ---------------------------------------------------------------------------
+# Secrets and per-device configuration (never commit these)
+# ---------------------------------------------------------------------------
+local.properties
+secrets.properties
+*.env
+.env*
+!.env.example
+*.keystore
+*.jks
+google-services.json
+config/*.local.*
+
+# ---------------------------------------------------------------------------
+# Android / Gradle build output
+# ---------------------------------------------------------------------------
+build/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.log
+*.hprof
+*.iml
+
+# ---------------------------------------------------------------------------
+# Device images and backups (large, device-specific, may contain personal data)
+# ---------------------------------------------------------------------------
+*.img
+*.img.xz
+*.zip
+r1-stock-backup/
+backups/
+
+# ---------------------------------------------------------------------------
+# OS clutter
+# ---------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
