@@ -28,6 +28,8 @@ flowchart LR
     app[":app"] --> dataAndroid[":data-android"]
     app --> hardware[":hardware"]
     app --> data[":data"]
+    app --> featureDuet[":feature-duet"]
+    featureDuet --> domain
     dataAndroid --> data
     data --> domain[":domain"]
     hardware --> domain
@@ -38,8 +40,9 @@ flowchart LR
 | `:domain` | Kotlin/JVM | Entities, ports, `AskClaude`, gesture detection, fakes in `testFixtures`. |
 | `:data` | Kotlin/JVM | Claude API gateway (official Java SDK), settings layers, in-memory history. |
 | `:data-android` | Android library | Asset config source, DataStore overrides, Keystore secret store. |
-| `:hardware` | Android library | Key event mapping, placeholder camera. |
-| `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, debug screen. |
+| `:hardware` | Android library | Key event mapping, placeholder camera, Duet notification listener and browser intents. |
+| `:feature-duet` | Android library | Duet approval pager screen and ViewModel (F5). |
+| `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, debug screen, navigation. |
 
 Features (F1 onward) arrive as `:feature-*` modules that depend on `:domain`
 only.

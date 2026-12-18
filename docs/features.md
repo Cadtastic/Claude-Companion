@@ -53,6 +53,9 @@ Duet in the browser (ADR-0007).
   alert and PTT opens Duet.
 - **Open:** whether Duet's web client sends push through IronFox and
   UnifiedPush, and what the notifications contain (needs a hardware test).
+- **Status:** implemented in `:feature-duet` with fallbacks for every open
+  question; unverified on hardware. Setup and controls:
+  [duet-pager.md](duet-pager.md).
 
 ## F6. Desk dock mode (P0)
 
