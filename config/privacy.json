@@ -1,0 +1,23 @@
+{
+  "redactPhotos": true,
+  "redact": ["face", "plate"],
+  "style": "fill",
+  "marginPercent": 15,
+  "faceMinScore": 0.6,
+  "plateMinScore": 0.6,
+  "plateTiles": true,
+  "faceModel": {
+    "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
+    "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+  },
+  "plateModel": {
+    "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/license_plate_detection_yunet/license_plate_detection_lpd_yunet_2023mar.onnx",
+    "sha256": "6d4978a7b6d25514d5e24811b82bfb511d166bdd8ca3b03aa63c1623d4d039c7"
+  },
+  "sensitivePlaces": true,
+  "blockInSensitivePlaces": ["camera"],
+  "whenLocationUnknown": "allow",
+  "maxFixAgeMs": 30000,
+  "fixTimeoutMs": 8000,
+  "maxFixAccuracyMeters": 200
+}

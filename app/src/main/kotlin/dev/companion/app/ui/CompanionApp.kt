@@ -25,6 +25,7 @@ import dev.companion.app.ui.look.LookRoute
 import dev.companion.app.ui.panic.PanicAlertRoute
 import dev.companion.app.ui.panic.PanicSetupRoute
 import dev.companion.app.ui.panic.panicViewModel
+import dev.companion.app.ui.privacy.PrivacyScreen
 import dev.companion.app.ui.reminders.RemindersRoute
 import dev.companion.app.ui.roomcheck.RoomCheckRoute
 import dev.companion.app.ui.settings.SettingsScreen
@@ -73,6 +74,7 @@ private enum class Screen {
     CalendarSetup,
     Reminders,
     Guard,
+    Privacy,
     ToolsSetup,
     DevPager,
     DevPagerSetup,
@@ -96,6 +98,7 @@ private val STAY_ON_PICK_UP =
         Screen.CalendarSetup,
         Screen.Reminders,
         Screen.Guard,
+        Screen.Privacy,
         Screen.ToolsSetup,
         Screen.DevPager,
         Screen.DevPagerSetup,
@@ -161,6 +164,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 onOpenReminders = { screen = Screen.Reminders },
                 onOpenGuard = { screen = Screen.Guard },
                 onOpenTrackers = { screen = Screen.Trackers },
+                onOpenPrivacy = { screen = Screen.Privacy },
                 onOpenTools = { screen = Screen.ToolsSetup },
                 onOpenCameraReport = { screen = Screen.CameraReport },
                 onOpenRoomCheck = { screen = Screen.RoomCheck },
@@ -243,6 +247,10 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         Screen.CameraReport -> {
             BackHandler { screen = Screen.Settings }
             CameraReportRoute(onBack = { screen = Screen.Settings })
+        }
+        Screen.Privacy -> {
+            BackHandler { screen = Screen.Settings }
+            PrivacyScreen(onBack = { screen = Screen.Settings })
         }
         Screen.RoomCheck -> {
             BackHandler { screen = Screen.Settings }

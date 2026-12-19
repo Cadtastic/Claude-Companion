@@ -21,6 +21,7 @@
 | [trackers.md](trackers.md) | Unknown trackers: how tags following you are found, what to do, battery and privacy. |
 | [alpr.md](alpr.md) | Plate-reader alerts: what you hear, map data and offline use, privacy, battery. |
 | [camera-report.md](camera-report.md) | Report a camera: photograph an ALPR or CCTV camera and post an OpenStreetMap note. |
+| [privacy.md](privacy.md) | Privacy guard: faces and plates hidden in photos, sensitive places, limits. |
 | [cellular.md](cellular.md) | Away from Wi-Fi: SIM and APN setup, data saver, offline queue, troubleshooting. |
 | [configuration.md](configuration.md) | Everything a forker sets: secrets, key map, modes, integrations. |
 | [development.md](development.md) | Build, test and run the launcher; module map. |

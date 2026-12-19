@@ -146,6 +146,19 @@ debugging) and lists the rest for you to do by hand.
   are anonymous, and nothing is kept on the device
   ([ADR-0021](adr/0021-report-a-camera-to-openstreetmap.md)).
 
+### Photo privacy guard
+
+- Look photos have faces and plates covered on the device before they are
+  sent, queued or saved. Leave `redactPhotos` on unless you need Claude to
+  read a plate. Detection misses some faces, and plates unlike the model's
+  Chinese training set (US plates are unverified); frame photos with that
+  in mind ([privacy.md](privacy.md#limits)).
+- [ ] Mark places where the camera must stay off under **Settings › Privacy
+      guard**. Set `whenLocationUnknown` to `block` if a missed fix must not
+      mean a photo.
+- The detection models are pinned by SHA-256; a fork that changes them must
+  change the hash too ([ADR-0022](adr/0022-photo-privacy-guard.md)).
+
 ### Your tools
 
 - [ ] Give each tool server a token of its own, with the least access your

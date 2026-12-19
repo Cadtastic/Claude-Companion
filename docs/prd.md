@@ -74,8 +74,9 @@ everything else moves to v2.
 | F12 | Security guard | P3 | One switch for battery-heavy privacy and security features, off at home. |
 | F13 | Plate-reader alerts | P3 | Spoken warning when approaching a mapped ALPR that faces you; OSM data cached offline (ADR-0027). |
 | F15 | Report a camera | P3 | Photograph a surveillance camera; Claude helps identify it; post a confirmed OpenStreetMap note (ADR-0021). |
-| F18 | Hotel room check | P3 | Passive scan for likely cameras and look-alike Wi-Fi, explained by Claude. |
+| F16 | Photo privacy guard | P2 | Hide faces and plates on the device before photos leave; camera off in sensitive places (ADR-0022). |
 | F17 | Panic and duress button | P2 | Five PTT presses alert your own contacts over data with your location; never calls 911 (ADR-0023). |
+| F18 | Hotel room check | P3 | Passive scan for likely cameras and look-alike Wi-Fi, explained by Claude. |
 
 \* F5 depends on what Duet puts into its Android notifications. If they lack
 the needed content, F5 falls back to "notify and open Duet" (see Risks).

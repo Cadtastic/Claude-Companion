@@ -13,6 +13,7 @@ import dev.companion.domain.model.CameraVendor
 import dev.companion.domain.model.CaptureSettings
 import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.DataSaverMode
+import dev.companion.domain.model.DetectorModel
 import dev.companion.domain.model.DevAskSettings
 import dev.companion.domain.model.DevPagerSettings
 import dev.companion.domain.model.DimmingSettings
@@ -21,6 +22,7 @@ import dev.companion.domain.model.DockSettings
 import dev.companion.domain.model.Effort
 import dev.companion.domain.model.GestureSettings
 import dev.companion.domain.model.GuardSettings
+import dev.companion.domain.model.GuardedSense
 import dev.companion.domain.model.HistorySettings
 import dev.companion.domain.model.Integrations
 import dev.companion.domain.model.KeyMap
@@ -31,6 +33,9 @@ import dev.companion.domain.model.NamePattern
 import dev.companion.domain.model.NetworkSettings
 import dev.companion.domain.model.OutboxSettings
 import dev.companion.domain.model.PowerSettings
+import dev.companion.domain.model.PrivacyGuardSettings
+import dev.companion.domain.model.RedactionStyle
+import dev.companion.domain.model.RegionKind
 import dev.companion.domain.model.ReminderSettings
 import dev.companion.domain.model.RepoRef
 import dev.companion.domain.model.RoomCheckSettings
@@ -42,6 +47,7 @@ import dev.companion.domain.model.SttEngine
 import dev.companion.domain.model.ToolSettings
 import dev.companion.domain.model.TrackerKind
 import dev.companion.domain.model.TrackerSettings
+import dev.companion.domain.model.UnknownLocationPolicy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.time.LocalTime
@@ -106,6 +112,7 @@ public object SettingsMerger {
         trackers = overlayTrackers(base.trackers, top.trackers),
         alpr = overlayAlpr(base.alpr, top.alpr),
         panic = overlayPanic(base.panic, top.panic),
+        privacy = overlayPrivacy(base.privacy, top.privacy),
     )
 
     private fun overlayTrackers(base: TrackersLayer?, top: TrackersLayer?): TrackersLayer? {
@@ -242,6 +249,62 @@ public object SettingsMerger {
             disclosure = disclosure?.trim() ?: defaults.disclosure,
             hashtags = hashtags?.trim() ?: defaults.hashtags,
         )
+    }
+
+    private fun overlayPrivacy(base: PrivacyLayer?, top: PrivacyLayer?): PrivacyLayer? {
+        if (base == null || top == null) return top ?: base
+        return PrivacyLayer(
+            redactPhotos = top.redactPhotos ?: base.redactPhotos,
+            redact = top.redact ?: base.redact,
+            style = top.style ?: base.style,
+            marginPercent = top.marginPercent ?: base.marginPercent,
+            faceMinScore = top.faceMinScore ?: base.faceMinScore,
+            plateMinScore = top.plateMinScore ?: base.plateMinScore,
+            plateTiles = top.plateTiles ?: base.plateTiles,
+            faceModel = top.faceModel ?: base.faceModel,
+            plateModel = top.plateModel ?: base.plateModel,
+            sensitivePlaces = top.sensitivePlaces ?: base.sensitivePlaces,
+            blockInSensitivePlaces = top.blockInSensitivePlaces ?: base.blockInSensitivePlaces,
+            whenLocationUnknown = top.whenLocationUnknown ?: base.whenLocationUnknown,
+            maxFixAgeMs = top.maxFixAgeMs ?: base.maxFixAgeMs,
+            fixTimeoutMs = top.fixTimeoutMs ?: base.fixTimeoutMs,
+            maxFixAccuracyMeters = top.maxFixAccuracyMeters ?: base.maxFixAccuracyMeters,
+        )
+    }
+
+    private fun PrivacyLayer.toPrivacySettings(): PrivacyGuardSettings {
+        val defaults = PrivacyGuardSettings()
+        return PrivacyGuardSettings(
+            redactPhotos = redactPhotos ?: defaults.redactPhotos,
+            redact = redact?.map { parseNamed<RegionKind>(it, "privacy redact kind") }?.toSet() ?: defaults.redact,
+            style = style?.let { parseNamed<RedactionStyle>(it, "privacy style") } ?: defaults.style,
+            marginPercent = marginPercent ?: defaults.marginPercent,
+            faceMinScore = faceMinScore ?: defaults.faceMinScore,
+            plateMinScore = plateMinScore ?: defaults.plateMinScore,
+            plateTiles = plateTiles ?: defaults.plateTiles,
+            faceModel = faceModel?.let { DetectorModel(it.url.trim(), it.sha256.trim()) } ?: defaults.faceModel,
+            plateModel = plateModel?.let { DetectorModel(it.url.trim(), it.sha256.trim()) } ?: defaults.plateModel,
+            sensitivePlaces = sensitivePlaces ?: defaults.sensitivePlaces,
+            blockInSensitivePlaces =
+            blockInSensitivePlaces?.map {
+                parseNamed<GuardedSense>(it, "privacy blockInSensitivePlaces entry")
+            }?.toSet()
+                ?: defaults.blockInSensitivePlaces,
+            whenLocationUnknown =
+            whenLocationUnknown?.let { parseNamed<UnknownLocationPolicy>(it, "privacy whenLocationUnknown") }
+                ?: defaults.whenLocationUnknown,
+            maxFixAgeMs = maxFixAgeMs ?: defaults.maxFixAgeMs,
+            fixTimeoutMs = fixTimeoutMs ?: defaults.fixTimeoutMs,
+            maxFixAccuracyMeters = maxFixAccuracyMeters ?: defaults.maxFixAccuracyMeters,
+        )
+    }
+
+    private inline fun <reified E : Enum<E>> parseNamed(value: String, what: String): E {
+        val entries = enumValues<E>()
+        return entries.firstOrNull { it.name.equals(value.trim(), ignoreCase = true) }
+            ?: throw IllegalArgumentException(
+                "unknown $what '$value' (expected one of ${entries.joinToString { it.name.lowercase() }})",
+            )
     }
 
     private fun overlayAlpr(base: AlprLayer?, top: AlprLayer?): AlprLayer? {
@@ -716,6 +779,7 @@ public object SettingsMerger {
             trackers = (trackers ?: TrackersLayer()).toTrackerSettings(),
             alpr = (alpr ?: AlprLayer()).toAlprSettings(),
             panic = panic.toPanicSettings(),
+            privacy = (privacy ?: PrivacyLayer()).toPrivacySettings(),
         )
     }
 

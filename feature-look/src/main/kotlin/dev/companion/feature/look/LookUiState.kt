@@ -51,6 +51,8 @@ fun LookError.message(): String = when (this) {
             CameraFailure.NO_CAMERA -> "No camera found"
             CameraFailure.NO_PERMISSION -> "Camera permission needed"
             CameraFailure.CAPTURE_FAILED -> "Photo failed, try again"
+            CameraFailure.BLOCKED_HERE -> "Camera is off in this sensitive place"
+            CameraFailure.PRIVACY_GUARD_NOT_READY -> "Privacy guard not ready, photo not sent"
         }
     is LookError.Claude ->
         when (val e = error) {

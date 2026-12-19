@@ -28,6 +28,7 @@ supersedes the old one.
 | [0019](0019-power-policy-and-still-pause.md) | A shared power policy, and pausing location while still | Accepted |
 | [0020](0020-security-guard-master-switch.md) | A security guard master switch, off at home | Accepted |
 | [0021](0021-report-a-camera-to-openstreetmap.md) | Report a camera as an anonymous OpenStreetMap note, confirmed by the person | Accepted |
+| [0022](0022-photo-privacy-guard.md) | Photo privacy guard with on-device detection and sensitive places | Accepted |
 | [0023](0023-panic-and-duress-button.md) | A data-only panic and duress button | Accepted |
 | [0024](0024-hotel-room-check.md) | A passive hotel room check for cameras and look-alike Wi-Fi | Accepted |
 | [0025](0025-guided-setup-script.md) | A guided, resumable setup script in Python | Accepted |

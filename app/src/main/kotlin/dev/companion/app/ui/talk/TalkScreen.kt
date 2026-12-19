@@ -360,4 +360,5 @@ private fun SpeechError.toMessage(): String = when (this) {
             else -> "Speech model still downloading"
         }
     is SpeechError.Engine -> "Speech error: $detail"
+    is SpeechError.BlockedHere -> "Microphone is off in ${placeName ?: "a sensitive place"}"
 }

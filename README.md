@@ -61,6 +61,7 @@ flowchart TB
 | 12 | Security guard | One switch for the privacy and security features, off at home |
 | 13 | Plate-reader alerts | A spoken warning when you approach a mapped licence plate reader facing you |
 | 15 | Report a camera | Photograph an ALPR or CCTV camera; Claude helps identify it; you post an OpenStreetMap note |
+| 16 | Photo privacy guard | Faces and plates hidden on the device before photos leave; camera off in places you mark |
 | 18 | Hotel room check | Scan a hotel room's Wi-Fi and network for likely cameras and fake Wi-Fi |
 
 Details and open questions for each are in [docs/features.md](docs/features.md).

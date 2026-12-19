@@ -32,6 +32,7 @@ public data class SettingsLayer(
     val trackers: TrackersLayer? = null,
     val alpr: AlprLayer? = null,
     val panic: PanicLayer? = null,
+    val privacy: PrivacyLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -461,3 +462,31 @@ public data class AlprLayer(
     val saverIntervalFactor: Int? = null,
     val maxCameras: Int? = null,
 )
+
+/** `config/privacy.json` (docs/configuration.md#privacy-guard, ADR-0022). Places are marked on the device only. */
+@Serializable
+public data class PrivacyLayer(
+    val redactPhotos: Boolean? = null,
+    /** Any of "face" and "plate". */
+    val redact: List<String>? = null,
+    /** "fill" or "pixelate". */
+    val style: String? = null,
+    val marginPercent: Int? = null,
+    val faceMinScore: Float? = null,
+    val plateMinScore: Float? = null,
+    val plateTiles: Boolean? = null,
+    /** Replaces the whole built-in face model entry when set. */
+    val faceModel: DetectorModelLayer? = null,
+    val plateModel: DetectorModelLayer? = null,
+    val sensitivePlaces: Boolean? = null,
+    /** Any of "camera" and "microphone". */
+    val blockInSensitivePlaces: List<String>? = null,
+    /** "allow" or "block". */
+    val whenLocationUnknown: String? = null,
+    val maxFixAgeMs: Long? = null,
+    val fixTimeoutMs: Long? = null,
+    val maxFixAccuracyMeters: Int? = null,
+)
+
+@Serializable
+public data class DetectorModelLayer(val url: String, val sha256: String)

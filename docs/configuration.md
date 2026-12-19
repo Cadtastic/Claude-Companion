@@ -534,6 +534,49 @@ It holds no places: those are saved by voice on the device.
 | `stillAfterMs` | `300000` | How long fixes must stay put before pausing (at least 60000). |
 | `stillRadiusMeters` | `100` | How far fixes may wander, on top of their accuracy, and still count as staying put (10 to 1000). |
 
+## Privacy guard
+
+`config/privacy.json` sets the photo privacy guard (F16,
+[ADR-0022](adr/0022-photo-privacy-guard.md), [privacy.md](privacy.md)). It
+holds no places: those are marked on the device.
+
+```json
+{
+  "redactPhotos": true,
+  "redact": ["face", "plate"],
+  "style": "fill",
+  "marginPercent": 15,
+  "faceMinScore": 0.6,
+  "plateMinScore": 0.6,
+  "plateTiles": true,
+  "faceModel": { "url": "https://media.githubusercontent.com/…/face_detection_yunet_2023mar.onnx", "sha256": "8f23…2fa4" },
+  "plateModel": { "url": "https://media.githubusercontent.com/…/license_plate_detection_lpd_yunet_2023mar.onnx", "sha256": "6d49…39c7" },
+  "sensitivePlaces": true,
+  "blockInSensitivePlaces": ["camera"],
+  "whenLocationUnknown": "allow",
+  "maxFixAgeMs": 30000,
+  "fixTimeoutMs": 8000,
+  "maxFixAccuracyMeters": 200
+}
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `redactPhotos` | `true` | Find and cover `redact` regions in every photo before it is sent, queued or saved. Off sends photos as taken. |
+| `redact` | `["face", "plate"]` | What to cover. |
+| `style` | `fill` | `fill` (solid box) or `pixelate` (coarse mosaic, faces only; plates are always filled). |
+| `marginPercent` | `15` | Grow each box by this share of its size on every side (0 to 100). |
+| `faceMinScore` | `0.6` | Lowest detector score that counts as a face (0.05 to 0.99). Lower hides more, with more false alarms. |
+| `plateMinScore` | `0.6` | The same for plates. |
+| `plateTiles` | `true` | Also search each overlapping quarter of the photo for plates, so smaller plates are found. Four extra runs per photo. |
+| `faceModel`, `plateModel` | OpenCV model zoo, 2023mar, pinned to a zoo commit | HTTPS URL and lowercase SHA-256 of each ONNX model. A file whose hash differs is rejected. The decoders expect these model families. See the committed file for the full values. |
+| `sensitivePlaces` | `true` | Turn off the senses below inside saved places marked sensitive. |
+| `blockInSensitivePlaces` | `["camera"]` | Any of `camera` and `microphone`. |
+| `whenLocationUnknown` | `allow` | `allow` or `block` a guarded sense when there is no usable fix. |
+| `maxFixAgeMs` | `30000` | Reuse a fix this recent instead of asking again. A reused fix counts as 2 m less certain per second of age. |
+| `fixTimeoutMs` | `8000` | How long to wait for a fix (up to 60000). |
+| `maxFixAccuracyMeters` | `200` | Fixes less accurate than this count as an unknown location (10 to 5000). |
+
 ## Power
 
 `config/power.json` sets the power policy every feature follows

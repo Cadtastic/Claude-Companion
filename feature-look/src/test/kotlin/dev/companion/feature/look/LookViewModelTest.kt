@@ -176,6 +176,16 @@ class LookViewModelTest {
     }
 
     @Test
+    fun `in a sensitive place the camera is reported off and never raised`() = runTest {
+        camera.prepareFailure = CameraException(CameraFailure.BLOCKED_HERE)
+
+        viewModel.start()
+
+        assertEquals(LookPhase.Failed(LookError.Camera(CameraFailure.BLOCKED_HERE)), viewModel.state.value.phase)
+        assertEquals(listOf(CameraPosition.STOWED), motor.moves)
+    }
+
+    @Test
     fun `claude errors and refusals are shown`() = runTest {
         viewModel.start()
         llm.script = listOf(ChatDelta.Failed(LlmError.Network))
