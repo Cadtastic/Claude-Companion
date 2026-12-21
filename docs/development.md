@@ -102,3 +102,24 @@ platform UI they need, such as the camera viewfinder (ADR-0010).
 
 On an emulator, the volume keys stand in for the wheel and the on-screen pad
 stands in for PTT.
+
+## App icon
+
+The launcher ships an adaptive icon ("Wheel spark": a coral spark inside an
+open cream ring, like the R1 scroll wheel, on dark clay) with a monochrome
+layer for Android's themed icons. It is all vector, so there are no
+per-density PNGs.
+
+| Piece | File |
+|-------|------|
+| Background, wheel and spark colours | `app/src/main/res/values/ic_launcher_colors.xml` |
+| Foreground (wheel and spark) | `app/src/main/res/drawable/ic_launcher_foreground.xml` |
+| Themed-icon layer | `app/src/main/res/drawable/ic_launcher_monochrome.xml` |
+| Adaptive icon wiring | `app/src/main/res/mipmap-anydpi/ic_launcher.xml`, `ic_launcher_round.xml` (identical; change both together) |
+| Editable source | [assets/app-icon.svg](assets/app-icon.svg) |
+
+To recolour it for your fork, change the three colours. To use your own icon,
+replace both drawables with 108dp vectors that keep their artwork inside the
+centre 66dp circle (the safe zone every launcher mask shows).
+
+<img src="assets/app-icon.svg" alt="Companion app icon" width="96">

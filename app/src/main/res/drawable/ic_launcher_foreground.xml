@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Companion launcher icon, foreground layer ("Wheel spark").
+  108dp adaptive-icon layer; everything stays inside the 66dp safe zone so every
+  launcher mask (circle, squircle, rounded square) shows it whole.
+  An open ring, like the R1 scroll wheel, around an eight-ray spark.
+  To use your own icon, replace this file (see docs/development.md#app-icon).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Wheel: radius 25, open at the upper right. -->
+    <path
+        android:pathData="M77.49,45.45 A25,25 0,1 1,70.07 34.85"
+        android:strokeColor="@color/ic_launcher_wheel"
+        android:strokeLineCap="round"
+        android:strokeWidth="5" />
+    <!-- Spark: eight rays, long and short in turn. -->
+    <path
+        android:pathData="M54,54 L54.00,41.00 M54,54 L60.36,47.64 M54,54 L67.00,54.00 M54,54 L60.36,60.36 M54,54 L54.00,67.00 M54,54 L47.64,60.36 M54,54 L41.00,54.00 M54,54 L47.64,47.64"
+        android:strokeColor="@color/ic_launcher_spark"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.6" />
+</vector>
