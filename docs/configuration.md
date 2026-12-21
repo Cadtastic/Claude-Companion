@@ -168,9 +168,24 @@ deletes every message and destroys the encryption key.
 
 ## Display
 
+Set in `config/display.json`. The launcher's text size is its own setting:
+it replaces Android's font size inside the launcher, so the system font size
+neither adds to it nor changes it, and changing the launcher's size never
+touches the rest of Android. Layout sizes still follow the screen density.
+
+| Field | Default | Notes |
+|-------|---------|-------|
+| `textScale` | `1.3` | Text size until one is picked on the device, as a multiple of Material's own size. A value that is not one of `textScaleSteps` uses the nearest step. |
+| `textScaleSteps` | `[1.0, 1.15, 1.3, 1.5, 1.75, 2.0]` | The sizes **⚙ Settings › Text size** steps through with **A−** and **A+**, smallest first, each between 0.5 and 3.0. A layer that lists steps replaces the whole list. |
+
+The size picked on the device is kept in the settings DataStore and survives
+restarts. **Use default size** forgets it, so `textScale` applies again. If
+the steps change and the picked size is no longer one of them, the nearest
+step is used.
+
 | Setting | Default | Notes |
 |---------|---------|-------|
-| Screen density | 180 | Set with `adb shell wm density <value>`; documented in [flashing.md](flashing.md). |
+| Screen density | 200 | Set with `adb shell wm density <value>`; documented in [flashing.md](flashing.md). Changes layout and text together, for every app. |
 | Dock mode on charge | on | `activateOnCharge` in `config/dock.json` ([Dock](#dock)) |
 | Dock dim schedule | dim after 60 s, night 22:00 to 07:00 | `dimming` in `config/dock.json` ([Dock](#dock)) |
 | Motion gestures | on | F4, see [Gestures](#gestures) |

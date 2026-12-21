@@ -93,6 +93,8 @@ public class LayeredSettingsRepository(
                 "panic.json" to { text -> SettingsLayer(panic = decode(PanicLayer.serializer(), text, "panic.json")) },
                 "privacy.json" to
                     { text -> SettingsLayer(privacy = decode(PrivacyLayer.serializer(), text, "privacy.json")) },
+                "display.json" to
+                    { text -> SettingsLayer(display = decode(DisplayLayer.serializer(), text, "display.json")) },
             )
 
         public val REPO_FILE_NAMES: List<String> = REPO_FILES.map { it.first }

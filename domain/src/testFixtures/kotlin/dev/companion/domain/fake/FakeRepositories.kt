@@ -26,6 +26,7 @@ import dev.companion.domain.port.DuetNotificationCenter
 import dev.companion.domain.port.ModeSelectionStore
 import dev.companion.domain.port.SecretStore
 import dev.companion.domain.port.SettingsRepository
+import dev.companion.domain.port.TextScaleStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -160,5 +161,18 @@ class InMemoryModeSelectionStore(initial: String? = null) : ModeSelectionStore {
     override suspend fun select(modeId: String) {
         selections += modeId
         selectedModeId.value = modeId
+    }
+}
+
+/** In-memory [TextScaleStore]. */
+class InMemoryTextScaleStore(initial: Float? = null) : TextScaleStore {
+    override val textScale: MutableStateFlow<Float?> = MutableStateFlow(initial)
+
+    override suspend fun set(scale: Float) {
+        textScale.value = scale
+    }
+
+    override suspend fun clear() {
+        textScale.value = null
     }
 }

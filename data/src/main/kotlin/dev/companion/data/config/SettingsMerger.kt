@@ -17,6 +17,7 @@ import dev.companion.domain.model.DetectorModel
 import dev.companion.domain.model.DevAskSettings
 import dev.companion.domain.model.DevPagerSettings
 import dev.companion.domain.model.DimmingSettings
+import dev.companion.domain.model.DisplaySettings
 import dev.companion.domain.model.DistanceUnits
 import dev.companion.domain.model.DockSettings
 import dev.companion.domain.model.Effort
@@ -113,6 +114,7 @@ public object SettingsMerger {
         alpr = overlayAlpr(base.alpr, top.alpr),
         panic = overlayPanic(base.panic, top.panic),
         privacy = overlayPrivacy(base.privacy, top.privacy),
+        display = overlayDisplay(base.display, top.display),
     )
 
     private fun overlayTrackers(base: TrackersLayer?, top: TrackersLayer?): TrackersLayer? {
@@ -442,6 +444,25 @@ public object SettingsMerger {
         "strong" -> true
         "weak" -> false
         else -> throw IllegalArgumentException("roomCheck $what: confidence must be strong or weak, not '$confidence'")
+    }
+
+    private fun overlayDisplay(base: DisplayLayer?, top: DisplayLayer?): DisplayLayer? {
+        if (base == null || top == null) return top ?: base
+        return DisplayLayer(
+            textScale = top.textScale ?: base.textScale,
+            textScaleSteps = top.textScaleSteps ?: base.textScaleSteps,
+        )
+    }
+
+    private fun DisplayLayer.toDisplaySettings(): DisplaySettings {
+        val defaults = DisplaySettings()
+        val steps = textScaleSteps ?: defaults.textScaleSteps
+        val wanted = textScale ?: defaults.textScale
+        // A layer that only changes the steps must not void the default (and with it every other override).
+        return DisplaySettings(
+            textScale = steps.minByOrNull { kotlin.math.abs(it - wanted) } ?: wanted,
+            textScaleSteps = steps,
+        )
     }
 
     private fun overlayPower(base: PowerLayer?, top: PowerLayer?): PowerLayer? {
@@ -780,6 +801,7 @@ public object SettingsMerger {
             alpr = (alpr ?: AlprLayer()).toAlprSettings(),
             panic = panic.toPanicSettings(),
             privacy = (privacy ?: PrivacyLayer()).toPrivacySettings(),
+            display = (display ?: DisplayLayer()).toDisplaySettings(),
         )
     }
 

@@ -49,7 +49,8 @@ import kotlinx.coroutines.flow.Flow
 @Composable
 fun CompanionApp(viewModel: AppViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    CompanionTheme {
+    val textScale by viewModel.textScale.collectAsStateWithLifecycle()
+    CompanionTheme(textScale = textScale) {
         Surface(modifier = Modifier.fillMaxSize()) {
             if (PanicOverlay()) return@Surface
             when (state) {

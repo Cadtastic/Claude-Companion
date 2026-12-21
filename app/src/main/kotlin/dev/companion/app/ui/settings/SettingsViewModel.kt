@@ -4,6 +4,8 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.companion.domain.display.TextSize
+import dev.companion.domain.display.TextSizeState
 import dev.companion.domain.mode.DialPosition
 import dev.companion.domain.mode.ModeDial
 import dev.companion.domain.model.HistorySettings
@@ -22,7 +24,7 @@ import javax.inject.Inject
 
 private const val TAG = "Companion"
 
-/** Backs the settings screen: pick a mode by touch and clear conversation history. */
+/** Backs the settings screen: pick a mode by touch, set the text size and clear conversation history. */
 @HiltViewModel
 class SettingsViewModel
 @Inject
@@ -30,6 +32,7 @@ constructor(
     settings: SettingsRepository,
     private val modeDial: ModeDial,
     private val clearHistory: ClearHistory,
+    private val textSize: TextSize,
 ) : ViewModel() {
     val dial: StateFlow<DialPosition?> =
         modeDial.position.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
@@ -38,6 +41,28 @@ constructor(
         settings.settings
             .map<_, HistorySettings?> { it.history }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    val text: StateFlow<TextSizeState?> =
+        textSize.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun largerText() = changeText { textSize.larger() }
+
+    fun smallerText() = changeText { textSize.smaller() }
+
+    fun defaultText() = changeText { textSize.reset() }
+
+    private fun changeText(change: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                change()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // UI boundary: a storage or config failure leaves the size as it was instead of crashing HOME.
+                Log.w(TAG, "Could not change the text size: ${e.javaClass.simpleName}")
+            }
+        }
+    }
 
     private val mutableClearing = MutableStateFlow(ClearState.IDLE)
     val clearing: StateFlow<ClearState> = mutableClearing.asStateFlow()

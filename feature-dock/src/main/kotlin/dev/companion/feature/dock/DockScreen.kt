@@ -28,12 +28,12 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -163,13 +163,15 @@ private fun Clock(state: DockState) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val use24Hour = state.use24HourClock ?: android.text.format.DateFormat.is24HourFormat(context)
+    // Sized in dp: the clock is already as wide as the screen allows, so the text size setting must not grow it.
+    val clockSize = with(LocalDensity.current) { CLOCK_SIZE.toSp() }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 DockFormat.clock(state.now, state.zone, use24Hour, locale),
-                fontSize = 72.sp,
+                fontSize = clockSize,
                 fontWeight = FontWeight.Light,
-                lineHeight = 72.sp,
+                lineHeight = clockSize,
             )
             DockFormat.meridiem(state.now, state.zone, use24Hour, locale)?.let {
                 Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp))
@@ -267,3 +269,5 @@ private fun Brief(state: DockState, modifier: Modifier) {
         overflow = TextOverflow.Ellipsis,
     )
 }
+
+private val CLOCK_SIZE = 72.dp

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -306,7 +305,8 @@ private fun HoldToTalk(onDown: () -> Unit, onUp: () -> Unit) {
         modifier =
         Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            // Grows with the text size setting, so a large size never clips the label.
+            .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.primary)
             .pointerInput(Unit) {
