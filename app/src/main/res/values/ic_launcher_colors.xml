@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Companion launcher icon palette: warm terracotta behind a cream bloom. -->
+    <color name="ic_launcher_background">#FFC8643F</color>
+    <color name="ic_launcher_foreground">#FFF6EEE3</color>
+</resources>
