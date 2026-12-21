@@ -55,8 +55,11 @@ constructor(
         viewModelScope.launch {
             try {
                 change()
-            } catch (e: IOException) {
-                Log.w(TAG, "Could not save the text size", e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // UI boundary: a storage or config failure leaves the size as it was instead of crashing HOME.
+                Log.w(TAG, "Could not change the text size: ${e.javaClass.simpleName}")
             }
         }
     }

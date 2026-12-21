@@ -32,8 +32,18 @@ class DisplayLayerTest {
     }
 
     @Test
-    fun `a default that is not a step is rejected`() {
-        assertFailsWith<ConfigException> { merge("""{ "display": { "textScale": 1.2 } }""") }
+    fun `a default that is not a step snaps to the nearest step`() {
+        assertEquals(1.15f, merge("""{ "display": { "textScale": 1.2 } }""").display.textScale)
+        assertEquals(
+            1.25f,
+            merge("""{ "display": { "textScaleSteps": [1.0, 1.25, 2.0] } }""").display.textScale,
+        )
+    }
+
+    @Test
+    fun `invalid steps are rejected`() {
+        assertFailsWith<ConfigException> { merge("""{ "display": { "textScaleSteps": [] } }""") }
+        assertFailsWith<ConfigException> { merge("""{ "display": { "textScaleSteps": [1.5, 1.0] } }""") }
     }
 
     @Test

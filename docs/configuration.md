@@ -175,7 +175,7 @@ touches the rest of Android. Layout sizes still follow the screen density.
 
 | Field | Default | Notes |
 |-------|---------|-------|
-| `textScale` | `1.3` | Text size until one is picked on the device, as a multiple of Material's own size. Must be one of `textScaleSteps`. |
+| `textScale` | `1.3` | Text size until one is picked on the device, as a multiple of Material's own size. A value that is not one of `textScaleSteps` uses the nearest step. |
 | `textScaleSteps` | `[1.0, 1.15, 1.3, 1.5, 1.75, 2.0]` | The sizes **⚙ Settings › Text size** steps through with **A−** and **A+**, smallest first, each between 0.5 and 3.0. A layer that lists steps replaces the whole list. |
 
 The size picked on the device is kept in the settings DataStore and survives

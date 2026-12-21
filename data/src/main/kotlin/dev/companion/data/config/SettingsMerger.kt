@@ -456,9 +456,12 @@ public object SettingsMerger {
 
     private fun DisplayLayer.toDisplaySettings(): DisplaySettings {
         val defaults = DisplaySettings()
+        val steps = textScaleSteps ?: defaults.textScaleSteps
+        val wanted = textScale ?: defaults.textScale
+        // A layer that only changes the steps must not void the default (and with it every other override).
         return DisplaySettings(
-            textScale = textScale ?: defaults.textScale,
-            textScaleSteps = textScaleSteps ?: defaults.textScaleSteps,
+            textScale = steps.minByOrNull { kotlin.math.abs(it - wanted) } ?: wanted,
+            textScaleSteps = steps,
         )
     }
 
