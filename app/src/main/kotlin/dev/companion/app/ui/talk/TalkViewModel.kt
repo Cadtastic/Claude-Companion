@@ -208,7 +208,8 @@ constructor(
 
     /** Clears the last answer from the home screen so its buttons come back. History is kept. */
     fun dismiss() {
-        talk.dismiss()
+        // Answers that arrived while another was on screen show next, instead of waiting behind a button.
+        if (talk.dismiss()) showQueuedAnswers(force = false)
     }
 
     fun pressPtt() = simulator.press(Button.PTT, ButtonInput.Action.DOWN)
