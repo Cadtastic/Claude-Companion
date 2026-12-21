@@ -9,6 +9,7 @@ import dev.companion.domain.mode.DialPosition
 import dev.companion.domain.mode.ModeDial
 import dev.companion.domain.model.Button
 import dev.companion.domain.model.ButtonInput
+import dev.companion.domain.model.DisplaySettings
 import dev.companion.domain.model.HardwareEvent
 import dev.companion.domain.model.NetworkStatus
 import dev.companion.domain.model.OutboxEvent
@@ -35,7 +36,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -94,6 +97,15 @@ constructor(
 
     /** Queued answers on screen now, so a later one is added to them rather than replacing them. */
     private var shownQueued: List<Pair<String, String>> = emptyList()
+
+    /** The home screen's buttons and grid columns (config/display.json). */
+    val display: StateFlow<DisplaySettings> =
+        settings.settings
+            .map { it.display }
+            .distinctUntilChanged()
+            // A broken config must not take the HOME screen's buttons with it: keep the defaults.
+            .catch { e -> Log.w(TAG, "Could not read the display settings: ${e.javaClass.simpleName}") }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, DisplaySettings())
 
     /** The mode the next PTT press uses; `null` until settings have loaded. */
     val dial: StateFlow<DialPosition?> = modeDial.position.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -192,6 +204,11 @@ constructor(
     /** The touch equivalent of PTT (allow) or the wheel (skip) on a tool confirmation. */
     fun answerTool(allow: Boolean) {
         talk.answerTool(allow)
+    }
+
+    /** Clears the last answer from the home screen so its buttons come back. History is kept. */
+    fun dismiss() {
+        talk.dismiss()
     }
 
     fun pressPtt() = simulator.press(Button.PTT, ButtonInput.Action.DOWN)

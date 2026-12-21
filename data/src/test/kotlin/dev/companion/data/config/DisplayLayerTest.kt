@@ -1,6 +1,8 @@
 package dev.companion.data.config
 
 import dev.companion.domain.model.DisplaySettings
+import dev.companion.domain.model.HomeButton
+import dev.companion.domain.model.SystemBars
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,6 +46,29 @@ class DisplayLayerTest {
     fun `invalid steps are rejected`() {
         assertFailsWith<ConfigException> { merge("""{ "display": { "textScaleSteps": [] } }""") }
         assertFailsWith<ConfigException> { merge("""{ "display": { "textScaleSteps": [1.5, 1.0] } }""") }
+    }
+
+    @Test
+    fun `home buttons, columns and system bars are read and layered`() {
+        val display =
+            merge(
+                """{ "display": { "homeButtons": ["Settings", "duet", "dock"], "homeColumns": 3 } }""",
+                """{ "display": { "systemBars": { "hideStatusBar": true } } }""",
+                """{ "display": { "systemBars": { "hideNavigationBar": false } } }""",
+            ).display
+
+        assertEquals(listOf(HomeButton.SETTINGS, HomeButton.DUET, HomeButton.DOCK), display.homeButtons)
+        assertEquals(3, display.homeColumns)
+        assertEquals(SystemBars(hideNavigationBar = false, hideStatusBar = true), display.systemBars)
+    }
+
+    @Test
+    fun `unknown, repeated or settings-less home buttons are rejected`() {
+        val unknown = """{ "display": { "homeButtons": ["look", "browser", "settings"] } }"""
+        assertFailsWith<ConfigException> { merge(unknown) }
+        assertFailsWith<ConfigException> { merge("""{ "display": { "homeButtons": ["look", "duet"] } }""") }
+        assertFailsWith<ConfigException> { merge("""{ "display": { "homeButtons": ["settings", "settings"] } }""") }
+        assertFailsWith<ConfigException> { merge("""{ "display": { "homeColumns": 9 } }""") }
     }
 
     @Test
