@@ -25,17 +25,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.companion.app.ui.settings.SettingsViewModel.ClearState
+import dev.companion.domain.display.TextSizeState
 import dev.companion.domain.mode.DialPosition
 import dev.companion.domain.model.HistorySettings
 
 /**
  * Minimal on-device settings: pick a mode by touch (the wheel does the same on
- * the walkie-talkie screen), clear conversation history and reach the tools
- * setup. Everything else is configuration (docs/configuration.md).
+ * the walkie-talkie screen), set the launcher's text size, clear conversation
+ * history and reach the tools setup. Everything else is configuration (docs/configuration.md).
  */
 @Composable
 fun SettingsScreen(
@@ -54,6 +57,7 @@ fun SettingsScreen(
     val dial by viewModel.dial.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val clearing by viewModel.clearing.collectAsStateWithLifecycle()
+    val text by viewModel.text.collectAsStateWithLifecycle()
     var confirming by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(viewModel) { onDispose { viewModel.dismissClearResult() } }
 
@@ -73,6 +77,17 @@ fun SettingsScreen(
 
         Section("Mode") {
             dial?.let { ModeList(it, onSelect = viewModel::selectMode) } ?: Text("Loading…")
+        }
+
+        Section("Text size") {
+            text?.let {
+                TextSizeControls(
+                    state = it,
+                    onSmaller = viewModel::smallerText,
+                    onLarger = viewModel::largerText,
+                    onDefault = viewModel::defaultText,
+                )
+            } ?: Text("Loading…")
         }
 
         Section("History") {
@@ -176,6 +191,35 @@ private fun ModeList(dial: DialPosition, onSelect: (String) -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TextSizeControls(
+    state: TextSizeState,
+    onSmaller: () -> Unit,
+    onLarger: () -> Unit,
+    onDefault: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = onSmaller,
+                enabled = state.canShrink,
+                modifier = Modifier.semantics { contentDescription = "Smaller text" },
+            ) { Text("A−") }
+            Text("${state.percent}%", style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(
+                onClick = onLarger,
+                enabled = state.canGrow,
+                modifier = Modifier.semantics { contentDescription = "Larger text" },
+            ) { Text("A+") }
+        }
+        Text(
+            "Only Companion's text. Android's font size doesn't change it.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (!state.isDefault) TextButton(onClick = onDefault) { Text("Use default size") }
     }
 }
 

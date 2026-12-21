@@ -25,6 +25,7 @@ public data class CompanionSettings(
     val alpr: AlprSettings = AlprSettings(),
     val panic: PanicSettings = PanicSettings(),
     val privacy: PrivacyGuardSettings = PrivacyGuardSettings(),
+    val display: DisplaySettings = DisplaySettings(),
 ) {
     init {
         require(modes.isNotEmpty()) { "at least one mode is required" }

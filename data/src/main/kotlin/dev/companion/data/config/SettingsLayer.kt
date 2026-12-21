@@ -33,6 +33,7 @@ public data class SettingsLayer(
     val alpr: AlprLayer? = null,
     val panic: PanicLayer? = null,
     val privacy: PrivacyLayer? = null,
+    val display: DisplayLayer? = null,
 )
 
 /** `config/keymap.json`. A key code of [KeyMapLayer.UNMAPPED] or an empty string means "not mapped". */
@@ -490,3 +491,7 @@ public data class PrivacyLayer(
 
 @Serializable
 public data class DetectorModelLayer(val url: String, val sha256: String)
+
+/** `config/display.json` (docs/configuration.md#display). A layer that lists [textScaleSteps] replaces the list. */
+@Serializable
+public data class DisplayLayer(val textScale: Float? = null, val textScaleSteps: List<Float>? = null)

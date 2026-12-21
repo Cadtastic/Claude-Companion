@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Text size: the launcher's text is 30% larger by default and adjustable
+  under **⚙ Settings › Text size** (A− / A+, 100% to 200%), independently of
+  Android's font size. `config/display.json` sets the default and the steps
+  ([configuration.md](configuration.md#display)).
 - Unknown trackers (F14, ADR-0026): a guarded feature that listens
   passively for AirTag and Find My, Find Hub, SmartTag, Tile and DULT tags
   and alerts when one has been with you at 3 places over 30 minutes.

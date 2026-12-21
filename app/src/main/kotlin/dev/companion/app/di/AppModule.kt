@@ -11,6 +11,7 @@ import dagger.hilt.components.SingletonComponent
 import dev.companion.data.android.AssetConfigSource
 import dev.companion.data.android.DataStoreModeSelectionStore
 import dev.companion.data.android.DataStoreSettingsOverrideStore
+import dev.companion.data.android.DataStoreTextScaleStore
 import dev.companion.data.android.KeystoreCalendarAccountStore
 import dev.companion.data.android.KeystoreCodeHostTokenStore
 import dev.companion.data.android.KeystoreSecretStore
@@ -36,6 +37,7 @@ import dev.companion.domain.capture.LocalListSink
 import dev.companion.domain.capture.VoiceCapture
 import dev.companion.domain.devpager.AskAboutCheck
 import dev.companion.domain.devpager.DevPager
+import dev.companion.domain.display.TextSize
 import dev.companion.domain.dock.DockDashboard
 import dev.companion.domain.dock.GenerateBrief
 import dev.companion.domain.duet.DuetPager
@@ -76,6 +78,7 @@ import dev.companion.domain.port.SecretStore
 import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.port.SpeechModelRepository
 import dev.companion.domain.port.SpeechToText
+import dev.companion.domain.port.TextScaleStore
 import dev.companion.domain.port.TextToSpeech
 import dev.companion.domain.port.ToolServerClient
 import dev.companion.domain.port.ToolServerStore
@@ -306,6 +309,16 @@ object AppModule {
     @Provides
     @Singleton
     fun modeDial(settings: SettingsRepository, selection: ModeSelectionStore): ModeDial = ModeDial(settings, selection)
+
+    // Text size: the launcher's own, independent of Android's font size; the pick shares the settings DataStore.
+    @Provides
+    @Singleton
+    fun textScaleStore(@ApplicationContext context: Context): TextScaleStore =
+        DataStoreTextScaleStore(context.settingsDataStore)
+
+    @Provides
+    @Singleton
+    fun textSize(settings: SettingsRepository, store: TextScaleStore): TextSize = TextSize(settings, store)
 
     @Provides
     @Singleton
