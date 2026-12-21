@@ -35,7 +35,7 @@ flowchart TD
 | `preflight` | Checks `adb`, `fastboot`, `git`; clones mtkclient at a pinned commit into its own virtual environment | Install anything missing; on Windows, the three USB drivers |
 | `downloads` | Downloads the system image and apps, checks their checksums, unpacks the image | Compare a checksum with the publisher's page when none is pinned; download files that have no direct address |
 | `backup` | Reads every partition except `userdata` with mtkclient; checks `vbmeta_a.bin` and `boot_a.bin` exist; writes a SHA-256 manifest | Power the R1 off and plug it in when asked |
-| `unlock` | Shows which device is in fastboot mode, `fastboot flashing unlock`, then checks `unlocked: yes` | Turn on Developer mode on the R1; enter fastboot with the Flash Tool; check the device shown and type `UNLOCK`; confirm on the R1 if it asks |
+| `unlock` | Shows which device is in fastboot mode, `fastboot flashing unlock`, then checks `unlocked: yes` | Turn on developer mode + bootloader unlock in the OS3 web portal (not the device); enter fastboot; check the device shown and type `UNLOCK`; confirm on the R1 if it asks |
 | `flash` | Re-checks the image and `vbmeta`, shows the device, `fastboot -w`, flashes `vbmeta` with verification disabled, switches to fastbootd, flashes `system`, reboots | Check the device shown and type `WIPE` |
 | `firstboot` | Waits for Android, sets the screen density | Turn on USB debugging and allow the computer; confirm the device adb shows is your R1 |
 | `harden` | Applies the settings in `hardening.settings`, private DNS, Bluetooth off, disables listed packages | Give a private DNS host name, or skip |
