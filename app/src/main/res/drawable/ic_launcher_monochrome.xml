@@ -2,9 +2,9 @@
 <!--
   Companion launcher icon, monochrome layer for Android's themed icons.
   Only the alpha is used; the system tints it.
-  108dp adaptive-icon layer; the bloom stays inside the 66dp safe zone so every
+  108dp adaptive-icon layer; everything stays inside the 66dp safe zone so every
   launcher mask (circle, squircle, rounded square) shows it whole.
-  Eight petals, long and short in turn, around a small centre dot.
+  An open ring, like the R1 scroll wheel, around an eight-ray spark.
   To use your own icon, replace this file (see docs/development.md#app-icon).
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -12,87 +12,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:translateX="54"
-        android:translateY="54"
-        android:rotation="0"
-        android:scaleX="1"
-        android:scaleY="1">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M0,-5 C3.6,-8 6.2,-17 4.6,-22 A4.8,4.8 0,0 0,-4.6 -22 C-6.2,-17 -3.6,-8 0,-5 Z" />
-    </group>
-    <group
-        android:translateX="54"
-        android:translateY="54"
-        android:rotation="45"
-        android:scaleX="0.84"
-        android:scaleY="0.84">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M0,-5 C3.6,-8 6.2,-17 4.6,-22 A4.8,4.8 0,0 0,-4.6 -22 C-6.2,-17 -3.6,-8 0,-5 Z" />
-    </group>
-    <group
-        android:translateX="54"
-        android:translateY="54"
-        android:rotation="90"
-        android:scaleX="1"
-        android:scaleY="1">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M0,-5 C3.6,-8 6.2,-17 4.6,-22 A4.8,4.8 0,0 0,-4.6 -22 C-6.2,-17 -3.6,-8 0,-5 Z" />
-    </group>
-    <group
-        android:translateX="54"
-        android:translateY="54"
-        android:rotation="135"
-        android:scaleX="0.84"
-        android:scaleY="0.84">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M0,-5 C3.6,-8 6.2,-17 4.6,-22 A4.8,4.8 0,0 0,-4.6 -22 C-6.2,-17 -3.6,-8 0,-5 Z" />
-    </group>
-    <group
-        android:translateX="54"
-        android:translateY="54"
-        android:rotation="180"
-        android:scaleX="1"
-        android:scaleY="1">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M0,-5 C3.6,-8 6.2,-17 4.6,-22 A4.8,4.8 0,0 0,-4.6 -22 C-6.2,-17 -3.6,-8 0,-5 Z" />
-    </group>
-    <group
-        android:translateX="54"
-        android:translateY="54"
-        android:rotation="225"
-        android:scaleX="0.84"
-        android:scaleY="0.84">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M0,-5 C3.6,-8 6.2,-17 4.6,-22 A4.8,4.8 0,0 0,-4.6 -22 C-6.2,-17 -3.6,-8 0,-5 Z" />
-    </group>
-    <group
-        android:translateX="54"
-        android:translateY="54"
-        android:rotation="270"
-        android:scaleX="1"
-        android:scaleY="1">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M0,-5 C3.6,-8 6.2,-17 4.6,-22 A4.8,4.8 0,0 0,-4.6 -22 C-6.2,-17 -3.6,-8 0,-5 Z" />
-    </group>
-    <group
-        android:translateX="54"
-        android:translateY="54"
-        android:rotation="315"
-        android:scaleX="0.84"
-        android:scaleY="0.84">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M0,-5 C3.6,-8 6.2,-17 4.6,-22 A4.8,4.8 0,0 0,-4.6 -22 C-6.2,-17 -3.6,-8 0,-5 Z" />
-    </group>
+    <!-- Wheel: radius 25, open at the upper right. -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M54,54 m-3.4,0 a3.4,3.4 0,1 1,6.8 0 a3.4,3.4 0,1 1,-6.8 0 Z" />
+        android:pathData="M77.49,45.45 A25,25 0,1 1,70.07 34.85"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="5" />
+    <!-- Spark: eight rays, long and short in turn. -->
+    <path
+        android:pathData="M54,54 L54.00,41.00 M54,54 L60.36,47.64 M54,54 L67.00,54.00 M54,54 L60.36,60.36 M54,54 L54.00,67.00 M54,54 L47.64,60.36 M54,54 L41.00,54.00 M54,54 L47.64,47.64"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.6" />
 </vector>

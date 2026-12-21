@@ -105,19 +105,19 @@ stands in for PTT.
 
 ## App icon
 
-The launcher ships an adaptive icon ("Ember bloom": eight cream petals on
-terracotta) with a monochrome layer for Android's themed icons. It is all
+The launcher ships an adaptive icon ("Wheel spark": a coral spark inside an
+open cream ring, like the R1 scroll wheel, on dark clay) with a monochrome layer for Android's themed icons. It is all
 vector, so there are no per-density PNGs.
 
 | Piece | File |
 |-------|------|
-| Background and petal colours | `app/src/main/res/values/ic_launcher_colors.xml` |
+| Background, wheel and spark colours | `app/src/main/res/values/ic_launcher_colors.xml` |
 | Foreground (the bloom) | `app/src/main/res/drawable/ic_launcher_foreground.xml` |
 | Themed-icon layer | `app/src/main/res/drawable/ic_launcher_monochrome.xml` |
-| Adaptive icon wiring | `app/src/main/res/mipmap-anydpi/ic_launcher.xml`, `ic_launcher_round.xml` |
+| Adaptive icon wiring | `app/src/main/res/mipmap-anydpi/ic_launcher.xml`, `ic_launcher_round.xml` (identical; change both together) |
 | Editable source | [assets/app-icon.svg](assets/app-icon.svg) |
 
-To recolour it for your fork, change the two colours. To use your own icon,
+To recolour it for your fork, change the three colours. To use your own icon,
 replace both drawables with 108dp vectors that keep their artwork inside the
 centre 66dp circle (the safe zone every launcher mask shows).
 
