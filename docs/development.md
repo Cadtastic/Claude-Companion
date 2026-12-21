@@ -106,13 +106,14 @@ stands in for PTT.
 ## App icon
 
 The launcher ships an adaptive icon ("Wheel spark": a coral spark inside an
-open cream ring, like the R1 scroll wheel, on dark clay) with a monochrome layer for Android's themed icons. It is all
-vector, so there are no per-density PNGs.
+open cream ring, like the R1 scroll wheel, on dark clay) with a monochrome
+layer for Android's themed icons. It is all vector, so there are no
+per-density PNGs.
 
 | Piece | File |
 |-------|------|
 | Background, wheel and spark colours | `app/src/main/res/values/ic_launcher_colors.xml` |
-| Foreground (the bloom) | `app/src/main/res/drawable/ic_launcher_foreground.xml` |
+| Foreground (wheel and spark) | `app/src/main/res/drawable/ic_launcher_foreground.xml` |
 | Themed-icon layer | `app/src/main/res/drawable/ic_launcher_monochrome.xml` |
 | Adaptive icon wiring | `app/src/main/res/mipmap-anydpi/ic_launcher.xml`, `ic_launcher_round.xml` (identical; change both together) |
 | Editable source | [assets/app-icon.svg](assets/app-icon.svg) |

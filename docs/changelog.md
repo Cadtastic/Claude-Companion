@@ -9,8 +9,9 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - App icon: an original adaptive launcher icon ("Wheel spark", a coral spark
-  in an open ring like the R1 scroll wheel) with a themed-icon layer, all vector. Colours and artwork
-  are easy to swap for a fork ([development.md](development.md#app-icon)).
+  in an open ring like the R1 scroll wheel) with a themed-icon layer, all
+  vector. Colours and artwork are easy to swap for a fork
+  ([development.md](development.md#app-icon)).
 - Text size: the launcher's text is 30% larger by default and adjustable
   under **⚙ Settings › Text size** (A− / A+, 100% to 200%), independently of
   Android's font size. `config/display.json` sets the default and the steps
