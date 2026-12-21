@@ -255,8 +255,9 @@ Root comes from Magisk patching the R1's **stock** boot image (the
 builds don't offer a superuser variant):
 
 1. Install the [Magisk](https://github.com/topjohnwu/Magisk/releases) APK
-   (`adb install Magisk-v*.apk`) and push the stock boot image to the device
-   (`adb push r1-stock-backup/boot_a.bin /sdcard/Download/boot_a.img`).
+   (`adb -s <ip>:<port> install Magisk-v*.apk`) and push the stock boot image
+   to the device
+   (`adb -s <ip>:<port> push r1-stock-backup/boot_a.bin /sdcard/Download/boot_a.img`).
 2. In Magisk → **Install → Select and Patch a File**, pick `boot_a.img`. It
    writes `magisk_patched-*.img` to Download.
 3. Pull it and flash it from fastboot:

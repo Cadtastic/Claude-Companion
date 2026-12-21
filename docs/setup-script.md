@@ -27,7 +27,7 @@ flowchart TD
     FB --> H[harden<br/>security and battery settings]
     H --> A[apps<br/>F-Droid, IronFox, launcher]
     A --> K[keycodes<br/>PTT and wheel]
-    K --> X[finish<br/>manual steps, USB debugging off]
+    K --> X[finish<br/>manual steps, wireless debugging off]
 ```
 
 | Phase | Automatic | You do |
@@ -37,11 +37,11 @@ flowchart TD
 | `backup` | Reads every partition except `userdata` with mtkclient; checks `vbmeta_a.bin` and `boot_a.bin` exist; writes a SHA-256 manifest | Power the R1 off and plug it in when asked |
 | `unlock` | Shows which device is in fastboot mode, `fastboot flashing unlock`, then checks `unlocked: yes` | Turn on developer mode + bootloader unlock in the OS3 web portal (not the device); enter fastboot; check the device shown and type `UNLOCK`; confirm on the R1 if it asks |
 | `flash` | Re-checks the image and `vbmeta`, shows the device, `fastboot -w`, flashes `vbmeta` with verification disabled, switches to fastbootd, flashes `system`, reboots | Check the device shown and type `WIPE` |
-| `firstboot` | Waits for Android, sets the screen density | Turn on USB debugging and allow the computer; confirm the device adb shows is your R1 |
+| `firstboot` | Waits for Android, sets the screen density | Turn on **wireless** debugging and pair the computer (adb over USB doesn't work on the R1); confirm the device adb shows is your R1 |
 | `harden` | Applies the settings in `hardening.settings`, private DNS, Bluetooth off, disables listed packages | Give a private DNS host name, or skip |
 | `apps` | Installs the verified APKs and the launcher, makes the launcher the home screen | Install Sunup and a text-to-speech engine from F-Droid; sign in to Duet in IronFox |
 | `keycodes` | Records 20 seconds of `getevent -lt` to `keycodes.txt` | Press the button and the wheel |
-| `finish` | Turns USB debugging off if you agree | Set a passphrase, enter your API key, the rest of the checklist |
+| `finish` | Turns wireless debugging off if you agree | Set a passphrase, enter your API key, the rest of the checklist |
 
 It never does these, by design: the community unlock route, setting your
 lock-screen passphrase (it would pass through the command line), entering
