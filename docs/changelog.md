@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Duet opens in a panel: the Duet page now shows claude.ai/duet as an
+  IronFox Custom Tab over Companion instead of switching to the full
+  browser. IronFox keeps the sign-in, push alerts and site isolation, and
+  Back returns to Companion. `duetOpenAs` in `config/integrations.json`
+  switches back to the full browser (ADR-0029).
 - Home screen: the shortcuts are now a grid of buttons that stays usable at
   every text size. While an answer or a notice is up, they fold into a **☰**
   menu; **Clear screen** or Back brings them back. Android's navigation bar

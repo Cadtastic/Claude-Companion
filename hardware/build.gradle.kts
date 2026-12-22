@@ -29,6 +29,8 @@ android {
 dependencies {
     api(project(":domain"))
     implementation(libs.kotlinx.coroutines.android)
+    // Custom Tabs for the Duet panel (ADR-0029).
+    implementation(libs.androidx.browser)
     implementation(libs.vosk.android)
     implementation(libs.onnxruntime.android)
 

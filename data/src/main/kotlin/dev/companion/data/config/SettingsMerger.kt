@@ -20,6 +20,7 @@ import dev.companion.domain.model.DimmingSettings
 import dev.companion.domain.model.DisplaySettings
 import dev.companion.domain.model.DistanceUnits
 import dev.companion.domain.model.DockSettings
+import dev.companion.domain.model.DuetOpenAs
 import dev.companion.domain.model.Effort
 import dev.companion.domain.model.GestureSettings
 import dev.companion.domain.model.GuardSettings
@@ -697,6 +698,9 @@ public object SettingsMerger {
         )
     }
 
+    private fun duetOpenAs(value: String): DuetOpenAs = DuetOpenAs.fromId(value)
+        ?: throw IllegalArgumentException("unknown duetOpenAs '$value' (expected panel or browser)")
+
     private fun overlayIntegrations(base: IntegrationsLayer?, top: IntegrationsLayer?): IntegrationsLayer? {
         if (base == null || top == null) return top ?: base
         return IntegrationsLayer(
@@ -704,6 +708,7 @@ public object SettingsMerger {
             duetUrl = top.duetUrl ?: base.duetUrl,
             duetNotificationOrigin = top.duetNotificationOrigin ?: base.duetNotificationOrigin,
             proxyBaseUrl = top.proxyBaseUrl ?: base.proxyBaseUrl,
+            duetOpenAs = top.duetOpenAs ?: base.duetOpenAs,
         )
     }
 
@@ -806,6 +811,7 @@ public object SettingsMerger {
                 duetUrl = integrationsLayer.duetUrl.orEmpty(),
                 duetNotificationOrigin = integrationsLayer.duetNotificationOrigin.orEmpty(),
                 proxyBaseUrl = integrationsLayer.proxyBaseUrl?.takeIf { it.isNotBlank() },
+                duetOpenAs = integrationsLayer.duetOpenAs?.let(::duetOpenAs) ?: DuetOpenAs.PANEL,
             ),
             history = (history ?: HistoryLayer()).toHistorySettings(),
             speech = (speech ?: SpeechLayer()).toSpeechSettings(),

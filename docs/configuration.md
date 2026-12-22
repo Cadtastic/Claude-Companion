@@ -207,12 +207,13 @@ step is used.
 ## Integrations
 
 Set in `config/integrations.json` (`duetBrowserPackage`, `duetUrl`,
-`duetNotificationOrigin`, `proxyBaseUrl`).
+`duetNotificationOrigin`, `proxyBaseUrl`, `duetOpenAs`).
 
 | Setting | Default | Notes |
 |---------|---------|-------|
 | Duet browser package | IronFox's package name | Browser that opens Duet and whose notifications the pager reads (F5, ADR-0007). |
 | Duet URL | `https://claude.ai/duet` | Opened by the Duet handoff. |
+| Duet opens as | `panel` | `panel`: a Custom Tab, the browser's own page in a panel over the launcher (Back returns). `browser`: the full browser. A browser without Custom Tabs opens the page normally either way (ADR-0029). |
 | Duet notification origin | `claude.ai` | Only browser notifications whose reported site is exactly this host become pager cards; `*.claude.ai` also accepts subdomains. `*` accepts every alert from the browser; see [duet-pager.md](duet-pager.md#configuration). |
 | Proxy base URL | empty (direct API) | Optional API proxy, see ADR-0004. Not needed for tools (ADR-0016). |
 | Voice capture target | none | F9 |
