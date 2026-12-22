@@ -25,7 +25,8 @@ instead.
   pager. Without a key, a single press on the home screen does nothing.
 - What cannot work without Claude's API is hidden: hold-to-talk, the mode
   dial, Look, your tools and camera reports. Features that only use Claude for
-  a part keep the rest:
+  a part keep the rest. Saved tool servers stay listed in Settings, so their
+  tokens can still be removed:
 
 | Feature | Without a key |
 |---------|---------------|

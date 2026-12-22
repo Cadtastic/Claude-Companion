@@ -35,7 +35,7 @@ class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : Secre
     private val sealer = KeystoreStringSealer(KEY_ALIAS)
 
     // Tells whether ciphertext is stored, not whether it still decrypts: apiKey() drops it when it doesn't.
-    // A failed read means "undecided" for now and is retried, so a passing error doesn't end the flow.
+    // Failed reads are retried quietly first, so a passing error doesn't show first-run setup over a saved key.
     override val keyState: Flow<ApiKeyState> =
         dataStore.data
             .map { stored ->
@@ -44,9 +44,9 @@ class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : Secre
                     stored[SKIPPED] == true -> ApiKeyState.SKIPPED
                     else -> ApiKeyState.UNDECIDED
                 }
-            }.retryWhen { e, _ ->
+            }.retryWhen { e, attempt ->
                 if (e is IOException) {
-                    emit(ApiKeyState.UNDECIDED)
+                    if (attempt >= QUIET_READ_RETRIES) emit(ApiKeyState.UNDECIDED)
                     delay(READ_RETRY_MS)
                     true
                 } else {
@@ -105,6 +105,7 @@ class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : Secre
     private companion object {
         const val KEY_ALIAS = "companion_api_key"
         const val READ_RETRY_MS = 1_000L
+        const val QUIET_READ_RETRIES = 3L
         val API_KEY = stringPreferencesKey("anthropic_api_key_encrypted")
         val SKIPPED = booleanPreferencesKey("anthropic_api_key_skipped")
     }

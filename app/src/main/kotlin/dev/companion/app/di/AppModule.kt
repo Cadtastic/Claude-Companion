@@ -294,6 +294,7 @@ object AppModule {
         organizer: CaptureOrganizer,
         inbox: CaptureInbox,
         destinations: CaptureDestinationStore,
+        apiKey: ApiKeyStatus,
     ): OutboxDrainer = OutboxDrainer(
         outbox = outbox,
         monitor = connectivity,
@@ -303,6 +304,7 @@ object AppModule {
         // Only webhooks are retried: the local list is written at once and email needs the user.
         sinks = listOf(WebhookCaptureSink(destinations, settings)),
         inbox = inbox,
+        apiKey = apiKey,
     )
 
     // Mode dial (F3): the selection shares the non-secret settings DataStore.

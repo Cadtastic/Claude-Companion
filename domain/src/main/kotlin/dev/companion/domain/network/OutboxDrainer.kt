@@ -12,6 +12,7 @@ import dev.companion.domain.model.OutboxEvent
 import dev.companion.domain.model.OutboxPayload
 import dev.companion.domain.model.SinkOutcome
 import dev.companion.domain.model.SinkType
+import dev.companion.domain.port.ApiKeyStatus
 import dev.companion.domain.port.CaptureInbox
 import dev.companion.domain.port.CaptureOrganizer
 import dev.companion.domain.port.CaptureSink
@@ -19,6 +20,8 @@ import dev.companion.domain.port.ConnectivityMonitor
 import dev.companion.domain.port.OrganizeResult
 import dev.companion.domain.port.Outbox
 import dev.companion.domain.port.SettingsRepository
+import dev.companion.domain.port.hasKey
+import dev.companion.domain.port.hasKeyNow
 import dev.companion.domain.usecase.AskClaude
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -29,7 +32,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -48,6 +53,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   failing are dropped after `outbox.maxAttempts`. Lost connections and key
  *   problems never count as attempts.
  *
+ * Without an API key (ADR-0030) questions wait for one, or expire, without
+ * holding up captures.
+ *
  * [run] never returns; start it once in a long-lived scope.
  */
 public class OutboxDrainer(
@@ -58,6 +66,7 @@ public class OutboxDrainer(
     private val organizer: CaptureOrganizer,
     private val sinks: List<CaptureSink>,
     private val inbox: CaptureInbox,
+    private val apiKey: ApiKeyStatus,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val mutableEvents = MutableSharedFlow<OutboxEvent>(extraBufferCapacity = EVENT_BUFFER)
@@ -102,6 +111,10 @@ public class OutboxDrainer(
                         failures = 0
                         withTimeoutOrNull(PURGE_INTERVAL_MS) { outbox.entries.first { it.isNotEmpty() } }
                     }
+                    Pass.NEEDS_KEY -> {
+                        failures = 0
+                        withTimeoutOrNull(PURGE_INTERVAL_MS) { awaitKeyOrCapture() }
+                    }
                     Pass.OFFLINE -> Unit
                     Pass.STALLED -> {
                         failures++
@@ -121,8 +134,17 @@ public class OutboxDrainer(
     private suspend fun waitBeforeRetry(failures: Int) {
         val retry = settings.settings.first().network.outbox
         val wait = backoff(retry.retryDelayMs, retry.maxRetryDelayMs, failures)
-        // A network change (for example Wi-Fi coming back) is worth trying straight away.
-        withTimeoutOrNull(wait) { monitor.connectivity.drop(1).first() }
+        // A network change (for example Wi-Fi coming back) or a new API key is worth trying straight away.
+        withTimeoutOrNull(wait) {
+            merge(monitor.connectivity.drop(1), apiKey.hasKey.drop(1).filter { it }).first()
+        }
+    }
+
+    /** Only questions are left and there is no key to ask them with. */
+    private suspend fun awaitKeyOrCapture() {
+        combine(outbox.entries, apiKey.hasKey) { entries, hasKey ->
+            hasKey || entries.any { it.payload !is OutboxPayload.Question }
+        }.first { it }
     }
 
     /** Drops entries past `outbox.maxAgeHours`, online or not. */
@@ -140,6 +162,7 @@ public class OutboxDrainer(
      */
     internal suspend fun drainOnce(): Pass {
         var stalled = false
+        var needsKey = false
         for (snapshot in outbox.entries.first()) {
             // Cleared or sent meanwhile (for example Clear history mid-pass): skip it.
             val entry = latest(snapshot.id) ?: continue
@@ -147,6 +170,10 @@ public class OutboxDrainer(
             if (!NetworkPolicy.isOnline(monitor.connectivity.value, current.network)) return Pass.OFFLINE
             if (clock() - entry.createdAtMillis > current.network.outbox.maxAgeMillis) {
                 drop(entry, DropReason.Expired)
+                continue
+            }
+            if (entry.payload is OutboxPayload.Question && !apiKey.hasKeyNow()) {
+                needsKey = true
                 continue
             }
             val result =
@@ -171,14 +198,16 @@ public class OutboxDrainer(
                     } else {
                         outbox.update(latest.copy(attempts = attempts))
                     }
-                    // Without an API key no question can be asked, but captures behind it can still go out.
-                    val holdsUpOthers = entry.payload is OutboxPayload.Question
-                    if (holdsUpOthers && result.error != LlmError.MissingApiKey) return Pass.STALLED
+                    if (entry.payload is OutboxPayload.Question) return Pass.STALLED
                     stalled = true
                 }
             }
         }
-        return if (stalled) Pass.STALLED else Pass.EMPTY
+        return when {
+            stalled -> Pass.STALLED
+            needsKey -> Pass.NEEDS_KEY
+            else -> Pass.EMPTY
+        }
     }
 
     private suspend fun ask(entry: OutboxEntry, question: OutboxPayload.Question): Result {
@@ -336,6 +365,9 @@ public class OutboxDrainer(
     internal enum class Pass {
         /** Everything that was queued has been sent or dropped. */
         EMPTY,
+
+        /** Only questions are left, and there is no API key to ask them with. */
+        NEEDS_KEY,
 
         /** The network went away mid-pass. */
         OFFLINE,

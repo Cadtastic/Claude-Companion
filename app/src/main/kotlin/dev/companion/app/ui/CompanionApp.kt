@@ -195,6 +195,7 @@ private fun ReadyScreens(hasApiKey: Boolean, pickUps: Flow<Unit>) {
         Screen.Debug -> {
             BackHandler { screen = Screen.Talk }
             DebugScreen(
+                hasApiKey = hasApiKey,
                 onOpenApiKey = {
                     keyReturn = Screen.Debug
                     screen = Screen.ApiKey

@@ -10,6 +10,7 @@ import dev.companion.domain.mode.DialPosition
 import dev.companion.domain.mode.ModeDial
 import dev.companion.domain.model.HistorySettings
 import dev.companion.domain.port.SettingsRepository
+import dev.companion.domain.port.ToolServerStore
 import dev.companion.domain.usecase.ClearHistory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,7 @@ constructor(
     private val modeDial: ModeDial,
     private val clearHistory: ClearHistory,
     private val textSize: TextSize,
+    toolServers: ToolServerStore,
 ) : ViewModel() {
     val dial: StateFlow<DialPosition?> =
         modeDial.position.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
@@ -44,6 +46,12 @@ constructor(
 
     val text: StateFlow<TextSizeState?> =
         textSize.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Saved tool servers stay reachable without an API key, so their tokens can still be removed. */
+    val hasToolServers: StateFlow<Boolean> =
+        toolServers.servers
+            .map { it.isNotEmpty() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     fun largerText() = changeText { textSize.larger() }
 

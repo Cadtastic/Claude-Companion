@@ -60,6 +60,7 @@ fun SettingsScreen(
     val history by viewModel.history.collectAsStateWithLifecycle()
     val clearing by viewModel.clearing.collectAsStateWithLifecycle()
     val text by viewModel.text.collectAsStateWithLifecycle()
+    val hasToolServers by viewModel.hasToolServers.collectAsStateWithLifecycle()
     var confirming by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(viewModel) { onDispose { viewModel.dismissClearResult() } }
 
@@ -152,15 +153,21 @@ fun SettingsScreen(
             TextButton(onClick = onOpenPanic) { Text("Set up panic button") }
         }
 
-        if (hasApiKey) {
+        if (hasApiKey || hasToolServers) {
             Section("Your tools") {
                 Text(
-                    "Let Claude use your own MCP servers, such as home automation.",
+                    if (hasApiKey) {
+                        "Let Claude use your own MCP servers, such as home automation."
+                    } else {
+                        "Not used without an API key. Your saved servers can still be removed."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
                 TextButton(onClick = onOpenTools) { Text("Set up tools") }
             }
+        }
 
+        if (hasApiKey) {
             Section("Report a camera") {
                 Text(
                     "Photograph a surveillance camera or plate reader and add it to OpenStreetMap as a public note.",

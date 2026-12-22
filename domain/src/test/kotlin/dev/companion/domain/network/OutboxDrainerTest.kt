@@ -4,6 +4,7 @@ import dev.companion.domain.fake.FakeCaptureOrganizer
 import dev.companion.domain.fake.FakeCaptureSink
 import dev.companion.domain.fake.FakeConnectivityMonitor
 import dev.companion.domain.fake.FakeLlmGateway
+import dev.companion.domain.fake.FakeSecretStore
 import dev.companion.domain.fake.FakeSettingsRepository
 import dev.companion.domain.fake.InMemoryCaptureInbox
 import dev.companion.domain.fake.InMemoryConversationRepositoryFake
@@ -49,6 +50,7 @@ class OutboxDrainerTest {
         FakeCaptureOrganizer(OrganizeResult.Organized(listOf(CaptureItem(CaptureKind.TASK, "Buy milk"))))
     private val webhook = FakeCaptureSink(SinkType.WEBHOOK)
     private val inbox = InMemoryCaptureInbox()
+    private val secrets = FakeSecretStore("test-key")
     private var now = 1_000L
 
     private val drainer =
@@ -60,6 +62,7 @@ class OutboxDrainerTest {
             organizer = organizer,
             sinks = listOf(webhook),
             inbox = inbox,
+            apiKey = secrets,
             clock = { now },
         )
 
@@ -338,6 +341,7 @@ class OutboxDrainerTest {
                 organizer = organizer,
                 sinks = listOf(webhook),
                 inbox = inbox,
+                apiKey = secrets,
                 clock = { now },
             )
 
@@ -377,6 +381,7 @@ class OutboxDrainerTest {
                 organizer,
                 listOf(webhook),
                 inbox,
+                secrets,
                 clock = { now },
             )
         backgroundScope.launch { resilient.run() }
@@ -400,16 +405,32 @@ class OutboxDrainerTest {
 
     @Test
     fun `without an api key a note is delivered as it is, even behind a question`() = runTest {
-        llm.script = listOf(ChatDelta.Failed(LlmError.MissingApiKey))
+        secrets.skipApiKey()
         organizer.result = OrganizeResult.Failed(OrganizeFailure.Llm(LlmError.MissingApiKey))
         outbox.add(question())
         outbox.add(retry())
 
-        assertEquals(OutboxDrainer.Pass.STALLED, drainer.drainOnce())
+        assertEquals(OutboxDrainer.Pass.NEEDS_KEY, drainer.drainOnce())
 
         assertEquals(listOf(note), webhook.delivered)
         val waiting = outbox.entries.value.single()
         assertEquals("q1", waiting.id)
         assertEquals(0, waiting.attempts)
+        assertTrue(llm.requests.isEmpty())
+    }
+
+    @Test
+    fun `a waiting question is asked as soon as a key is added`() = runTest {
+        secrets.skipApiKey()
+        outbox.add(question())
+        backgroundScope.launch { drainer.run() }
+        runCurrent()
+        assertTrue(llm.requests.isEmpty())
+
+        secrets.setApiKey("test-key")
+        runCurrent()
+
+        assertEquals(1, llm.requests.size)
+        assertTrue(outbox.entries.value.isEmpty())
     }
 }

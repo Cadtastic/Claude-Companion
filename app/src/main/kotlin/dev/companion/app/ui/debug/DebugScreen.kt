@@ -41,6 +41,7 @@ import dev.companion.domain.model.ButtonInput
  */
 @Composable
 fun DebugScreen(
+    hasApiKey: Boolean,
     onOpenApiKey: () -> Unit,
     onOpenDuetPager: () -> Unit,
     onOpenLook: () -> Unit,
@@ -71,7 +72,7 @@ fun DebugScreen(
 
         Section("Features") {
             OutlinedButton(onClick = onOpenDuetPager) { Text("Duet pager") }
-            OutlinedButton(onClick = onOpenLook) { Text("Look (camera)") }
+            if (hasApiKey) OutlinedButton(onClick = onOpenLook) { Text("Look (camera)") }
             OutlinedButton(onClick = onOpenDock) { Text("Desk dock") }
             OutlinedButton(onClick = onOpenCalendarSetup) { Text("Calendar") }
             OutlinedButton(onClick = onOpenDevPagerSetup) { Text("Dev pager setup") }
