@@ -1,6 +1,7 @@
 package dev.companion.data.config
 
 import dev.companion.domain.model.Button
+import dev.companion.domain.model.DuetOpenAs
 import dev.companion.domain.model.Effort
 import dev.companion.domain.model.HistorySettings
 import kotlin.test.Test
@@ -59,6 +60,19 @@ class SettingsMergerTest {
         assertEquals("model-x", settings.defaultMode.model)
         assertEquals("https://proxy.example", settings.integrations.proxyBaseUrl)
         assertEquals("org.ironfoxoss.ironfox", settings.integrations.duetBrowserPackage)
+    }
+
+    @Test
+    fun `duet opens as a panel by default and can open the full browser`() {
+        val defaults = SettingsMerger.merge(listOf(BuiltInDefaults.layer, repo))
+        assertEquals(DuetOpenAs.PANEL, defaults.integrations.duetOpenAs)
+        val browser = SettingsMerger.parse("""{ "integrations": { "duetOpenAs": "Browser" } }""")
+        assertEquals(
+            DuetOpenAs.BROWSER,
+            SettingsMerger.merge(listOf(BuiltInDefaults.layer, repo, browser)).integrations.duetOpenAs,
+        )
+        val unknown = SettingsMerger.parse("""{ "integrations": { "duetOpenAs": "webview" } }""")
+        assertFailsWith<ConfigException> { SettingsMerger.merge(listOf(BuiltInDefaults.layer, repo, unknown)) }
     }
 
     @Test

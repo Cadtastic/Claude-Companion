@@ -72,10 +72,30 @@ public data class Integrations(
     val duetNotificationOrigin: String,
     /** Optional self-hosted proxy (ADR-0004). `null` means call the Claude API directly. */
     val proxyBaseUrl: String? = null,
+    /** How the Duet handoff shows the page (ADR-0029). */
+    val duetOpenAs: DuetOpenAs = DuetOpenAs.PANEL,
 ) {
     init {
         require(duetBrowserPackage.isNotBlank()) { "duetBrowserPackage is required" }
         require(duetUrl.startsWith("https://")) { "duetUrl must be an https URL" }
         require(duetNotificationOrigin.isNotBlank()) { "duetNotificationOrigin is required" }
+    }
+}
+
+/** How the Duet handoff opens the configured browser (ADR-0029), named in config by [id]. */
+public enum class DuetOpenAs(public val id: String) {
+    /**
+     * A Custom Tab: the browser's own page in a panel over the launcher, with
+     * the browser's sign-in, push and site isolation. Back returns to the
+     * launcher. A browser without Custom Tabs opens the page normally.
+     */
+    PANEL("panel"),
+
+    /** The full browser, as before ADR-0029. */
+    BROWSER("browser"),
+    ;
+
+    public companion object {
+        public fun fromId(id: String): DuetOpenAs? = entries.firstOrNull { it.id == id.trim().lowercase() }
     }
 }

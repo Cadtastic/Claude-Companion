@@ -79,6 +79,8 @@ public data class IntegrationsLayer(
     val duetUrl: String? = null,
     val duetNotificationOrigin: String? = null,
     val proxyBaseUrl: String? = null,
+    /** `panel` (a Custom Tab over the launcher) or `browser`. */
+    val duetOpenAs: String? = null,
 )
 
 /** `config/history.json`. Omitted fields keep the built-in defaults in [dev.companion.domain.model.HistorySettings]. */

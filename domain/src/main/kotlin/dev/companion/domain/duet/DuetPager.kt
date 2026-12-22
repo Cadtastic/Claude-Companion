@@ -28,7 +28,7 @@ import kotlinx.coroutines.sync.Mutex
  * | Wheel up / down | Focus the previous / next card |
  * | Wheel press | Cycle the focused card's choices |
  * | PTT | Trigger the focused choice ([activate]) |
- * | Double PTT | Open Duet in the browser ([openDuet]) |
+ * | Double PTT | Open Duet in the browser, as a panel by default ([openDuet]) |
  * | Hold PTT | Dismiss the focused card ([dismiss]) |
  *
  * Every command degrades instead of failing: with no access PTT opens the

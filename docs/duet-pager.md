@@ -39,7 +39,7 @@ side-loaded apps, so the switch may be greyed out. Either:
 | Wheel up / down | Focus the newer / older card |
 | Wheel press | Cycle the card's choices: **Open**, then each button Duet attached (for example **Approve**, **Deny**) |
 | PTT | Trigger the highlighted choice. **Open** is always the default, so a press never approves anything unless you picked that button. |
-| Double PTT | Open Duet in the browser |
+| Double PTT | Open Duet in a browser panel over Companion (Back returns) |
 | Hold PTT | Dismiss the focused card |
 | Touch | Tap a card to focus it, tap a choice to trigger it; **Back** returns to the walkie-talkie screen |
 
@@ -145,6 +145,7 @@ Set in `config/integrations.json`, see
 |-----|---------|-------|
 | `duetBrowserPackage` | `org.ironfoxoss.ironfox` | Browser that opens Duet and posts its notifications. |
 | `duetUrl` | `https://claude.ai/duet` | Opened by double PTT and every "open Duet" fallback. |
+| `duetOpenAs` | `panel` | `panel` opens Duet as a Custom Tab: the browser's page in a panel over Companion, with the browser's sign-in and push; Back returns to Companion. `browser` opens the full browser instead (ADR-0029). |
 | `duetNotificationOrigin` | `claude.ai` | Host, or a URL such as `https://claude.ai`. `*.claude.ai` also accepts subdomains. `*` accepts every alert from the browser; only use it with a browser that does not report the origin, because then any site's notification becomes a card. |
 
 ## Testing on a device
