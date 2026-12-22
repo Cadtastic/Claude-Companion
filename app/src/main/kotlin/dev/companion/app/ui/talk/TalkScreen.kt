@@ -2,6 +2,7 @@ package dev.companion.app.ui.talk
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -39,12 +40,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.companion.app.ui.debug.toMessage
+import dev.companion.domain.display.HomeLayout
+import dev.companion.domain.display.HomeView
 import dev.companion.domain.mode.DialPosition
+import dev.companion.domain.model.HomeButton
 import dev.companion.domain.model.NetworkStatus
 import dev.companion.domain.model.SpeechError
 import dev.companion.domain.model.SpeechModelState
 import dev.companion.domain.model.TalkError
 import dev.companion.domain.model.TalkPhase
+import dev.companion.domain.model.TalkState
 import dev.companion.domain.model.ToolApproval
 import dev.companion.domain.model.ToolProgress
 import dev.companion.domain.model.ToolStage
@@ -52,31 +57,33 @@ import dev.companion.domain.model.Transport
 import kotlinx.coroutines.delay
 
 /**
- * Walkie-talkie (F1): hold PTT, speak, release; the answer streams in and is read aloud.
- * Double-press PTT (or tap Duet) for the Duet pager. The wheel (or a tap on
- * the mode name) turns the mode dial (F3).
+ * Walkie-talkie (F1) and the home screen: hold PTT, speak, release; the answer
+ * streams in and is read aloud. With nothing to read, the screen is a grid of
+ * buttons (config/display.json); while an exchange, an answer or a notice is
+ * up, the buttons fold into the ☰ menu, and Back or "Clear screen" brings them
+ * back. Double-press PTT for the Duet pager. The wheel (or a tap on the mode
+ * name) turns the mode dial (F3).
  */
 @Composable
-fun TalkScreen(
-    onOpenSettings: () -> Unit,
-    onOpenDuetPager: () -> Unit,
-    onOpenLook: () -> Unit,
-    onOpenCapture: () -> Unit,
-    onOpenDevPager: () -> Unit,
-    viewModel: TalkViewModel = viewModel(),
-) {
+fun TalkScreen(onOpen: (HomeButton) -> Unit, viewModel: TalkViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val model by viewModel.model.collectAsStateWithLifecycle()
     val dial by viewModel.dial.collectAsStateWithLifecycle()
     val network by viewModel.network.collectAsStateWithLifecycle()
     val waitingAnswers by viewModel.waitingAnswers.collectAsStateWithLifecycle()
+    val display by viewModel.display.collectAsStateWithLifecycle()
+    val view = HomeLayout.view(state, waitingAnswers)
+    // Only a finished exchange can be cleared; one in progress or a tool question stays.
+    val canClear = state.phase == TalkPhase.IDLE && state.approval == null && state != TalkState()
 
     MicrophonePermissionRequest()
-    LaunchedEffect(viewModel) { viewModel.openDuetPager.collect { onOpenDuetPager() } }
+    LaunchedEffect(viewModel) { viewModel.openDuetPager.collect { onOpen(HomeButton.DUET) } }
     DisposableEffect(viewModel) {
         viewModel.setVisible(true)
         onDispose { viewModel.setVisible(false) }
     }
+    // With the navigation bar hidden, Back from the home screen means "clear the answer".
+    BackHandler(enabled = canClear) { viewModel.dismiss() }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -85,11 +92,9 @@ fun TalkScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ModeChip(dial, onNext = { viewModel.turnDial(+1) }, modifier = Modifier.weight(1f))
-                TextButton(onClick = onOpenLook) { Text("Look") }
-                TextButton(onClick = onOpenCapture) { Text("Note") }
-                TextButton(onClick = onOpenDuetPager) { Text("Duet") }
-                TextButton(onClick = onOpenDevPager) { Text("Dev") }
-                TextButton(onClick = onOpenSettings) { Text("⚙") }
+                if (view == HomeView.MESSAGES) {
+                    HomeMenu(display.homeButtons, onOpen, canClear = canClear, onClear = viewModel::dismiss)
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -100,51 +105,92 @@ fun TalkScreen(
                 )
                 network?.let { NetworkChip(it) }
             }
-            if (waitingAnswers > 0) {
-                TextButton(onClick = { viewModel.showQueuedAnswers() }) {
-                    Text(if (waitingAnswers == 1) "Show 1 new answer" else "Show $waitingAnswers new answers")
-                }
-            }
-            state.tool?.let { tool ->
-                Text(
-                    tool.describe(),
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            state.approval?.let { approval ->
-                ToolConfirmCard(approval, onAnswer = viewModel::answerTool)
-            }
-
-            Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (state.fromQueue) {
-                    Text(
-                        "Asked while you were offline",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary,
+            when (view) {
+                HomeView.BUTTONS -> {
+                    HomeGrid(
+                        buttons = display.homeButtons,
+                        columns = display.homeColumns,
+                        onOpen = onOpen,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
+                    SpeechRetry(model, viewModel::prepareSpeech)
                 }
-                if (state.transcript.isNotEmpty()) {
-                    Text(
-                        state.transcript,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.secondary,
+                HomeView.MESSAGES ->
+                    Messages(
+                        state = state,
+                        model = model,
+                        waitingAnswers = waitingAnswers,
+                        onShowQueued = { viewModel.showQueuedAnswers() },
+                        onAnswerTool = viewModel::answerTool,
+                        onRetrySpeech = viewModel::prepareSpeech,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
-                }
-                if (state.answer.isNotEmpty()) Text(state.answer, style = MaterialTheme.typography.bodyLarge)
-                state.error?.let { Text(it.toMessage(), color = MaterialTheme.colorScheme.error) }
-                if (model is SpeechModelState.Failed) {
-                    TextButton(onClick = viewModel::prepareSpeech) { Text("Retry speech model download") }
-                }
             }
 
             HoldToTalk(onDown = viewModel::pressPtt, onUp = viewModel::releasePtt)
         }
         ModeFlash(dial)
+    }
+}
+
+/** The exchange, tool status, confirmation and notices, in place of the button grid. */
+@Composable
+private fun Messages(
+    state: TalkState,
+    model: SpeechModelState,
+    waitingAnswers: Int,
+    onShowQueued: () -> Unit,
+    onAnswerTool: (Boolean) -> Unit,
+    onRetrySpeech: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (waitingAnswers > 0) {
+            TextButton(onClick = onShowQueued) {
+                Text(if (waitingAnswers == 1) "Show 1 new answer" else "Show $waitingAnswers new answers")
+            }
+        }
+        state.tool?.let { tool ->
+            Text(
+                tool.describe(),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        state.approval?.let { approval ->
+            ToolConfirmCard(approval, onAnswer = onAnswerTool)
+        }
+
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (state.fromQueue) {
+                Text(
+                    "Asked while you were offline",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+            if (state.transcript.isNotEmpty()) {
+                Text(
+                    state.transcript,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
+            if (state.answer.isNotEmpty()) Text(state.answer, style = MaterialTheme.typography.bodyLarge)
+            state.error?.let { Text(it.toMessage(), color = MaterialTheme.colorScheme.error) }
+            SpeechRetry(model, onRetrySpeech)
+        }
+    }
+}
+
+@Composable
+private fun SpeechRetry(model: SpeechModelState, onRetry: () -> Unit) {
+    if (model is SpeechModelState.Failed) {
+        TextButton(onClick = onRetry) { Text("Retry speech model download") }
     }
 }
 

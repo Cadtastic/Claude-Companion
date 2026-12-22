@@ -160,6 +160,26 @@ class WalkieTalkieTest {
     }
 
     @Test
+    fun `dismiss clears the last exchange but never one in progress`() = runTest {
+        val talk = walkieTalkie()
+        assertFalse(talk.dismiss())
+
+        talk.pttDown()
+        runCurrent()
+        assertFalse(talk.dismiss())
+        assertEquals(TalkPhase.LISTENING, talk.state.value.phase)
+
+        talk.pttUp()
+        advanceUntilIdle()
+        val stopsBefore = tts.stopped
+        assertTrue(talk.dismiss())
+        assertEquals(TalkState(), talk.state.value)
+        assertTrue(tts.stopped > stopsBefore)
+        // History keeps the exchange: only the screen was cleared.
+        assertEquals(2, conversations.get(WalkieTalkie.DEFAULT_CONVERSATION_ID)?.messages?.size)
+    }
+
+    @Test
     fun `joins several final segments into one question`() = runTest {
         stt.whileListening = listOf(SpeechResult.Final("what is"), SpeechResult.Partial("the"))
         stt.afterStop = listOf(SpeechResult.Final("the time"))

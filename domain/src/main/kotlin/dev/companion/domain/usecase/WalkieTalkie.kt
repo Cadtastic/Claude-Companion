@@ -148,6 +148,21 @@ public class WalkieTalkie(
     }
 
     /**
+     * Clears the last exchange from the screen (transcript, answer, error and
+     * tool line), so the home screen shows its buttons again. Does nothing
+     * unless idle: an exchange in progress or a waiting confirmation stays.
+     * Returns true when something was cleared. History is untouched.
+     */
+    public fun dismiss(): Boolean {
+        val current = mutableState.value
+        if (current.phase != TalkPhase.IDLE || decision != null) return false
+        if (current == TalkState()) return false
+        textToSpeech.stop()
+        mutableState.value = TalkState()
+        return true
+    }
+
+    /**
      * Shows the answer to a question queued earlier, unless an exchange is in
      * progress. Returns false when it was not shown, so the caller can try
      * again later. Queued answers are shown, not spoken: they arrive at a

@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Home screen: the shortcuts are now a grid of buttons that stays usable at
+  every text size. While an answer or a notice is up, they fold into a **☰**
+  menu; **Clear screen** or Back brings them back. Android's navigation bar
+  is hidden inside the launcher (swipe up to show it). Buttons, columns and
+  bars are set in `config/display.json` (ADR-0028,
+  [configuration.md](configuration.md#display)).
 - App icon: an original adaptive launcher icon ("Wheel spark", a coral spark
   in an open ring like the R1 scroll wheel) with a themed-icon layer, all
   vector. Colours and artwork are easy to swap for a fork

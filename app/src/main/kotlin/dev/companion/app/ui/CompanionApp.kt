@@ -38,6 +38,7 @@ import dev.companion.app.ui.talk.TalkViewModel
 import dev.companion.app.ui.theme.CompanionTheme
 import dev.companion.app.ui.trackers.TrackersRoute
 import dev.companion.domain.dock.DockTransition
+import dev.companion.domain.model.HomeButton
 import dev.companion.domain.model.PanicState
 import dev.companion.domain.model.TalkPhase
 import dev.companion.feature.devpager.DevPagerScreen
@@ -109,7 +110,7 @@ private val STAY_ON_PICK_UP =
         Screen.PanicSetup,
     )
 
-// Minimal navigation until a home screen lands: walkie-talkie by default, Back returns to it.
+// The walkie-talkie screen is home (a button grid when idle); Back returns to it.
 @Composable
 private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
     var screen by rememberSaveable { mutableStateOf(Screen.Talk) }
@@ -148,14 +149,22 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
     when (screen) {
         Screen.Talk ->
             TalkScreen(
-                onOpenSettings = { screen = Screen.Settings },
-                onOpenDuetPager = {
-                    pagerReturn = Screen.Talk
-                    screen = Screen.DuetPager
+                onOpen = { button ->
+                    when (button) {
+                        HomeButton.LOOK -> screen = Screen.Look
+                        HomeButton.NOTE -> screen = Screen.Capture
+                        HomeButton.DUET -> {
+                            pagerReturn = Screen.Talk
+                            screen = Screen.DuetPager
+                        }
+                        HomeButton.DEV -> screen = Screen.DevPager
+                        HomeButton.DOCK -> {
+                            dockedByCharger = false
+                            screen = Screen.Dock
+                        }
+                        HomeButton.SETTINGS -> screen = Screen.Settings
+                    }
                 },
-                onOpenLook = { screen = Screen.Look },
-                onOpenCapture = { screen = Screen.Capture },
-                onOpenDevPager = { screen = Screen.DevPager },
             )
         Screen.Settings -> {
             BackHandler { screen = Screen.Talk }

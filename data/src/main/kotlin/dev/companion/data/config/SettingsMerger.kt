@@ -25,6 +25,7 @@ import dev.companion.domain.model.GestureSettings
 import dev.companion.domain.model.GuardSettings
 import dev.companion.domain.model.GuardedSense
 import dev.companion.domain.model.HistorySettings
+import dev.companion.domain.model.HomeButton
 import dev.companion.domain.model.Integrations
 import dev.companion.domain.model.KeyMap
 import dev.companion.domain.model.LookPrompt
@@ -45,6 +46,7 @@ import dev.companion.domain.model.ScanPower
 import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechSettings
 import dev.companion.domain.model.SttEngine
+import dev.companion.domain.model.SystemBars
 import dev.companion.domain.model.ToolSettings
 import dev.companion.domain.model.TrackerKind
 import dev.companion.domain.model.TrackerSettings
@@ -451,6 +453,17 @@ public object SettingsMerger {
         return DisplayLayer(
             textScale = top.textScale ?: base.textScale,
             textScaleSteps = top.textScaleSteps ?: base.textScaleSteps,
+            homeButtons = top.homeButtons ?: base.homeButtons,
+            homeColumns = top.homeColumns ?: base.homeColumns,
+            systemBars = overlaySystemBars(base.systemBars, top.systemBars),
+        )
+    }
+
+    private fun overlaySystemBars(base: SystemBarsLayer?, top: SystemBarsLayer?): SystemBarsLayer? {
+        if (base == null || top == null) return top ?: base
+        return SystemBarsLayer(
+            hideNavigationBar = top.hideNavigationBar ?: base.hideNavigationBar,
+            hideStatusBar = top.hideStatusBar ?: base.hideStatusBar,
         )
     }
 
@@ -462,8 +475,20 @@ public object SettingsMerger {
         return DisplaySettings(
             textScale = steps.minByOrNull { kotlin.math.abs(it - wanted) } ?: wanted,
             textScaleSteps = steps,
+            homeButtons = homeButtons?.map(::homeButton) ?: defaults.homeButtons,
+            homeColumns = homeColumns ?: defaults.homeColumns,
+            systemBars =
+            SystemBars(
+                hideNavigationBar = systemBars?.hideNavigationBar ?: defaults.systemBars.hideNavigationBar,
+                hideStatusBar = systemBars?.hideStatusBar ?: defaults.systemBars.hideStatusBar,
+            ),
         )
     }
+
+    private fun homeButton(id: String): HomeButton = HomeButton.fromId(id)
+        ?: throw IllegalArgumentException(
+            "unknown home button '$id' (expected one of ${HomeButton.entries.joinToString { it.id }})",
+        )
 
     private fun overlayPower(base: PowerLayer?, top: PowerLayer?): PowerLayer? {
         if (base == null || top == null) return top ?: base

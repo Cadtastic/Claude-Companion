@@ -178,6 +178,20 @@ touches the rest of Android. Layout sizes still follow the screen density.
 | `textScale` | `1.3` | Text size until one is picked on the device, as a multiple of Material's own size. A value that is not one of `textScaleSteps` uses the nearest step. |
 | `textScaleSteps` | `[1.0, 1.15, 1.3, 1.5, 1.75, 2.0]` | The sizes **⚙ Settings › Text size** steps through with **A−** and **A+**, smallest first, each between 0.5 and 3.0. A layer that lists steps replaces the whole list. |
 
+The same file lays out the home screen and Android's system bars
+(ADR-0028):
+
+| Field | Default | Notes |
+|-------|---------|-------|
+| `homeButtons` | `["look", "note", "duet", "dev", "settings"]` | The home screen's buttons, in grid order. Ids: `look`, `note`, `duet`, `dev`, `dock`, `settings`. Must include `settings` and must not repeat one. A layer that lists buttons replaces the whole list. |
+| `homeColumns` | `2` | Columns in the button grid, 1 to 4. The grid scrolls when the buttons don't fit. |
+| `systemBars.hideNavigationBar` | `true` | Hides Back, Home and Recents inside the launcher. Swipe up from the bottom edge to show them for a moment. |
+| `systemBars.hideStatusBar` | `false` | Hides the clock and status icons the same way (swipe down from the top). |
+
+With nothing on screen the buttons fill it. While Claude is listening,
+answering or showing an answer, an error or a notice, they fold into the
+**☰** menu; **Clear screen** there, or Back, brings the grid back.
+
 The size picked on the device is kept in the settings DataStore and survives
 restarts. **Use default size** forgets it, so `textScale` applies again. If
 the steps change and the picked size is no longer one of them, the nearest
