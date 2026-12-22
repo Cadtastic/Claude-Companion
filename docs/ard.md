@@ -99,7 +99,8 @@ interface BluetoothPresence { val connectedDevices: Flow<Set<BluetoothDeviceRef>
 interface GuardedFeature    { val id: String; suspend fun run() }  // runs while the guard is active
 interface ConversationRepository { /* history and memory */ }
 interface SettingsRepository     { val settings: Flow<CompanionSettings> }
-interface SecretStore       { suspend fun apiKey(): String? }
+interface ApiKeyStatus      { val keyState: Flow<ApiKeyState> }   // the key is optional (ADR-0030)
+interface SecretStore : ApiKeyStatus { suspend fun apiKey(): String? }
 interface ModeSelectionStore { val selectedModeId: Flow<String?>; suspend fun select(modeId: String) }  // mode dial (F3)
 interface DuetBridge        { suspend fun open(): DuetResult }
 interface DuetNotificationCenter { val inbox: Flow<DuetInbox>; suspend fun perform(key: String, target: DuetTarget): DuetResult; /* dismiss, requestAccess, refresh */ }
@@ -567,7 +568,7 @@ sequenceDiagram
 
 - **Configuration:** layered defaults → `config/*.json` in repo (non-secret
   defaults) → on-device settings (DataStore). See [configuration.md](configuration.md).
-- **Secrets:** API key entered on device, encrypted with an Android Keystore
+- **Secrets:** API key (optional) entered on device, encrypted with an Android Keystore
   key. Never in source, Gradle files, logs or Android backups
   (`allowBackup=false` for secrets).
 - **Logging:** Logcat only, no remote telemetry; prompts and responses are not

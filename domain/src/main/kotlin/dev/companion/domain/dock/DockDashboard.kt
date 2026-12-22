@@ -10,10 +10,13 @@ import dev.companion.domain.model.CompanionSettings
 import dev.companion.domain.model.DockSettings
 import dev.companion.domain.model.HardwareEvent
 import dev.companion.domain.model.LlmError
+import dev.companion.domain.port.ApiKeyStatus
 import dev.companion.domain.port.CalendarSource
 import dev.companion.domain.port.DuetNotificationCenter
 import dev.companion.domain.port.PowerMonitor
 import dev.companion.domain.port.SettingsRepository
+import dev.companion.domain.port.hasKey
+import dev.companion.domain.port.hasKeyNow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -60,6 +64,7 @@ public class DockDashboard(
     private val calendar: CalendarSource,
     private val duet: DuetNotificationCenter,
     private val generateBrief: GenerateBrief,
+    private val apiKey: ApiKeyStatus,
     private val clock: () -> Instant,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
@@ -135,8 +140,10 @@ public class DockDashboard(
                 }
         }
         launch {
-            settings.settings
-                .map { it.dock.brief.let { brief -> brief.enabled to brief.refreshMinutes } }
+            // Claude writes the brief, so without an API key (ADR-0030) there is none.
+            combine(settings.settings, apiKey.hasKey) { current, hasKey ->
+                current.dock.brief.let { brief -> (brief.enabled && hasKey) to brief.refreshMinutes }
+            }
                 .distinctUntilChanged()
                 .collectLatest { (enabled, refreshMinutes) ->
                     if (!enabled) {
@@ -314,7 +321,7 @@ public class DockDashboard(
     }
 
     private suspend fun writeBrief() {
-        if (!dock.brief.enabled) return
+        if (!dock.brief.enabled || !apiKey.hasKeyNow()) return
         val previous = mutableState.value.brief.text()
         mutableState.update { it.copy(brief = BriefStatus.Writing(previous)) }
         val snapshot = mutableState.value

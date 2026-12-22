@@ -63,15 +63,20 @@ import kotlinx.coroutines.delay
  * up, the buttons fold into the ☰ menu, and Back or "Clear screen" brings them
  * back. Double-press PTT for the Duet pager. The wheel (or a tap on the mode
  * name) turns the mode dial (F3).
+ *
+ * Without an API key (ADR-0030) there is no one to talk to: the mode, the
+ * hold-to-talk pad and the buttons that need Claude are hidden, and double PTT
+ * still opens the Duet pager.
  */
 @Composable
-fun TalkScreen(onOpen: (HomeButton) -> Unit, viewModel: TalkViewModel = viewModel()) {
+fun TalkScreen(hasApiKey: Boolean, onOpen: (HomeButton) -> Unit, viewModel: TalkViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val model by viewModel.model.collectAsStateWithLifecycle()
     val dial by viewModel.dial.collectAsStateWithLifecycle()
     val network by viewModel.network.collectAsStateWithLifecycle()
     val waitingAnswers by viewModel.waitingAnswers.collectAsStateWithLifecycle()
     val display by viewModel.display.collectAsStateWithLifecycle()
+    val buttons = HomeLayout.buttons(display.homeButtons, hasApiKey)
     val view = HomeLayout.view(state, waitingAnswers)
     // Only a finished exchange can be cleared; one in progress or a tool question stays.
     val canClear = state.phase == TalkPhase.IDLE && state.approval == null && state != TalkState()
@@ -91,14 +96,18 @@ fun TalkScreen(onOpen: (HomeButton) -> Unit, viewModel: TalkViewModel = viewMode
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ModeChip(dial, onNext = { viewModel.turnDial(+1) }, modifier = Modifier.weight(1f))
+                if (hasApiKey) {
+                    ModeChip(dial, onNext = { viewModel.turnDial(+1) }, modifier = Modifier.weight(1f))
+                } else {
+                    Text("Companion", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                }
                 if (view == HomeView.MESSAGES) {
-                    HomeMenu(display.homeButtons, onOpen, canClear = canClear, onClear = viewModel::dismiss)
+                    HomeMenu(buttons, onOpen, canClear = canClear, onClear = viewModel::dismiss)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    statusText(state.phase, model),
+                    statusText(state.phase, model, hasApiKey),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
@@ -108,7 +117,7 @@ fun TalkScreen(onOpen: (HomeButton) -> Unit, viewModel: TalkViewModel = viewMode
             when (view) {
                 HomeView.BUTTONS -> {
                     HomeGrid(
-                        buttons = display.homeButtons,
+                        buttons = buttons,
                         columns = display.homeColumns,
                         onOpen = onOpen,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -127,9 +136,9 @@ fun TalkScreen(onOpen: (HomeButton) -> Unit, viewModel: TalkViewModel = viewMode
                     )
             }
 
-            HoldToTalk(onDown = viewModel::pressPtt, onUp = viewModel::releasePtt)
+            if (hasApiKey) HoldToTalk(onDown = viewModel::pressPtt, onUp = viewModel::releasePtt)
         }
-        ModeFlash(dial)
+        if (hasApiKey) ModeFlash(dial)
     }
 }
 
@@ -370,20 +379,21 @@ private fun HoldToTalk(onDown: () -> Unit, onUp: () -> Unit) {
     }
 }
 
-private fun statusText(phase: TalkPhase, model: SpeechModelState): String = when (phase) {
+private fun statusText(phase: TalkPhase, model: SpeechModelState, hasApiKey: Boolean): String = when (phase) {
     TalkPhase.LISTENING -> "Listening…"
     TalkPhase.THINKING -> "Thinking…"
     TalkPhase.ANSWERING, TalkPhase.SPEAKING -> "Claude"
     TalkPhase.CONFIRMING -> "Needs your OK"
-    TalkPhase.IDLE -> idleText(model)
+    TalkPhase.IDLE -> idleText(model, hasApiKey)
 }
 
-private fun idleText(model: SpeechModelState): String = when (model) {
+private fun idleText(model: SpeechModelState, hasApiKey: Boolean): String = when (model) {
     is SpeechModelState.Downloading -> "Downloading speech model" + (model.percent?.let { " $it%" } ?: "…")
     SpeechModelState.Installing -> "Installing speech model…"
     is SpeechModelState.Failed -> "Speech model unavailable"
     SpeechModelState.WaitingForWifi -> "Speech model downloads on Wi-Fi"
-    SpeechModelState.Missing, SpeechModelState.NotRequired, is SpeechModelState.Ready -> "Hold PTT and speak"
+    SpeechModelState.Missing, SpeechModelState.NotRequired, is SpeechModelState.Ready ->
+        if (hasApiKey) "Hold PTT and speak" else "Double-press PTT for Duet"
 }
 
 /** Short, glanceable error text for the small screen (ARD §7). */

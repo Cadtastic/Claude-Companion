@@ -62,4 +62,15 @@ class HomeLayoutTest {
         assertEquals(HomeButton.DUET, HomeButton.fromId(" Duet "))
         assertNull(HomeButton.fromId("browser"))
     }
+
+    @Test
+    fun `without an api key only the buttons that need one are hidden`() {
+        val configured = DisplaySettings().homeButtons
+
+        assertEquals(configured, HomeLayout.buttons(configured, hasApiKey = true))
+        assertEquals(
+            listOf(HomeButton.NOTE, HomeButton.DUET, HomeButton.DEV, HomeButton.SETTINGS),
+            HomeLayout.buttons(configured, hasApiKey = false),
+        )
+    }
 }

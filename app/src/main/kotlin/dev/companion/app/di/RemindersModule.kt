@@ -10,6 +10,7 @@ import dagger.hilt.components.SingletonComponent
 import dev.companion.data.android.reminders.ReminderStorage
 import dev.companion.data.reminders.ClaudeReminderInterpreter
 import dev.companion.domain.hardware.SimulatedButtonSource
+import dev.companion.domain.port.ApiKeyStatus
 import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.LlmGateway
 import dev.companion.domain.port.LocationReminderStore
@@ -88,7 +89,8 @@ object RemindersModule {
         store: LocationReminderStore,
         location: LocationSource,
         settings: SettingsRepository,
-    ): RemindersViewModel = RemindersViewModel(hardware, store, location, simulated) { scope ->
+        apiKey: ApiKeyStatus,
+    ): RemindersViewModel = RemindersViewModel(hardware, store, location, simulated, apiKey) { scope ->
         ReminderVoice(Dictation(speechToText), interpreter, handle, store, settings, scope)
     }
 }

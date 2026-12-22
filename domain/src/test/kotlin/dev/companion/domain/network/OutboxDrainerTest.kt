@@ -397,4 +397,19 @@ class OutboxDrainerTest {
         assertEquals(50L, OutboxDrainer.backoff(10, 50, 4))
         assertEquals(50L, OutboxDrainer.backoff(10, 50, 99))
     }
+
+    @Test
+    fun `without an api key a note is delivered as it is, even behind a question`() = runTest {
+        llm.script = listOf(ChatDelta.Failed(LlmError.MissingApiKey))
+        organizer.result = OrganizeResult.Failed(OrganizeFailure.Llm(LlmError.MissingApiKey))
+        outbox.add(question())
+        outbox.add(retry())
+
+        assertEquals(OutboxDrainer.Pass.STALLED, drainer.drainOnce())
+
+        assertEquals(listOf(note), webhook.delivered)
+        val waiting = outbox.entries.value.single()
+        assertEquals("q1", waiting.id)
+        assertEquals(0, waiting.attempts)
+    }
 }

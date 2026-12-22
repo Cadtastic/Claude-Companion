@@ -46,7 +46,7 @@ import dev.companion.feature.dock.DockScreen
 import dev.companion.feature.duet.DuetPagerScreen
 import kotlinx.coroutines.flow.Flow
 
-/** Root of the launcher UI: first-run API key setup, then the walkie-talkie screen and feature cards. */
+/** Root of the launcher UI: first-run setup of the optional API key, then the walkie-talkie screen and feature cards. */
 @Composable
 fun CompanionApp(viewModel: AppViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -54,12 +54,13 @@ fun CompanionApp(viewModel: AppViewModel = viewModel()) {
     CompanionTheme(textScale = textScale) {
         Surface(modifier = Modifier.fillMaxSize()) {
             if (PanicOverlay()) return@Surface
-            when (state) {
+            when (val current = state) {
                 AppViewModel.State.Loading ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                AppViewModel.State.NeedsApiKey -> ApiKeyScreen(onSaved = viewModel::refresh)
-                AppViewModel.State.Ready ->
-                    ReadyScreens(pickUps = viewModel.pickUps, onReplaceKey = viewModel::forgetKey)
+                // Nothing to do when done: the stored choice moves the state on.
+                AppViewModel.State.Setup -> ApiKeyScreen(hasApiKey = false, onDone = {}, onBack = null)
+                is AppViewModel.State.Ready ->
+                    ReadyScreens(hasApiKey = current.hasApiKey, pickUps = viewModel.pickUps)
             }
         }
     }
@@ -84,6 +85,7 @@ private enum class Screen {
     RoomCheck,
     Trackers,
     PanicSetup,
+    ApiKey,
 }
 
 /**
@@ -108,16 +110,19 @@ private val STAY_ON_PICK_UP =
         Screen.RoomCheck,
         Screen.Trackers,
         Screen.PanicSetup,
+        Screen.ApiKey,
     )
 
 // The walkie-talkie screen is home (a button grid when idle); Back returns to it.
 @Composable
-private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
+private fun ReadyScreens(hasApiKey: Boolean, pickUps: Flow<Unit>) {
     var screen by rememberSaveable { mutableStateOf(Screen.Talk) }
     // Where the Duet pager returns to: the dock opens it too.
     var pagerReturn by rememberSaveable { mutableStateOf(Screen.Talk) }
     // Where dev pager setup returns to: the pager or the debug screen.
     var devSetupReturn by rememberSaveable { mutableStateOf(Screen.DevPager) }
+    // Where the API key page returns to: settings or the debug screen.
+    var keyReturn by rememberSaveable { mutableStateOf(Screen.Settings) }
     // The dock was opened by plugging in, so unplugging may close it again.
     var dockedByCharger by rememberSaveable { mutableStateOf(false) }
     DockOnCharge(
@@ -149,6 +154,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
     when (screen) {
         Screen.Talk ->
             TalkScreen(
+                hasApiKey = hasApiKey,
                 onOpen = { button ->
                     when (button) {
                         HomeButton.LOOK -> screen = Screen.Look
@@ -169,6 +175,7 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
         Screen.Settings -> {
             BackHandler { screen = Screen.Talk }
             SettingsScreen(
+                hasApiKey = hasApiKey,
                 onBack = { screen = Screen.Talk },
                 onOpenDebug = { screen = Screen.Debug },
                 onOpenReminders = { screen = Screen.Reminders },
@@ -179,12 +186,19 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                 onOpenCameraReport = { screen = Screen.CameraReport },
                 onOpenRoomCheck = { screen = Screen.RoomCheck },
                 onOpenPanic = { screen = Screen.PanicSetup },
+                onOpenApiKey = {
+                    keyReturn = Screen.Settings
+                    screen = Screen.ApiKey
+                },
             )
         }
         Screen.Debug -> {
             BackHandler { screen = Screen.Talk }
             DebugScreen(
-                onReplaceKey = onReplaceKey,
+                onOpenApiKey = {
+                    keyReturn = Screen.Debug
+                    screen = Screen.ApiKey
+                },
                 onOpenDuetPager = {
                     pagerReturn = Screen.Talk
                     screen = Screen.DuetPager
@@ -199,6 +213,14 @@ private fun ReadyScreens(pickUps: Flow<Unit>, onReplaceKey: () -> Unit) {
                     devSetupReturn = Screen.Debug
                     screen = Screen.DevPagerSetup
                 },
+            )
+        }
+        Screen.ApiKey -> {
+            BackHandler { screen = keyReturn }
+            ApiKeyScreen(
+                hasApiKey = hasApiKey,
+                onDone = { screen = keyReturn },
+                onBack = { screen = keyReturn },
             )
         }
         // The Duet pager has its own back handling.

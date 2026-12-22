@@ -41,7 +41,7 @@ flowchart TD
 | `harden` | Applies the settings in `hardening.settings`, private DNS, Bluetooth off, disables listed packages | Give a private DNS host name, or skip |
 | `apps` | Installs the verified APKs and the launcher, makes the launcher the home screen | Install Sunup and a text-to-speech engine from F-Droid; sign in to Duet in IronFox |
 | `keycodes` | Records 20 seconds of `getevent -lt` to `keycodes.txt` | Press the button and the wheel |
-| `finish` | Turns wireless debugging off if you agree | Set a passphrase, enter your API key, the rest of the checklist |
+| `finish` | Turns wireless debugging off if you agree | Set a passphrase, enter an API key or skip it, the rest of the checklist |
 
 It never does these, by design: the community unlock route, setting your
 lock-screen passphrase (it would pass through the command line), entering

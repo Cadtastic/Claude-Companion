@@ -4,6 +4,11 @@ Feature catalogue with behaviour, acceptance criteria and open questions.
 IDs match the [PRD](prd.md). Priorities: P0 = v1, P1 = v2 first wave,
 P2 = v2 second wave, P3 = v3 privacy and safety (see [roadmap](roadmap.md)).
 
+The Claude API key is optional. Without one, features that only work by asking
+Claude are hidden and the rest keep the parts that don't need it; the table in
+[ADR-0030](adr/0030-optional-api-key.md) lists each. Double PTT opens the Duet
+pager either way.
+
 ## F1. Walkie-talkie Claude (P0)
 
 Hold PTT, speak, release. The answer streams on screen and is spoken aloud.

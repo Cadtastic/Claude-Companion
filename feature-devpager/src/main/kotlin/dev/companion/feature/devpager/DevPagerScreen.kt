@@ -109,12 +109,12 @@ fun DevPagerScreen(onExit: () -> Unit, onOpenSetup: () -> Unit, viewModel: DevPa
             Text("The browser is not installed.", color = MaterialTheme.colorScheme.error)
         }
         if (state.cards.isNotEmpty()) {
-            HoldToAsk(onDown = viewModel::pressPtt, onUp = viewModel::releasePtt)
+            if (state.canAsk) HoldToAsk(onDown = viewModel::pressPtt, onUp = viewModel::releasePtt)
             Text(
-                if (state.ask is AskState.Idle) {
-                    "Wheel: cards · Hold PTT: ask Claude · Press: exit"
-                } else {
-                    "Wheel: scroll · Press: close"
+                when {
+                    state.ask !is AskState.Idle -> "Wheel: scroll · Press: close"
+                    state.canAsk -> "Wheel: cards · Hold PTT: ask Claude · Press: exit"
+                    else -> "Wheel: cards · Press: exit"
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

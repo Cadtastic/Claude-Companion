@@ -13,9 +13,11 @@ import dev.companion.domain.model.PullRequest
 import dev.companion.domain.model.RepoRef
 import dev.companion.domain.model.SpeechError
 import dev.companion.domain.model.StopReason
+import dev.companion.domain.port.ApiKeyStatus
 import dev.companion.domain.port.CodeHost
 import dev.companion.domain.port.LinkOpener
 import dev.companion.domain.port.SettingsRepository
+import dev.companion.domain.port.hasKey
 import dev.companion.domain.speech.Dictation
 import dev.companion.domain.speech.DictationResult
 import kotlinx.coroutines.CancellationException
@@ -62,6 +64,7 @@ public class DevPager(
     private val dictation: Dictation,
     private val askAboutCheck: AskAboutCheck,
     private val links: LinkOpener,
+    private val apiKey: ApiKeyStatus,
     private val clock: () -> Instant,
 ) {
     private val mutableState = MutableStateFlow(DevPagerState())
@@ -91,6 +94,7 @@ public class DevPager(
         // A touch refresh from an earlier visit must not cause a second fetch now.
         while (refreshRequests.tryReceive().isSuccess) Unit
         try {
+            launch { apiKey.hasKey.collect { hasKey -> mutableState.update { it.copy(canAsk = hasKey) } } }
             launch {
                 settings.settings
                     .map { it.devPager }
@@ -197,6 +201,7 @@ public class DevPager(
     /** PTT down: listen for a question about the focused card. A new press replaces any earlier question. */
     private fun startAsk() {
         val runScope = scope ?: return
+        if (!mutableState.value.canAsk) return
         val card = mutableState.value.focusedCard ?: return
         release?.complete(Unit)
         askJob?.cancel()

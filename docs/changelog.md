@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The Claude API key is optional (ADR-0030). First-run setup offers
+  **Continue without a key**, and **⚙ Settings › Claude API key** adds,
+  replaces or removes one later. Without a key, hold-to-talk, modes, Look,
+  tools and camera reports are hidden; notes, the dev pager, the dock and the
+  room check keep the parts that don't need Claude. Double PTT opens the Duet
+  pager either way.
 - Duet opens in a panel: the Duet page now shows claude.ai/duet as an
   IronFox Custom Tab over Companion instead of switching to the full
   browser. IronFox keeps the sign-in, push alerts and site isolation, and

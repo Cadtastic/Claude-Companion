@@ -8,9 +8,11 @@ import dev.companion.domain.model.ButtonInput
 import dev.companion.domain.model.HardwareEvent
 import dev.companion.domain.model.LocationStatus
 import dev.companion.domain.model.ReminderVoiceState
+import dev.companion.domain.port.ApiKeyStatus
 import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.LocationReminderStore
 import dev.companion.domain.port.LocationSource
+import dev.companion.domain.port.hasKey
 import dev.companion.domain.reminders.ReminderBook
 import dev.companion.domain.reminders.ReminderVoice
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +43,7 @@ class RemindersViewModel(
     private val store: LocationReminderStore,
     private val location: LocationSource,
     private val simulator: SimulatedButtonSource,
+    apiKey: ApiKeyStatus,
     reminderVoice: (CoroutineScope) -> ReminderVoice,
 ) : ViewModel() {
     private val voice = reminderVoice(viewModelScope)
@@ -49,6 +52,9 @@ class RemindersViewModel(
 
     val book: StateFlow<ReminderBook> =
         store.book.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ReminderBook())
+
+    /** Claude reads spoken requests, so without an API key (ADR-0030) the list can only be viewed and deleted. */
+    val canTalk: StateFlow<Boolean> = apiKey.hasKey.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     private val mutableStatus = MutableStateFlow(location.status())
 
@@ -100,7 +106,7 @@ class RemindersViewModel(
 
     private fun onHardwareEvent(event: HardwareEvent) {
         when (event) {
-            HardwareEvent.PttDown -> voice.pttDown()
+            HardwareEvent.PttDown -> if (canTalk.value) voice.pttDown()
             HardwareEvent.PttUp -> voice.pttUp()
             HardwareEvent.WheelUp -> mutableScroll.tryEmit(-1)
             HardwareEvent.WheelDown -> mutableScroll.tryEmit(+1)

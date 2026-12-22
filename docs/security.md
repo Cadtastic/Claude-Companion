@@ -196,8 +196,8 @@ debugging) and lists the rest for you to do by hand.
 
 ### Claude credentials
 
-- [ ] Use an API key dedicated to this device, in its own Anthropic Console
-      workspace with a monthly spend limit. Revoke it in the Console if the R1
+- [ ] The API key is optional. If you use one, dedicate it to this device, in
+      its own Anthropic Console workspace with a monthly spend limit. Revoke it in the Console if the R1
       is lost. The launcher stores it with the Android Keystore
       ([ARD](ard.md#7-cross-cutting-concerns)).
 - [ ] Protect the email or single sign-on account you use to sign in to

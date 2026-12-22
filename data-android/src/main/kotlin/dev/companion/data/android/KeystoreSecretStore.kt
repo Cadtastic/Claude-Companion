@@ -2,14 +2,22 @@ package dev.companion.data.android
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.companion.domain.port.ApiKeyState
 import dev.companion.domain.port.SecretStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.security.GeneralSecurityException
 
 /**
@@ -25,6 +33,26 @@ class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : Secre
     // Serialises Keystore access so two first-time callers cannot generate two different keys.
     private val keystoreLock = Mutex()
     private val sealer = KeystoreStringSealer(KEY_ALIAS)
+
+    // Tells whether ciphertext is stored, not whether it still decrypts: apiKey() drops it when it doesn't.
+    // A failed read means "undecided" for now and is retried, so a passing error doesn't end the flow.
+    override val keyState: Flow<ApiKeyState> =
+        dataStore.data
+            .map { stored ->
+                when {
+                    stored[API_KEY] != null -> ApiKeyState.SAVED
+                    stored[SKIPPED] == true -> ApiKeyState.SKIPPED
+                    else -> ApiKeyState.UNDECIDED
+                }
+            }.retryWhen { e, _ ->
+                if (e is IOException) {
+                    emit(ApiKeyState.UNDECIDED)
+                    delay(READ_RETRY_MS)
+                    true
+                } else {
+                    false
+                }
+            }.distinctUntilChanged()
 
     override suspend fun apiKey(): String? {
         val stored = dataStore.data.first()[API_KEY] ?: return null
@@ -49,11 +77,25 @@ class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : Secre
     override suspend fun setApiKey(value: String) {
         require(value.isNotBlank()) { "API key must not be blank" }
         val encrypted = keystoreLock.withLock { withContext(Dispatchers.IO) { encrypt(value.trim()) } }
-        dataStore.edit { it[API_KEY] = encrypted }
+        dataStore.edit {
+            it[API_KEY] = encrypted
+            it.remove(SKIPPED)
+        }
     }
 
+    override suspend fun skipApiKey() {
+        dataStore.edit {
+            it.remove(API_KEY)
+            it[SKIPPED] = true
+        }
+    }
+
+    // The choice goes too, so a wipe on duress always ends on the first-run screen (ADR-0023).
     override suspend fun clearApiKey() {
-        dataStore.edit { it.remove(API_KEY) }
+        dataStore.edit {
+            it.remove(API_KEY)
+            it.remove(SKIPPED)
+        }
     }
 
     private fun encrypt(plain: String): String = sealer.seal(plain)
@@ -62,6 +104,8 @@ class KeystoreSecretStore(private val dataStore: DataStore<Preferences>) : Secre
 
     private companion object {
         const val KEY_ALIAS = "companion_api_key"
+        const val READ_RETRY_MS = 1_000L
         val API_KEY = stringPreferencesKey("anthropic_api_key_encrypted")
+        val SKIPPED = booleanPreferencesKey("anthropic_api_key_skipped")
     }
 }

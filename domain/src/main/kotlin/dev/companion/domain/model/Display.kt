@@ -51,8 +51,12 @@ public data class DisplaySettings(
 }
 
 /** A button on the home screen, named in config by [id]. */
-public enum class HomeButton(public val id: String) {
-    LOOK("look"),
+public enum class HomeButton(
+    public val id: String,
+    /** Does nothing without a Claude API key, so it is hidden until there is one (ADR-0030). */
+    public val needsApiKey: Boolean = false,
+) {
+    LOOK("look", needsApiKey = true),
     NOTE("note"),
     DUET("duet"),
     DEV("dev"),

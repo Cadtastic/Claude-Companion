@@ -4,6 +4,7 @@ import dev.companion.domain.capture.LocalListSink
 import dev.companion.domain.capture.VoiceCapture
 import dev.companion.domain.fake.FakeCaptureOrganizer
 import dev.companion.domain.fake.FakeHardwareInput
+import dev.companion.domain.fake.FakeSecretStore
 import dev.companion.domain.fake.FakeSettingsRepository
 import dev.companion.domain.fake.FakeSpeechToText
 import dev.companion.domain.fake.InMemoryCaptureInbox
@@ -38,7 +39,15 @@ class CaptureViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         viewModel =
             CaptureViewModel(hardware, inbox, SimulatedButtonSource { 0L }) { scope ->
-                VoiceCapture(Dictation(stt), organizer, listOf(LocalListSink(inbox, settings)), inbox, settings, scope)
+                VoiceCapture(
+                    Dictation(stt),
+                    organizer,
+                    listOf(LocalListSink(inbox, settings)),
+                    inbox,
+                    settings,
+                    FakeSecretStore("test-key"),
+                    scope,
+                )
             }
     }
 

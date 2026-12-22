@@ -24,10 +24,14 @@ public interface SettingsRepository {
 }
 
 /** Device-local secret storage. Values never leave the device. */
-public interface SecretStore {
+public interface SecretStore : ApiKeyStatus {
     public suspend fun apiKey(): String?
 
     public suspend fun setApiKey(value: String)
 
+    /** Uses the launcher without a key: removes any stored key and remembers the choice (ADR-0030). */
+    public suspend fun skipApiKey()
+
+    /** Forgets the key and any choice to go without one, so first-run setup asks again. */
     public suspend fun clearApiKey()
 }

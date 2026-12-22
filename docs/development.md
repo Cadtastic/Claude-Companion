@@ -58,7 +58,7 @@ flowchart LR
 | `:feature-dock` | Android library | Desk dock (F6) screen and ViewModel ([dock.md](dock.md)). |
 | `:feature-devpager` | Android library | Dev pager (F8) screen and ViewModel ([dev-pager.md](dev-pager.md)). |
 | `:feature-camerareport` | Android library | Report a camera (F15) screen and ViewModel ([camera-report.md](camera-report.md)). |
-| `:app` | Android app | HOME activity, Hilt wiring, first-run key setup, walkie-talkie screen with the mode dial, settings screen, debug screen, navigation. |
+| `:app` | Android app | HOME activity, Hilt wiring, optional first-run key setup, walkie-talkie screen with the mode dial, settings screen, debug screen, navigation. |
 
 Features arrive as `:feature-*` modules that depend on `:domain` only.
 `:app` builds their ViewModels from the Hilt graph and passes in any
@@ -68,7 +68,10 @@ platform UI they need, such as the camera viewfinder (ADR-0010).
 
 1. Install the debug APK and press Home; choose **Companion** as the default
    launcher.
-2. Enter your API key. Typing on the R1 is fiddly, so you can tap the field
+2. Enter your API key, or tap **Continue without a key** to use the launcher
+   without Talk, Look and the other features that ask Claude
+   ([ADR-0030](adr/0030-optional-api-key.md)); you can add one later under
+   **⚙ Settings › Claude API key**. Typing on the R1 is fiddly, so you can tap the field
    and send it from a computer. Read it into a variable first so it doesn't
    land in your shell history:
 
@@ -79,7 +82,7 @@ platform UI they need, such as the camera viewfinder (ADR-0010).
    The key is encrypted with the Android Keystore and never leaves the device.
 3. The walkie-talkie screen opens. Allow microphone access when asked. The
    speech model (about 40 MB) downloads in the background the first time;
-   the status line shows progress. Then hold PTT (or the on-screen **Hold to
+   the status line shows progress. With a key, hold PTT (or the on-screen **Hold to
    talk** pad), speak, and release. Answers are read aloud once a
    text-to-speech engine is installed (see
    [configuration.md](configuration.md#speech)). Double-press PTT or tap

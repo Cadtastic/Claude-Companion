@@ -171,7 +171,9 @@ public class OutboxDrainer(
                     } else {
                         outbox.update(latest.copy(attempts = attempts))
                     }
-                    if (entry.payload is OutboxPayload.Question) return Pass.STALLED
+                    // Without an API key no question can be asked, but captures behind it can still go out.
+                    val holdsUpOthers = entry.payload is OutboxPayload.Question
+                    if (holdsUpOthers && result.error != LlmError.MissingApiKey) return Pass.STALLED
                     stalled = true
                 }
             }
@@ -291,12 +293,12 @@ public class OutboxDrainer(
                 when (val reason = result.reason) {
                     is OrganizeFailure.Llm ->
                         when (reason.error) {
-                            LlmError.Network, LlmError.MissingApiKey, LlmError.Unauthorized ->
+                            LlmError.Network, LlmError.Unauthorized ->
                                 Reorganized.Retry(Result.Retry(counts = false, error = reason.error))
                             LlmError.RateLimited, LlmError.Overloaded, is LlmError.Unknown ->
                                 Reorganized.Retry(Result.Retry(counts = true, error = reason.error))
-                            // Claude can't take this transcript: keep the note as it is and deliver it.
-                            is LlmError.InvalidRequest -> Reorganized.Finished(capture)
+                            // No key (ADR-0030), or Claude can't take this transcript: deliver the note as it is.
+                            LlmError.MissingApiKey, is LlmError.InvalidRequest -> Reorganized.Finished(capture)
                         }
                     // Claude answered but couldn't organise it: the note stays a note.
                     is OrganizeFailure.Refused, OrganizeFailure.Unreadable -> Reorganized.Finished(capture)

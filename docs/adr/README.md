@@ -36,3 +36,4 @@ supersedes the old one.
 | [0027](0027-plate-reader-camera-alerts.md) | Plate-reader camera alerts from OpenStreetMap, cached on the device | Accepted |
 | [0028](0028-home-button-grid-and-hidden-system-bars.md) | A home button grid that folds away, and hidden system bars | Accepted |
 | [0029](0029-duet-in-a-custom-tab.md) | Open Duet in a Custom Tab of the hardened browser, not a WebView | Accepted |
+| [0030](0030-optional-api-key.md) | The Claude API key is optional | Accepted |

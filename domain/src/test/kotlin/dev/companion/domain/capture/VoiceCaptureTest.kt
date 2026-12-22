@@ -3,6 +3,7 @@ package dev.companion.domain.capture
 import dev.companion.domain.fake.FakeCaptureOrganizer
 import dev.companion.domain.fake.FakeCaptureSink
 import dev.companion.domain.fake.FakeConnectivityMonitor
+import dev.companion.domain.fake.FakeSecretStore
 import dev.companion.domain.fake.FakeSettingsRepository
 import dev.companion.domain.fake.FakeSpeechToText
 import dev.companion.domain.fake.InMemoryCaptureInbox
@@ -55,6 +56,7 @@ class VoiceCaptureTest {
             ),
         )
     private val inbox = InMemoryCaptureInbox()
+    private val secrets = FakeSecretStore("test-key")
     private val webhook = FakeCaptureSink(SinkType.WEBHOOK)
     private val settings = FakeSettingsRepository(testSettings(capture = CaptureSettings(modeId = "deep")))
 
@@ -71,6 +73,7 @@ class VoiceCaptureTest {
         sinks = sinks,
         inbox = inbox,
         settings = settings,
+        apiKey = secrets,
         scope = CoroutineScope(StandardTestDispatcher(testScheduler)),
         clock = { 1_000L },
         newId = { "capture-1" },
@@ -151,6 +154,7 @@ class VoiceCaptureTest {
                 listOf(LocalListSink(inbox, settings)),
                 inbox,
                 settings,
+                secrets,
                 CoroutineScope(StandardTestDispatcher(testScheduler)),
             )
 
@@ -381,6 +385,7 @@ class VoiceCaptureTest {
                 listOf(LocalListSink(inbox, settings)),
                 inbox,
                 settings,
+                secrets,
                 CoroutineScope(StandardTestDispatcher(testScheduler)),
             )
 
@@ -498,5 +503,46 @@ class VoiceCaptureTest {
         assertTrue(title.endsWith("…"))
         assertTrue(title.length <= VoiceCapture.TITLE_LENGTH + 1)
         assertFalse(title.removeSuffix("…").endsWith(" "))
+    }
+
+    @Test
+    fun `without an api key a capture is a plain note and not an error`() = runTest {
+        secrets.skipApiKey()
+        val capture = voiceCapture(queue = queue)
+
+        capture.pttDown()
+        capture.pttUp()
+        advanceUntilIdle()
+
+        assertNull(capture.state.value.error)
+        assertTrue(organizer.calls.isEmpty())
+        val saved = inbox.captures.value.single()
+        assertFalse(saved.structured)
+        assertEquals("buy milk and call the plumber", saved.items.single().details)
+        assertTrue(outbox.entries.value.isEmpty())
+    }
+
+    @Test
+    fun `without an api key an offline note only waits for its webhook`() = runTest {
+        secrets.skipApiKey()
+        monitor.connectivity.value = Connectivity.OFFLINE
+        val local = voiceCapture(queue = queue)
+        local.pttDown()
+        local.pttUp()
+        advanceUntilIdle()
+        assertNull(local.state.value.error)
+        assertTrue(outbox.entries.value.isEmpty(), "there is nothing to organise later")
+
+        sinks(SinkType.LOCAL, SinkType.WEBHOOK)
+        webhook.outcome = SinkOutcome.Failed("offline")
+        val sent = voiceCapture(queue = queue)
+        sent.pttDown()
+        sent.pttUp()
+        advanceUntilIdle()
+
+        assertEquals(CaptureError.Queued, sent.state.value.error)
+        val retry = outbox.entries.value.single().payload as OutboxPayload.CaptureRetry
+        assertFalse(retry.reorganize)
+        assertEquals(listOf(SinkType.WEBHOOK), retry.sinks)
     }
 }

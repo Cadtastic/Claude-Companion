@@ -52,6 +52,7 @@ fun RemindersScreen(viewModel: RemindersViewModel, onRequestLocation: () -> Unit
     val state by viewModel.state.collectAsStateWithLifecycle()
     val book by viewModel.book.collectAsStateWithLifecycle()
     val status by viewModel.locationStatus.collectAsStateWithLifecycle()
+    val canTalk by viewModel.canTalk.collectAsStateWithLifecycle()
     val list = rememberLazyListState()
     val scrollStepPx = with(LocalDensity.current) { SCROLL_STEP.toPx() }
     var confirmClear by remember { mutableStateOf(false) }
@@ -68,7 +69,7 @@ fun RemindersScreen(viewModel: RemindersViewModel, onRequestLocation: () -> Unit
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                state.phase.status(),
+                if (canTalk) state.phase.status() else "New reminders need a Claude API key",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
@@ -143,7 +144,11 @@ fun RemindersScreen(viewModel: RemindersViewModel, onRequestLocation: () -> Unit
             } else {
                 item(key = "empty") {
                     Text(
-                        "No places yet. Go somewhere and say \"remember this place as home\".",
+                        if (canTalk) {
+                            "No places yet. Go somewhere and say \"remember this place as home\"."
+                        } else {
+                            "No places yet. Add a key under Settings › Claude API key to create them by voice."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary,
                     )
@@ -151,7 +156,7 @@ fun RemindersScreen(viewModel: RemindersViewModel, onRequestLocation: () -> Unit
             }
         }
 
-        HoldToTalk(onDown = viewModel::pressPtt, onUp = viewModel::releasePtt)
+        if (canTalk) HoldToTalk(onDown = viewModel::pressPtt, onUp = viewModel::releasePtt)
     }
 }
 

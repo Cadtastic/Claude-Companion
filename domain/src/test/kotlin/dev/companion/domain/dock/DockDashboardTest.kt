@@ -4,6 +4,7 @@ import dev.companion.domain.fake.FakeCalendarSource
 import dev.companion.domain.fake.FakeDuetNotificationCenter
 import dev.companion.domain.fake.FakeLlmGateway
 import dev.companion.domain.fake.FakePowerMonitor
+import dev.companion.domain.fake.FakeSecretStore
 import dev.companion.domain.fake.FakeSettingsRepository
 import dev.companion.domain.fake.testSettings
 import dev.companion.domain.model.BriefSettings
@@ -45,6 +46,7 @@ class DockDashboardTest {
     private val calendar = FakeCalendarSource()
     private val power = FakePowerMonitor()
     private val duet = FakeDuetNotificationCenter()
+    private val secrets = FakeSecretStore("test-key")
     private val llm = FakeLlmGateway(FakeLlmGateway.answer("Standup at nine."))
     private val events = MutableSharedFlow<HardwareEvent>()
     private val commands = mutableListOf<DockCommand>()
@@ -79,6 +81,7 @@ class DockDashboardTest {
                 calendar = calendar,
                 duet = duet,
                 generateBrief = GenerateBrief(llm, settings),
+                apiKey = secrets,
                 clock = { base.plusMillis(testScheduler.currentTime) },
                 zone = { ZoneOffset.UTC },
             )
@@ -260,11 +263,31 @@ class DockDashboardTest {
     }
 
     @Test
+    fun `without an api key there is no brief, until a key is added`() = runTest {
+        secrets.skipApiKey()
+        val dock = start()
+        advanceTimeBy(DockDashboard.CALENDAR_WAIT_MS + 1)
+        click()
+
+        assertEquals(BriefStatus.Off, dock.state.value.brief)
+        assertTrue(llm.requests.isEmpty())
+
+        press(HardwareEvent.PttDown, HardwareEvent.PttUp, HardwareEvent.PttDown, HardwareEvent.DoublePtt)
+        press(HardwareEvent.PttUp)
+        advanceTimeBy(1_000)
+        assertEquals(listOf(DockCommand.OPEN_DUET_PAGER), commands)
+
+        secrets.setApiKey("test-key")
+        runCurrent()
+        assertIs<BriefStatus.Ready>(dock.state.value.brief)
+    }
+
+    @Test
     fun `a ptt press during a brief does not cancel it but queues one more`() = runTest {
         val slow = SlowLlm()
         val settings = settings()
         val dashboard =
-            DockDashboard(settings, power, calendar, duet, GenerateBrief(slow, settings), {
+            DockDashboard(settings, power, calendar, duet, GenerateBrief(slow, settings), secrets, {
                 base.plusMillis(testScheduler.currentTime)
             }, { ZoneOffset.UTC })
         backgroundScope.launch { dashboard.run(events) }

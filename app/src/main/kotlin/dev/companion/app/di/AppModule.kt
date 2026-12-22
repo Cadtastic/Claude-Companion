@@ -53,6 +53,7 @@ import dev.companion.domain.network.NetworkPolicy
 import dev.companion.domain.network.OfflineQueue
 import dev.companion.domain.network.OutboxDrainer
 import dev.companion.domain.port.Accelerometer
+import dev.companion.domain.port.ApiKeyStatus
 import dev.companion.domain.port.BatterySaver
 import dev.companion.domain.port.CalendarAccountStore
 import dev.companion.domain.port.CalendarSource
@@ -201,6 +202,10 @@ object AppModule {
     @Provides
     @Singleton
     fun secretStore(@ApplicationContext context: Context): SecretStore = KeystoreSecretStore(context.secretsDataStore)
+
+    // Features only learn whether there is a key (ADR-0030); the key itself stays with SecretStore.
+    @Provides
+    fun apiKeyStatus(secrets: SecretStore): ApiKeyStatus = secrets
 
     @Provides
     @Singleton
@@ -493,6 +498,7 @@ object AppModule {
         destinations: CaptureDestinationStore,
         settings: SettingsRepository,
         queue: OfflineQueue,
+        apiKey: ApiKeyStatus,
     ): CaptureViewModel = CaptureViewModel(hardware, inbox, simulated) { scope ->
         VoiceCapture(
             dictation = Dictation(speechToText),
@@ -505,6 +511,7 @@ object AppModule {
             ),
             inbox = inbox,
             settings = settings,
+            apiKey = apiKey,
             scope = scope,
             queue = queue,
         )
@@ -549,7 +556,8 @@ object AppModule {
         calendar: CalendarSource,
         duet: DuetNotificationCenter,
         generateBrief: GenerateBrief,
-    ): DockDashboard = DockDashboard(settings, power, calendar, duet, generateBrief, clock = Instant::now)
+        apiKey: ApiKeyStatus,
+    ): DockDashboard = DockDashboard(settings, power, calendar, duet, generateBrief, apiKey, clock = Instant::now)
 
     // Dev pager (F8, ADR-0015).
     @Provides
@@ -578,5 +586,7 @@ object AppModule {
         speechToText: SpeechToText,
         askAboutCheck: AskAboutCheck,
         links: LinkOpener,
-    ): DevPager = DevPager(settings, codeHost, Dictation(speechToText), askAboutCheck, links, clock = Instant::now)
+        apiKey: ApiKeyStatus,
+    ): DevPager =
+        DevPager(settings, codeHost, Dictation(speechToText), askAboutCheck, links, apiKey, clock = Instant::now)
 }

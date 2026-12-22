@@ -41,7 +41,7 @@ import dev.companion.domain.model.ButtonInput
  */
 @Composable
 fun DebugScreen(
-    onReplaceKey: () -> Unit,
+    onOpenApiKey: () -> Unit,
     onOpenDuetPager: () -> Unit,
     onOpenLook: () -> Unit,
     onOpenDock: () -> Unit,
@@ -113,7 +113,7 @@ fun DebugScreen(
             OutlinedButton(onClick = viewModel::pingClaude, enabled = !claude.running) { Text("Ping") }
             if (claude.text.isNotEmpty()) Text(claude.text, style = MaterialTheme.typography.bodySmall)
             claude.status?.let { Mono(it) }
-            TextButton(onClick = onReplaceKey) { Text("Replace API key") }
+            TextButton(onClick = onOpenApiKey) { Text("API key") }
         }
 
         settings?.let { current ->

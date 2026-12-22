@@ -38,10 +38,11 @@ import dev.companion.domain.model.HistorySettings
 /**
  * Minimal on-device settings: pick a mode by touch (the wheel does the same on
  * the walkie-talkie screen), set the launcher's text size, clear conversation
- * history and reach the tools setup. Everything else is configuration (docs/configuration.md).
+ * history, manage the optional API key and reach the tools setup. Everything else is configuration (docs/configuration.md).
  */
 @Composable
 fun SettingsScreen(
+    hasApiKey: Boolean,
     onBack: () -> Unit,
     onOpenDebug: () -> Unit,
     onOpenReminders: () -> Unit,
@@ -52,6 +53,7 @@ fun SettingsScreen(
     onOpenCameraReport: () -> Unit,
     onOpenRoomCheck: () -> Unit,
     onOpenPanic: () -> Unit,
+    onOpenApiKey: () -> Unit,
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val dial by viewModel.dial.collectAsStateWithLifecycle()
@@ -75,8 +77,23 @@ fun SettingsScreen(
             Text("Settings", style = MaterialTheme.typography.titleSmall)
         }
 
-        Section("Mode") {
-            dial?.let { ModeList(it, onSelect = viewModel::selectMode) } ?: Text("Loading…")
+        // Modes, tools and camera reports only do something with a key (ADR-0030).
+        if (hasApiKey) {
+            Section("Mode") {
+                dial?.let { ModeList(it, onSelect = viewModel::selectMode) } ?: Text("Loading…")
+            }
+        }
+
+        Section("Claude API key") {
+            Text(
+                if (hasApiKey) {
+                    "Saved on this device."
+                } else {
+                    "Not set. Add one for Talk, Look and other features that ask Claude. Duet works without it."
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = onOpenApiKey) { Text(if (hasApiKey) "Replace or remove key" else "Add a key") }
         }
 
         Section("Text size") {
@@ -135,20 +152,22 @@ fun SettingsScreen(
             TextButton(onClick = onOpenPanic) { Text("Set up panic button") }
         }
 
-        Section("Your tools") {
-            Text(
-                "Let Claude use your own MCP servers, such as home automation.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            TextButton(onClick = onOpenTools) { Text("Set up tools") }
-        }
+        if (hasApiKey) {
+            Section("Your tools") {
+                Text(
+                    "Let Claude use your own MCP servers, such as home automation.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = onOpenTools) { Text("Set up tools") }
+            }
 
-        Section("Report a camera") {
-            Text(
-                "Photograph a surveillance camera or plate reader and add it to OpenStreetMap as a public note.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            TextButton(onClick = onOpenCameraReport) { Text("Report a camera") }
+            Section("Report a camera") {
+                Text(
+                    "Photograph a surveillance camera or plate reader and add it to OpenStreetMap as a public note.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = onOpenCameraReport) { Text("Report a camera") }
+            }
         }
 
         Section("Developer") {

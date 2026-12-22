@@ -20,6 +20,7 @@ import dev.companion.domain.model.Mode
 import dev.companion.domain.model.NetworkSettings
 import dev.companion.domain.model.NotificationAccess
 import dev.companion.domain.model.ToolSettings
+import dev.companion.domain.port.ApiKeyState
 import dev.companion.domain.port.ConversationRepository
 import dev.companion.domain.port.DuetBridge
 import dev.companion.domain.port.DuetNotificationCenter
@@ -53,15 +54,26 @@ class FakeSettingsRepository(initial: CompanionSettings = testSettings()) : Sett
     override val settings: MutableStateFlow<CompanionSettings> = MutableStateFlow(initial)
 }
 
+/** In-memory [SecretStore]; also the [dev.companion.domain.port.ApiKeyStatus] that features take. */
 class FakeSecretStore(private var key: String? = null) : SecretStore {
+    override val keyState: MutableStateFlow<ApiKeyState> =
+        MutableStateFlow(if (key == null) ApiKeyState.UNDECIDED else ApiKeyState.SAVED)
+
     override suspend fun apiKey(): String? = key
 
     override suspend fun setApiKey(value: String) {
         key = value
+        keyState.value = ApiKeyState.SAVED
+    }
+
+    override suspend fun skipApiKey() {
+        key = null
+        keyState.value = ApiKeyState.SKIPPED
     }
 
     override suspend fun clearApiKey() {
         key = null
+        keyState.value = ApiKeyState.UNDECIDED
     }
 }
 

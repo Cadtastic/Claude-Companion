@@ -7,29 +7,37 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.companion.domain.display.TextSize
 import dev.companion.domain.model.DisplaySettings
 import dev.companion.domain.motion.MotionGestures
+import dev.companion.domain.port.ApiKeyState
 import dev.companion.domain.port.SecretStore
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.io.IOException
 import java.security.ProviderException
 import javax.inject.Inject
 
 private const val TAG = "Companion"
 
-/** Decides between first-run setup and the main screen. */
+/** Decides between first-run setup and the main screen, and follows the API key as it is added or removed. */
 @HiltViewModel
 class AppViewModel
 @Inject
 constructor(private val secrets: SecretStore, gestures: MotionGestures, textSize: TextSize) :
     ViewModel() {
-    enum class State { Loading, NeedsApiKey, Ready }
+    sealed interface State {
+        data object Loading : State
+
+        /** First run: add an API key, or choose to go without one. */
+        data object Setup : State
+
+        /** The launcher itself. Without a key, what needs Claude's API is hidden (ADR-0030). */
+        data class Ready(val hasApiKey: Boolean) : State
+    }
 
     /** Picking the device up after a rest (F4): the UI returns to the home card. */
     val pickUps: Flow<Unit> = gestures.pickUps
@@ -42,37 +50,24 @@ constructor(private val secrets: SecretStore, gestures: MotionGestures, textSize
             .catch { e -> Log.w(TAG, "Could not read the text size: ${e.javaClass.simpleName}") }
             .stateIn(viewModelScope, SharingStarted.Eagerly, DisplaySettings.DEFAULT_TEXT_SCALE)
 
-    private val mutableState = MutableStateFlow(State.Loading)
-    val state: StateFlow<State> = mutableState.asStateFlow()
+    val state: StateFlow<State> =
+        flow {
+            dropUnreadableKey()
+            emitAll(
+                secrets.keyState.map { key ->
+                    if (key == ApiKeyState.UNDECIDED) State.Setup else State.Ready(key == ApiKeyState.SAVED)
+                },
+            )
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, State.Loading)
 
-    init {
-        refresh()
-    }
-
-    fun refresh() {
-        viewModelScope.launch {
-            val key =
-                try {
-                    secrets.apiKey()
-                } catch (e: IOException) {
-                    Log.w(TAG, "Could not read the stored API key", e)
-                    null
-                } catch (e: ProviderException) {
-                    Log.w(TAG, "Keystore unavailable", e)
-                    null
-                }
-            mutableState.value = if (key.isNullOrBlank()) State.NeedsApiKey else State.Ready
-        }
-    }
-
-    fun forgetKey() {
-        viewModelScope.launch {
-            try {
-                secrets.clearApiKey()
-            } catch (e: IOException) {
-                Log.w(TAG, "Could not clear the stored API key", e)
-            }
-            mutableState.value = State.NeedsApiKey
+    /** Reading the key removes one that can no longer be decrypted, so setup asks for it again. */
+    private suspend fun dropUnreadableKey() {
+        try {
+            secrets.apiKey()
+        } catch (e: IOException) {
+            Log.w(TAG, "Could not read the stored API key", e)
+        } catch (e: ProviderException) {
+            Log.w(TAG, "Keystore unavailable", e)
         }
     }
 }
