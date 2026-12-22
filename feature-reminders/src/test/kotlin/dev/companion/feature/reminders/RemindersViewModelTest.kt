@@ -3,6 +3,7 @@ package dev.companion.feature.reminders
 import dev.companion.domain.fake.FakeHardwareInput
 import dev.companion.domain.fake.FakeLocationSource
 import dev.companion.domain.fake.FakeReminderInterpreter
+import dev.companion.domain.fake.FakeSecretStore
 import dev.companion.domain.fake.FakeSettingsRepository
 import dev.companion.domain.fake.FakeSpeechToText
 import dev.companion.domain.fake.InMemoryLocationReminderStore
@@ -45,6 +46,7 @@ class RemindersViewModelTest {
     private val location = FakeLocationSource()
     private val settings = FakeSettingsRepository()
     private val stt = FakeSpeechToText()
+    private val secrets = FakeSecretStore("test-key")
     private val interpreter = FakeReminderInterpreter(InterpretResult.Understood(ReminderCommand.SavePlace("gym")))
 
     private lateinit var viewModel: RemindersViewModel
@@ -53,7 +55,7 @@ class RemindersViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         viewModel =
-            RemindersViewModel(hardware, store, location, SimulatedButtonSource { 0L }) { scope ->
+            RemindersViewModel(hardware, store, location, SimulatedButtonSource { 0L }, secrets) { scope ->
                 ReminderVoice(
                     Dictation(stt),
                     interpreter,
@@ -104,5 +106,19 @@ class RemindersViewModelTest {
         assertTrue(store.book.value.places.isEmpty())
         viewModel.clearAll()
         assertEquals(1, store.clears)
+    }
+
+    @Test
+    fun `without an api key PTT does nothing but the list can still be edited`() = runTest {
+        secrets.skipApiKey()
+        viewModel.setVisible(true)
+
+        hardware.emit(HardwareEvent.PttDown)
+        hardware.emit(HardwareEvent.PttUp)
+
+        assertEquals(0, stt.sessions)
+        assertEquals(ReminderPhase.IDLE, viewModel.state.value.phase)
+        viewModel.deleteReminder("r")
+        assertTrue(store.book.value.reminders.isEmpty())
     }
 }

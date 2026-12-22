@@ -22,6 +22,7 @@ import dev.companion.domain.network.NetworkPolicy
 import dev.companion.domain.network.OfflineQueue
 import dev.companion.domain.network.OutboxDrainer
 import dev.companion.domain.network.networkStatus
+import dev.companion.domain.port.ApiKeyStatus
 import dev.companion.domain.port.ConnectivityMonitor
 import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.Outbox
@@ -29,6 +30,7 @@ import dev.companion.domain.port.SettingsRepository
 import dev.companion.domain.port.SpeechModelRepository
 import dev.companion.domain.port.SpeechToText
 import dev.companion.domain.port.TextToSpeech
+import dev.companion.domain.port.hasKey
 import dev.companion.domain.usecase.AskClaude
 import dev.companion.domain.usecase.WalkieTalkie
 import kotlinx.coroutines.Job
@@ -64,6 +66,9 @@ private const val TAG = "Companion"
  *
  * While a tool waits for approval (F10), PTT allows it and the wheel skips it
  * instead of turning the dial.
+ *
+ * Without an API key (ADR-0030) PTT and the wheel do nothing here, except that
+ * a double PTT press still opens the Duet pager.
  */
 @HiltViewModel
 class TalkViewModel
@@ -81,6 +86,7 @@ constructor(
     outbox: Outbox,
     queue: OfflineQueue,
     private val drainer: OutboxDrainer,
+    apiKey: ApiKeyStatus,
 ) : ViewModel() {
     private val talk = WalkieTalkie(speechToText, textToSpeech, askClaude, settings, viewModelScope, queue = queue)
 
@@ -115,6 +121,8 @@ constructor(
     /** Fires when a double PTT press asks for the Duet pager (F5). */
     val openDuetPager: Flow<Unit> = mutableOpenDuetPager.receiveAsFlow()
 
+    private val canTalk: StateFlow<Boolean> = apiKey.hasKey.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private var visible = false
     private var prepareJob: Job? = null
 
@@ -124,7 +132,7 @@ constructor(
                 if (!visible) return@collect
                 when (event) {
                     // Read synchronously so the mode is the one on screen at the moment of the press.
-                    HardwareEvent.PttDown -> talk.pttDown(dial.value?.mode?.id)
+                    HardwareEvent.PttDown -> if (canTalk.value) talk.pttDown(dial.value?.mode?.id)
                     HardwareEvent.PttUp -> talk.pttUp()
                     // The first press of a double press already began an exchange; drop it and open the pager.
                     HardwareEvent.DoublePtt -> {
@@ -132,7 +140,9 @@ constructor(
                         mutableOpenDuetPager.trySend(Unit)
                     }
                     HardwareEvent.WheelUp, HardwareEvent.WheelDown ->
-                        if (!talk.answerTool(allow = false)) turnDial(if (event == HardwareEvent.WheelUp) -1 else +1)
+                        if (canTalk.value && !talk.answerTool(allow = false)) {
+                            turnDial(if (event == HardwareEvent.WheelUp) -1 else +1)
+                        }
                     HardwareEvent.PttLongPress, HardwareEvent.WheelPress -> Unit
                 }
             }

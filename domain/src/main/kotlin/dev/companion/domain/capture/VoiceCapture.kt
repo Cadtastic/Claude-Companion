@@ -15,11 +15,13 @@ import dev.companion.domain.model.SinkReport
 import dev.companion.domain.model.SinkType
 import dev.companion.domain.model.SpeechError
 import dev.companion.domain.network.OfflineQueue
+import dev.companion.domain.port.ApiKeyStatus
 import dev.companion.domain.port.CaptureInbox
 import dev.companion.domain.port.CaptureOrganizer
 import dev.companion.domain.port.CaptureSink
 import dev.companion.domain.port.OrganizeResult
 import dev.companion.domain.port.SettingsRepository
+import dev.companion.domain.port.hasKeyNow
 import dev.companion.domain.speech.Dictation
 import dev.companion.domain.speech.DictationResult
 import kotlinx.coroutines.CancellationException
@@ -60,6 +62,7 @@ public class VoiceCapture(
     private val sinks: List<CaptureSink>,
     private val inbox: CaptureInbox,
     private val settings: SettingsRepository,
+    private val apiKey: ApiKeyStatus,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { java.util.UUID.randomUUID().toString() },
@@ -147,12 +150,14 @@ public class VoiceCapture(
         // Later writes reuse the id and replace this draft.
         val draftSaved = keepLocally(fallback(id, now, transcript), config) == SinkOutcome.Delivered
         val offline = queue != null && !queue.isOnline()
-        // Offline, Claude can't be reached: keep the words as one note now and organise them later.
         val (capture, warning) =
-            if (offline) {
-                fallback(id, now, transcript) to CaptureError.NotOrganized(OrganizeFailure.Llm(LlmError.Network))
-            } else {
-                organize(id, now, transcript, current)
+            when {
+                // Without an API key (ADR-0030) a plain note is the expected result, not a failure.
+                !apiKey.hasKeyNow() -> fallback(id, now, transcript) to null
+                // Offline, Claude can't be reached: keep the words as one note now and organise them later.
+                offline ->
+                    fallback(id, now, transcript) to CaptureError.NotOrganized(OrganizeFailure.Llm(LlmError.Network))
+                else -> organize(id, now, transcript, current)
             }
         val reorganize = warning.isConnectionFailure()
 

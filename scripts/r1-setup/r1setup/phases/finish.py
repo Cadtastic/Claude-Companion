@@ -11,7 +11,8 @@ _BY_HAND = (
     "  3. Settings > Location > Location services: confirm Wi-Fi and Bluetooth scanning\n"
     "     are off. Turn location off unless you use location reminders.\n"
     "  4. Remove the SIM if you do not use mobile data.\n"
-    "  5. Open the Companion launcher and enter an API key dedicated to this device.\n"
+    "  5. Open the Companion launcher. Enter an API key dedicated to this device, or\n"
+    "     choose to continue without one.\n"
     "The full checklist, including per-feature choices, is in docs/security.md."
 )
 

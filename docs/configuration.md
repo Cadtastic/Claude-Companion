@@ -23,7 +23,7 @@ Secrets are never part of layers 1 or 2.
 
 | Secret | Where it lives | How to set it |
 |--------|----------------|---------------|
-| Anthropic API key | Android Keystore-encrypted storage on the device | First-run setup, or **Replace API key** on the debug screen (**⚙ Settings › Debug screen**) |
+| Anthropic API key (optional, [ADR-0030](adr/0030-optional-api-key.md)) | Android Keystore-encrypted storage on the device | First-run setup, or **⚙ Settings › Claude API key** to add, replace or remove it |
 | Voice capture webhook URL, webhook token and email address | Same as above, under their own key | **Note** → **Setup** on the device ([Voice capture](#voice-capture)) |
 | Dock calendar URL, username and password | Android Keystore-encrypted storage on the device, separate key | **⚙ Settings › Debug screen › Calendar** ([dock.md](dock.md#set-up-a-calendar)) |
 | Tool server addresses, tokens and per-tool permissions | Same as above, under their own key | **⚙ Settings › Set up tools** ([Your tools](#your-tools)) |
@@ -183,7 +183,7 @@ The same file lays out the home screen and Android's system bars
 
 | Field | Default | Notes |
 |-------|---------|-------|
-| `homeButtons` | `["look", "note", "duet", "dev", "settings"]` | The home screen's buttons, in grid order. Ids: `look`, `note`, `duet`, `dev`, `dock`, `settings`. Must include `settings` and must not repeat one. A layer that lists buttons replaces the whole list. |
+| `homeButtons` | `["look", "note", "duet", "dev", "settings"]` | The home screen's buttons, in grid order. Ids: `look`, `note`, `duet`, `dev`, `dock`, `settings`. Must include `settings` and must not repeat one. `look` is hidden while no API key is set. A layer that lists buttons replaces the whole list. |
 | `homeColumns` | `2` | Columns in the button grid, 1 to 4. The grid scrolls when the buttons don't fit. |
 | `systemBars.hideNavigationBar` | `true` | Hides Back, Home and Recents inside the launcher. Swipe up from the bottom edge to show them for a moment. |
 | `systemBars.hideStatusBar` | `false` | Hides the clock and status icons the same way (swipe down from the top). |

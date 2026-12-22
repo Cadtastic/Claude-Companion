@@ -97,8 +97,8 @@ Feature details and acceptance criteria are in [features.md](features.md).
 | FR-8 | With user-granted notification access, Duet notifications are shown as cards. | F5 |
 | FR-9 | Dock mode activates on charge (configurable) and shows time, next event and pending Duet items. | F6 |
 | FR-10 | Model IDs, personas and system prompts are configurable, not hard-coded. | F1, F3 |
-| FR-11 | The API key is entered on the device and stored with the Android Keystore. | All |
-| FR-12 | First-run setup walks the user through API key, key map test and permissions. | All |
+| FR-11 | The API key is optional (ADR-0030): it is entered on the device and stored with the Android Keystore. | All |
+| FR-12 | First-run setup walks the user through the optional API key, key map test and permissions. | All |
 
 ## 8. Non-functional requirements
 

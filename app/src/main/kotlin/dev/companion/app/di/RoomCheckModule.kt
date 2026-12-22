@@ -8,6 +8,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.companion.data.android.roomcheck.AndroidMulticastAccess
 import dev.companion.data.roomcheck.MulticastLanDiscovery
+import dev.companion.domain.port.ApiKeyStatus
 import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.LanDiscovery
 import dev.companion.domain.port.LlmGateway
@@ -37,6 +38,12 @@ object RoomCheckModule {
         lan: LanDiscovery,
         llm: LlmGateway,
         settings: SettingsRepository,
-    ): RoomCheckViewModel =
-        RoomCheckViewModel(hardware, RunRoomCheck(wifi, lan, settings), ExplainRoomReport(llm, settings), settings)
+        apiKey: ApiKeyStatus,
+    ): RoomCheckViewModel = RoomCheckViewModel(
+        hardware,
+        RunRoomCheck(wifi, lan, settings),
+        ExplainRoomReport(llm, settings),
+        settings,
+        apiKey,
+    )
 }

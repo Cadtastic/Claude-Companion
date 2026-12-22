@@ -89,8 +89,8 @@ Details and open questions for each are in [docs/features.md](docs/features.md).
 - A Rabbit R1.
 - A computer with Android platform-tools (`adb`, `fastboot`), Python 3 and
   [mtkclient](https://github.com/bkerler/mtkclient).
-- An [Anthropic API key](https://console.anthropic.com/) for the launcher's
-  Claude features.
+- Optionally, an [Anthropic API key](https://console.anthropic.com/) for the
+  launcher's own Claude features (talk, Look and others). Duet doesn't use it.
 - Optionally, a Claude plan that includes Duet.
 
 ## Forking and making it yours

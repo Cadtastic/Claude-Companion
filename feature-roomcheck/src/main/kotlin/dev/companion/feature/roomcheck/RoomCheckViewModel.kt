@@ -6,8 +6,10 @@ import dev.companion.domain.model.ChatDelta
 import dev.companion.domain.model.HardwareEvent
 import dev.companion.domain.model.LlmError
 import dev.companion.domain.model.RoomReport
+import dev.companion.domain.port.ApiKeyStatus
 import dev.companion.domain.port.HardwareInput
 import dev.companion.domain.port.SettingsRepository
+import dev.companion.domain.port.hasKeyNow
 import dev.companion.domain.roomcheck.ExplainRoomReport
 import dev.companion.domain.roomcheck.RunRoomCheck
 import kotlinx.coroutines.Job
@@ -32,7 +34,7 @@ sealed interface RoomCheckState {
 
 /** Claude's explanation of a finished check. */
 sealed interface Explanation {
-    /** `explainWithClaude` is off. */
+    /** `explainWithClaude` is off, or there is no API key to ask Claude with. */
     data object Off : Explanation
 
     data class Streaming(val text: String) : Explanation
@@ -61,6 +63,7 @@ class RoomCheckViewModel(
     private val runCheck: RunRoomCheck,
     private val explain: ExplainRoomReport,
     private val settings: SettingsRepository,
+    private val apiKey: ApiKeyStatus,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<RoomCheckState>(RoomCheckState.Idle)
     val state: StateFlow<RoomCheckState> = mutableState.asStateFlow()
@@ -95,7 +98,7 @@ class RoomCheckViewModel(
             viewModelScope.launch {
                 mutableState.value = RoomCheckState.Scanning
                 val report = runCheck()
-                if (!settings.settings.first().roomCheck.explainWithClaude) {
+                if (!settings.settings.first().roomCheck.explainWithClaude || !apiKey.hasKeyNow()) {
                     mutableState.value = RoomCheckState.Done(report, Explanation.Off)
                     return@launch
                 }

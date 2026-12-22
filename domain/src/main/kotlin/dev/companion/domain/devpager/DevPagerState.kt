@@ -68,6 +68,8 @@ public data class DevPagerState(
     /** The card [ask] is about. */
     val askCardKey: String? = null,
     val notice: DevNotice? = null,
+    /** Questions go to Claude, so they need an API key (ADR-0030). The cards work without one. */
+    val canAsk: Boolean = true,
 ) {
     public val focusedCard: DevCard? get() = cards.getOrNull(focusedIndex)
 

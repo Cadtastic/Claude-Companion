@@ -3,6 +3,7 @@ package dev.companion.domain.devpager
 import dev.companion.domain.fake.FakeCodeHost
 import dev.companion.domain.fake.FakeLinkOpener
 import dev.companion.domain.fake.FakeLlmGateway
+import dev.companion.domain.fake.FakeSecretStore
 import dev.companion.domain.fake.FakeSettingsRepository
 import dev.companion.domain.fake.FakeSpeechToText
 import dev.companion.domain.fake.testSettings
@@ -45,6 +46,7 @@ class DevPagerTest {
     private val lib = RepoRef("octo", "lib")
     private val codeHost = FakeCodeHost()
     private val links = FakeLinkOpener()
+    private val secrets = FakeSecretStore("test-key")
     private val llm = FakeLlmGateway(FakeLlmGateway.answer("The unit tests fail."))
     private val speech = FakeSpeechToText(whileListening = emptyList(), afterStop = listOf(SpeechResult.Final("why")))
     private val events = MutableSharedFlow<HardwareEvent>()
@@ -84,6 +86,7 @@ class DevPagerTest {
                 dictation = Dictation(speech),
                 askAboutCheck = AskAboutCheck(llm, settings),
                 links = links,
+                apiKey = secrets,
                 clock = { base.plusMillis(testScheduler.currentTime) },
             )
         backgroundScope.launch { pager.run(events) }
@@ -323,5 +326,20 @@ class DevPagerTest {
 
         assertEquals(listOf("https://example.test/octo/app/pull/1"), links.opened)
         assertEquals(DevNotice.BROWSER_MISSING, pager.state.value.notice)
+    }
+
+    @Test
+    fun `without an api key the cards work and PTT asks nothing`() = runTest {
+        secrets.skipApiKey()
+        codeHost.pulls = mapOf(app to CodeHostResult.Ok(listOf(pr(app, 1, 10, failed))))
+        val pager = start(settings(repos = listOf(app)))
+
+        press(HardwareEvent.PttDown, HardwareEvent.PttUp)
+
+        assertEquals(false, pager.state.value.canAsk)
+        assertEquals(1, pager.state.value.cards.size)
+        assertEquals(AskState.Idle, pager.state.value.ask)
+        assertEquals(0, speech.sessions)
+        assertTrue(llm.requests.isEmpty())
     }
 }

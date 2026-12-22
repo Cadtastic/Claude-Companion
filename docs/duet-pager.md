@@ -14,7 +14,7 @@ the browser for every request.
 1. Install IronFox and a UnifiedPush distributor, sign in to Duet at
    `claude.ai/duet` and allow notifications for `claude.ai`
    ([flashing.md](flashing.md), [security.md](security.md)).
-2. On the walkie-talkie screen, double-press PTT or tap **Duet** (the debug
+2. On the walkie-talkie screen (with or without an API key), double-press PTT or tap **Duet** (the debug
    screen also has a **Duet pager** button).
 3. Grant notification access. Press PTT (or tap **Allow access**) to open the
    system setting and switch on **Companion Duet pager**.

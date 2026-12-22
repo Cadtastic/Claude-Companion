@@ -1,5 +1,6 @@
 package dev.companion.domain.display
 
+import dev.companion.domain.model.HomeButton
 import dev.companion.domain.model.TalkPhase
 import dev.companion.domain.model.TalkState
 
@@ -18,6 +19,10 @@ public enum class HomeView {
  * come back as soon as the screen is clear again.
  */
 public object HomeLayout {
+    /** The [configured] buttons that work now: without an API key, those that need one are left out. */
+    public fun buttons(configured: List<HomeButton>, hasApiKey: Boolean): List<HomeButton> =
+        configured.filter { hasApiKey || !it.needsApiKey }
+
     public fun view(talk: TalkState, waitingAnswers: Int): HomeView {
         val busy =
             talk.phase != TalkPhase.IDLE ||

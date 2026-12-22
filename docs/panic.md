@@ -93,7 +93,7 @@ Both are optional, 4 to 8 digits.
   queue, voice captures and where they go, saved places, your tool servers,
   the GitHub and calendar logins, and finally the Claude API key. The alert
   keeps going. This one is visible: the launcher goes back to its first-run
-  screen asking for an API key, as if it had just been installed. This is
+  screen, as if it had just been installed, even if you never used a key. This is
   not a factory reset: Android, other apps and their
   data stay, and someone with time and a USB cable can still read the
   device's storage (see [security.md](security.md)).

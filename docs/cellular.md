@@ -126,4 +126,4 @@ backups, and emptied by **⚙ Settings › Clear history**.
 | Header says **Offline** behind a hotel or café login page | Captive portal not signed in | Open the browser and sign in; the queue sends once the network validates |
 | "Speech model downloads on Wi-Fi" | First run on mobile data | Join Wi-Fi once, or set `network.saver.downloadSpeechModel` to `true` |
 | Photos look soft on mobile data | Saver size | Raise `network.saver.maxLongEdgePx`, or set `dataSaver` to `never` |
-| Queued question never answered | Expired (48 h), or the API key is missing or rejected | Check the key in setup; expired items are dropped by design |
+| Queued question never answered | Expired (48 h), or the API key is missing or rejected | Check the key under **⚙ Settings › Claude API key**; expired items are dropped by design |

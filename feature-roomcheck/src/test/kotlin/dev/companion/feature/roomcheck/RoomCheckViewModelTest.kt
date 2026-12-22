@@ -3,6 +3,7 @@ package dev.companion.feature.roomcheck
 import dev.companion.domain.fake.FakeHardwareInput
 import dev.companion.domain.fake.FakeLanDiscovery
 import dev.companion.domain.fake.FakeLlmGateway
+import dev.companion.domain.fake.FakeSecretStore
 import dev.companion.domain.fake.FakeSettingsRepository
 import dev.companion.domain.fake.FakeWifiScanner
 import dev.companion.domain.fake.testSettings
@@ -44,6 +45,7 @@ class RoomCheckViewModelTest {
             ),
         )
     private val lan = FakeLanDiscovery()
+    private val secrets = FakeSecretStore("test-key")
     private val llm = FakeLlmGateway(FakeLlmGateway.answer("Use mobile data."))
 
     private lateinit var viewModel: RoomCheckViewModel
@@ -52,7 +54,13 @@ class RoomCheckViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         viewModel =
-            RoomCheckViewModel(hardware, RunRoomCheck(wifi, lan, settings), ExplainRoomReport(llm, settings), settings)
+            RoomCheckViewModel(
+                hardware,
+                RunRoomCheck(wifi, lan, settings),
+                ExplainRoomReport(llm, settings),
+                settings,
+                secrets,
+            )
         viewModel.setVisible(true)
     }
 
@@ -76,6 +84,18 @@ class RoomCheckViewModelTest {
         viewModel.check()
 
         assertEquals(Explanation.Off, assertIs<RoomCheckState.Done>(viewModel.state.value).explanation)
+        assertTrue(llm.requests.isEmpty())
+    }
+
+    @Test
+    fun `without an api key the check still runs and nothing is explained`() = runTest {
+        secrets.skipApiKey()
+
+        viewModel.check()
+
+        val done = assertIs<RoomCheckState.Done>(viewModel.state.value)
+        assertEquals(1, done.report.findings.size)
+        assertEquals(Explanation.Off, done.explanation)
         assertTrue(llm.requests.isEmpty())
     }
 
