@@ -698,8 +698,12 @@ public object SettingsMerger {
         )
     }
 
-    private fun duetOpenAs(value: String): DuetOpenAs = DuetOpenAs.fromId(value)
-        ?: throw IllegalArgumentException("unknown duetOpenAs '$value' (expected panel or browser)")
+    /** A missing or blank value keeps the default panel, like a blank proxyBaseUrl. */
+    private fun duetOpenAs(value: String?): DuetOpenAs {
+        if (value.isNullOrBlank()) return DuetOpenAs.PANEL
+        return DuetOpenAs.fromId(value)
+            ?: throw IllegalArgumentException("unknown duetOpenAs '$value' (expected panel or browser)")
+    }
 
     private fun overlayIntegrations(base: IntegrationsLayer?, top: IntegrationsLayer?): IntegrationsLayer? {
         if (base == null || top == null) return top ?: base
@@ -811,7 +815,7 @@ public object SettingsMerger {
                 duetUrl = integrationsLayer.duetUrl.orEmpty(),
                 duetNotificationOrigin = integrationsLayer.duetNotificationOrigin.orEmpty(),
                 proxyBaseUrl = integrationsLayer.proxyBaseUrl?.takeIf { it.isNotBlank() },
-                duetOpenAs = integrationsLayer.duetOpenAs?.let(::duetOpenAs) ?: DuetOpenAs.PANEL,
+                duetOpenAs = duetOpenAs(integrationsLayer.duetOpenAs),
             ),
             history = (history ?: HistoryLayer()).toHistorySettings(),
             speech = (speech ?: SpeechLayer()).toSpeechSettings(),

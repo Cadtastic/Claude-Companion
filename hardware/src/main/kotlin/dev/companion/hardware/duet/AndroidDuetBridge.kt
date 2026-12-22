@@ -1,9 +1,12 @@
 package dev.companion.hardware.duet
 
+import android.app.Activity
+import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.util.Log
 import androidx.browser.customtabs.CustomTabsIntent
 import dev.companion.domain.model.DuetOpenAs
@@ -12,6 +15,7 @@ import dev.companion.domain.port.DuetBridge
 import dev.companion.domain.port.SettingsRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import java.lang.ref.WeakReference
 
 /**
  * Opens the configured Duet URL in the configured browser (ADR-0007). By
@@ -25,6 +29,34 @@ import kotlinx.coroutines.withTimeoutOrNull
 class AndroidDuetBridge(context: Context, private val settings: SettingsRepository) : DuetBridge {
     private val appContext = context.applicationContext
 
+    // The launcher's activity while it is in front. Starting the tab from it keeps the tab in the
+    // launcher's own task, so it sits over the launcher (no extra Recents entry) and Back closes it.
+    private var foreground: WeakReference<Activity>? = null
+
+    init {
+        (appContext as? Application)?.registerActivityLifecycleCallbacks(
+            object : Application.ActivityLifecycleCallbacks {
+                override fun onActivityResumed(activity: Activity) {
+                    foreground = WeakReference(activity)
+                }
+
+                override fun onActivityPaused(activity: Activity) {
+                    if (foreground?.get() === activity) foreground = null
+                }
+
+                override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+                override fun onActivityStarted(activity: Activity) = Unit
+
+                override fun onActivityStopped(activity: Activity) = Unit
+
+                override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+                override fun onActivityDestroyed(activity: Activity) = Unit
+            },
+        )
+    }
+
     override suspend fun open(): DuetResult {
         val integrations =
             withTimeoutOrNull(SETTINGS_TIMEOUT_MS) { settings.settings.first() }?.integrations
@@ -36,10 +68,14 @@ class AndroidDuetBridge(context: Context, private val settings: SettingsReposito
             }.setData(Uri.parse(integrations.duetUrl))
                 .setPackage(integrations.duetBrowserPackage)
                 .addCategory(Intent.CATEGORY_BROWSABLE)
-                // Started from the application context, so it needs its own task; Back still returns here.
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = foreground?.get()?.takeUnless { it.isFinishing }
         return try {
-            appContext.startActivity(intent)
+            // Without an activity in front, the application context needs a task of its own.
+            if (activity != null) {
+                activity.startActivity(intent)
+            } else {
+                appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             DuetResult.DONE
         } catch (e: ActivityNotFoundException) {
             Log.w(TAG, "Browser ${integrations.duetBrowserPackage} is not installed", e)

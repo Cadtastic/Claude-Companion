@@ -25,8 +25,9 @@ Embedding Duet in an Android WebView was considered again and still fails:
 - By default the Duet handoff opens a **Custom Tab** in the configured
   browser (`androidx.browser`). The page is the browser's own, in a panel over
   the launcher with as little chrome as the browser allows (no title, the URL
-  bar hides on scroll, no share button). Back closes it and returns to the
-  launcher.
+  bar hides on scroll, no share button). It is started from the launcher's
+  activity, so it joins the launcher's task instead of adding a Recents
+  entry, and Back closes it.
 - `duetOpenAs` in `config/integrations.json` picks `panel` (default) or
   `browser` (the full browser, as before).
 - A Custom Tab is still a `VIEW` intent for the same package, so a browser
@@ -40,8 +41,10 @@ Embedding Duet in an Android WebView was considered again and still fails:
 - Duet feels part of the companion without the launcher ever handling
   Anthropic's login page.
 - The panel's toolbar belongs to the browser and cannot be removed.
-- Unverified on the device: that IronFox shows Custom Tabs, as Firefox does,
-  and that the tab shares the signed-in session.
+- Unverified on the device: that IronFox shows Custom Tabs, as Firefox does;
+  that the tab shares the signed-in session; that IronFox honours the
+  hidden-title and URL-bar extras; and that repeated double PTT presses do
+  not stack several tabs.
 
 ## Alternatives considered
 
